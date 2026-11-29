@@ -29,7 +29,7 @@ ARG REACT_APP_GOOGLE_MAPS_API_KEY=""
 RUN rm -f .env && GENERATE_SOURCEMAP=false npm run build
 
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS prod
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS prod
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
 EXPOSE 8080
