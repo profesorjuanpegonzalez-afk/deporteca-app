@@ -528,14 +528,14 @@ function App() {
     const [landingService, setLandingService] = useState('');
     const [landingSport, setLandingSport] = useState('');
     const [landingLocation, setLandingLocation] = useState('');
-    const [landingMapMode, setLandingMapMode] = useState(false);
 
-    const handleLandingSearch = () => {
+    // modoMapa llega como argumento: el estado de React no se actualiza a tiempo dentro del mismo clic.
+    const handleLandingSearch = (modoMapa = false) => {
         setSelectedTipoLugar(landingService);
         setSelectedDeportes(landingSport ? [landingSport] : []);
         setSelectedLocation(landingLocation);
         setShowLanding(false);
-        setActiveView(landingMapMode ? 'map' : 'list');
+        setActiveView(modoMapa ? 'map' : 'list');
         if (landingLocation) {
             fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(landingLocation)}&limit=1`)
                 .then(res => res.json())
@@ -599,13 +599,13 @@ function App() {
                         <div className="flex flex-col gap-2 mt-2">
                             <button
                                 className="bg-blue-600 text-white font-bold py-2 px-4 rounded-xl hover:bg-blue-700 transition-colors"
-                                onClick={() => { setLandingMapMode(false); handleLandingSearch(); }}
+                                onClick={() => handleLandingSearch(false)}
                             >
                                 Buscar
                             </button>
                             <button
                                 className="bg-gray-300 text-gray-900 font-bold py-2 px-4 rounded-xl hover:bg-gray-400 transition-colors"
-                                onClick={() => { setLandingMapMode(true); handleLandingSearch(); }}
+                                onClick={() => handleLandingSearch(true)}
                             >
                                 Navegar por el mapa
                             </button>
