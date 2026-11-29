@@ -2,7 +2,7 @@
 # - dev:   servidor de desarrollo (npm start). compose.yaml monta el código.
 # - build: compila la web; las variables REACT_APP_* se fijan aquí (--build-arg).
 # - prod:  nginx sirve la web compilada y reenvía /api, /admin, /static y /media a Django.
-FROM node:22-bookworm-slim AS dev
+FROM node:26-bookworm-slim AS dev
 
 WORKDIR /app
 
