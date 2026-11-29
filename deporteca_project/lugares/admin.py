@@ -39,11 +39,20 @@ class LugarAdminForm(forms.ModelForm):
             )
         return cleaned_data
 
+def avisar_no_visible(model_admin, request, lugar, prefijo="guardado"):
+    """Aviso en el admin: el lugar está aprobado pero no sale en el mapa, y por qué."""
+    model_admin.message_user(
+        request,
+        f"«{lugar.nombre}» {prefijo}, pero no sale en el mapa: {'; '.join(lugar.motivos_no_visible)}.",
+        level=messages.WARNING,
+    )
+
+
 @admin.register(Lugar)
 class LugarAdmin(admin.ModelAdmin):
     form = LugarAdminForm
     list_display = (
-        'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'puede_publicar_display', 'requiere_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
+        'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'visible', 'que_falta', 'requiere_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
         'web_link', 'instagram_link_display', 'x_link_display', 
         'display_logo_source'
     )
@@ -63,10 +72,11 @@ class LugarAdmin(admin.ModelAdmin):
     )
     search_fields = ('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
+    readonly_fields = ('que_falta',)
     
     fieldsets = (
         (None, {
-            'fields': ('nombre', 'tipo', 'accesible', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
+            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
         }),
         ('Ubicación', {
             'fields': ('comunidad_autonoma', 'provincia'),
@@ -101,9 +111,21 @@ class LugarAdmin(admin.ModelAdmin):
         return "No hay logo"
     display_logo_source.short_description = "Origen del Logo"
 
-    def puede_publicar_display(self, obj):
-        return "Si" if obj.puede_publicar_contenido else "No"
-    puede_publicar_display.short_description = "Puede publicar"
+    @admin.display(boolean=True, description="Visible")
+    def visible(self, obj):
+        return obj.puede_publicar_contenido
+
+    @admin.display(description="Qué falta para salir en el mapa")
+    def que_falta(self, obj):
+        if obj.pk is None:
+            return "-"
+        return "; ".join(obj.motivos_no_visible) or "Nada: sale en el mapa"
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # Aprobado pero oculto: decir qué falta, para que no parezca que se ha publicado.
+        if obj.estado_aprobacion == 'approved' and obj.motivos_no_visible:
+            avisar_no_visible(self, request, obj)
 
 # Formulario personalizado para DeporteAdmin (sin cambios)
 class DeporteAdminForm(forms.ModelForm):
@@ -309,6 +331,7 @@ class ContactoAdmin(admin.ModelAdmin):
     def activar_lugar_vinculado(self, request, queryset):
         activados = 0
         sin_lugar = 0
+        ocultos = []
 
         for contacto in queryset:
             if not contacto.lugar_vinculado_id:
@@ -321,9 +344,14 @@ class ContactoAdmin(admin.ModelAdmin):
             contacto.estado_solicitud = 'activated'
             contacto.save(update_fields=['estado_solicitud'])
             activados += 1
+            if lugar.motivos_no_visible:
+                ocultos.append(lugar)
 
-        if activados:
-            self.message_user(request, f"{activados} lugar(es) vinculados activados.", level=messages.SUCCESS)
+        visibles = activados - len(ocultos)
+        if visibles:
+            self.message_user(request, f"{visibles} lugar(es) activados y visibles en el mapa.", level=messages.SUCCESS)
+        for lugar in ocultos:
+            avisar_no_visible(self, request, lugar, prefijo="activado")
         if sin_lugar:
             self.message_user(request, f"{sin_lugar} solicitud(es) no tienen lugar vinculado todavia.", level=messages.WARNING)
 

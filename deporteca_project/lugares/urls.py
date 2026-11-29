@@ -7,7 +7,7 @@ from lugares.views import (
     TipoEventoViewSet, EventoViewSet,
     # ¡Nuevos ViewSets importados!
     ServicioViewSet, ContactoViewSet, SugerenciaViewSet,
-    TipoCompeticionViewSet, TipoServicioOfertaViewSet
+    TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView
 )
 
 router = DefaultRouter()
@@ -31,5 +31,6 @@ router.register(r'sugerencias', SugerenciaViewSet)
 
 # Las URLs de esta aplicación se incluirán bajo un prefijo en el urls.py principal
 urlpatterns = [
+    path('salud/', SaludView.as_view(), name='salud'),
     path('', include(router.urls)), # Aquí no hay prefijo 'api/', se añade en el urls.py principal
 ]

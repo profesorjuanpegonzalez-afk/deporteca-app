@@ -3,6 +3,7 @@
 #   Admin: http://localhost:8000/admin/
 # Configuración: deporteca_project/.env y deporteca_frontend/.env (copiar desde .env.example).
 # Ajustes propios de tu máquina: compose.override.yaml (ignorado por git).
+# Versión de producción / demo pública: compose.demo.yaml.
 
 services:
   db:
@@ -18,6 +19,7 @@ services:
 
   api:
     build: deporteca_project
+    user: root  # en desarrollo escribe en el código montado (migraciones)
     env_file: deporteca_project/.env
     environment:
       POSTGRES_HOST: db
@@ -33,7 +35,9 @@ services:
     restart: unless-stopped
 
   web:
-    build: deporteca_frontend
+    build:
+      context: deporteca_frontend
+      target: dev
     env_file: deporteca_frontend/.env
     environment:
       WDS_SOCKET_PORT: "0"  # recarga en vivo también detrás de un proxy

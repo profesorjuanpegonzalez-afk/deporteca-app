@@ -27,7 +27,7 @@ flowchart TD
 2. **Notice.** A signal (`lugares/signals.py`) emails the addresses in `ENTITY_REQUEST_NOTIFICATION_EMAILS`, or `ADMINS` if that variable is empty. In development the email is printed to the console.
 3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
 4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`.
-5. **Subscription and CIF.** To make the venue visible, an administrator must also tick `suscripcion_activa` and check that it has a `cif`. Step 4 does **not** activate the subscription (see [Known issues](problemas-conocidos.md)).
+5. **Subscription and CIF.** To make the venue visible, an administrator must also tick `suscripcion_activa` (once the payment arrives) and check that it has a `cif`. Step 4 does **not** activate the subscription: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «falta el CIF», «documentación pendiente»). The venue list has the columns *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map).
 6. **Publication.** Once `puede_publicar_contenido` is `True`, the venue appears in `busqueda-avanzada`, and sports offers can be added to it.
 
 ## Automatic rules when saving a `Lugar`

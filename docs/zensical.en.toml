@@ -12,6 +12,7 @@ nav = [
   {"Entity lifecycle" = "ciclo-de-vida-entidad.md"},
   {"API" = "api.md"},
   {"Getting started" = "puesta-en-marcha.md"},
+  {"Production and demo" = "produccion.md"},
   {"Known issues" = "problemas-conocidos.md"},
   {"About these docs" = "documentacion.md"}
 ]

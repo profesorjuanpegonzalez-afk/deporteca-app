@@ -50,6 +50,24 @@ function PlaceAutocomplete({ value = '', onChange, placeholder = 'Dirección (so
     return newValue;
   };
 
+  // Sin clave de Google: campo de texto normal (el backend busca la dirección con Nominatim).
+  if (!process.env.REACT_APP_GOOGLE_MAPS_API_KEY) {
+    return (
+      <input
+        type="text"
+        className="w-full border border-gray-300 rounded px-3 py-2"
+        value={inputValue}
+        placeholder={placeholder}
+        onChange={(e) => {
+          setInputValue(e.target.value);
+          if (onChange) {
+            onChange(e.target.value, null);
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <div>
       <GooglePlacesAutocomplete

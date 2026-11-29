@@ -15,6 +15,7 @@ build/
 # Secretos y configuración local
 .env*
 !.env.example
+!.env.demo.example
 *firebase-adminsdk*.json
 
 # Documentos de trabajo / archivos temporales de Office
@@ -27,6 +28,7 @@ compose.override.yaml
 
 # Editores / SO
 .vscode/
+.claude/
 .idea/
 .DS_Store
 Thumbs.db
