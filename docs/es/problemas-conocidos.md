@@ -34,7 +34,6 @@ Más de 1000 líneas con casi todo el estado y la lógica. La URL del backend se
 
 ## 🟡 Errores y detalles
 
-- **Activar un lugar no lo publica.** La acción "activar lugar vinculado" del admin pone `approved` pero no `suscripcion_activa`, así que el lugar sigue oculto hasta marcar la suscripción a mano.
 - **Migración pendiente.** `makemigrations --check` detecta una migración sin crear para los modelos proxy (`ContactoPendiente`, `Lugar*`). No cambia tablas.
 - **`lugares_django.json` no se puede cargar.** Tiene BOM de Windows al principio y usa un esquema antiguo (`tipo_competicion` como texto en vez de clave foránea). Solo lo usa `migrate_to_firestore.py`; para datos de prueba usa `seed_demo_lugares`.
 - **Teselas de OpenStreetMap en producción.** El mapa usa por defecto los servidores de OpenStreetMap, cuya [política de uso](https://operations.osmfoundation.org/policies/tiles/) no permite un uso intensivo. Para el piloto basta; con más tráfico hay que configurar otro proveedor con `REACT_APP_MAP_TILE_URL`.
