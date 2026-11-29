@@ -43,9 +43,9 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py createsuperuser
 ```
 
-## Without Firebase or Google
+## Without Google
 
-If the `REACT_APP_FIREBASE_*` and `REACT_APP_GOOGLE_MAPS_API_KEY` keys aren't set, the site works with Django alone: it doesn't sign in to Firebase anonymously, and the address field is plain text (the backend looks the address up with Nominatim). The demo works this way.
+Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with Nominatim). The demo works this way.
 
 ## Checking it works
 

@@ -6,27 +6,13 @@ Lista de problemas detectados en la revisión del código (octubre 2026), ordena
 
 ### Las claves de Google necesitan restricciones
 
-Las variables `REACT_APP_*` acaban en el JavaScript público. La clave de Google (Firebase + Places) tiene que estar restringida por dominio y por API en Google Cloud Console.
+Las variables `REACT_APP_*` acaban en el JavaScript público. La clave de Google Places (opcional) tiene que estar restringida por dominio y por API en Google Cloud Console.
 
-### Reglas de seguridad de Firestore
+### Proyecto de Firebase antiguo
 
-El frontend escribe en Firestore con login anónimo. Las reglas de seguridad no están en el repositorio. Hay que revisarlas en la consola de Firebase y guardarlas en el repo (`firestore.rules`).
+La app ya no usa Firebase, pero el proyecto de Firebase sigue existiendo con datos antiguos en Firestore y Storage. Hay que cerrarlo o revisar sus reglas de seguridad para que no se pueda escribir en él (#5).
 
 ## 🟠 Arquitectura
-
-### Dos backends a la vez (Django y Firestore)
-
-Ver la tabla en [Arquitectura](arquitectura.md#dos-backends-django-y-firestore). Consecuencias:
-
-- El gestor de contenido del admin guarda deportes y otros catálogos en Firestore, pero la web los lee de Django: **los cambios no se ven**.
-- `SuggestPlaceForm` guarda lugares completos en Firestore que nadie vuelve a leer.
-- La suscripción a `lugares` de Firestore carga datos en `allLugares`, que no se usa.
-
-**Decisión pendiente:** quedarse solo con Django (recomendado: ya contiene toda la lógica de negocio) y usar Firebase como mucho para auth y Storage, o al revés.
-
-### La app no carga si Firestore falla
-
-Al arrancar, `App.js` espera al login anónimo de Firebase **y** a la primera lectura de `lugares` en Firestore antes de mostrar nada, aunque la búsqueda y el mapa usan datos de Django. Si Firebase falla (dominio no autorizado, reglas, sin conexión), toda la página muestra un error.
 
 ### `App.js` demasiado grande
 

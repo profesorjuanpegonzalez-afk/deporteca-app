@@ -1,29 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, collection, onSnapshot, addDoc, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { initializeApp } from "firebase/app";
-import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { Routes, Route, Navigate } from 'react-router-dom';
 
 import MainContent from './MainContent.jsx';
 import PlaceDetailModal from './PlaceDetailModal.jsx';
-import AdminContentManager from './AdminContentManager.jsx';
 import EntityRegistrationModal from './EntityRegistrationModal.jsx';
+import Header from './Header.jsx';
+import Proximamente from './pages/Proximamente.jsx';
 
 import appLogo from './assets/logo.png';
 
-const appId = 'deporteca';
-const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
 const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
-
-// Configuración de Firebase desde variables de entorno (ver .env.example)
-const firebaseConfig = {
-    apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
-    authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
-    projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
-    storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
-    appId: process.env.REACT_APP_FIREBASE_APP_ID
-};
 
 const toIdString = (value) => {
     if (value === null || value === undefined || value === '') return '';
@@ -65,15 +51,6 @@ const normalizeLugarFromBackend = (rawLugar = {}) => {
 };
 
 function App() {
-    const [db, setDb] = useState(null);
-    const [auth, setAuth] = useState(null);
-    const [storage, setStorage] = useState(null);
-    const [userId, setUserId] = useState(null);
-    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-    const [userRole, setUserRole] = useState(null);
-    const [userName, setUserName] = useState('');
-
-    const [allLugares, setAllLugares] = useState([]);
     const [filteredLugares, setFilteredLugares] = useState([]);
     // Paginación de resultados de backend
     const [currentSearchPage, setCurrentSearchPage] = useState(1);
@@ -89,7 +66,6 @@ function App() {
     const [tipoCompeticionOptions, setTipoCompeticionOptions] = useState([]);
     const [tiposLugar, setTiposLugar] = useState([]);
     const [tiposServicio, setTiposServicio] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
     const [submissionMessage, setSubmissionMessage] = useState({ text: '', type: '' });
     const [activeView, setActiveView] = useState('list');
@@ -114,7 +90,6 @@ function App() {
     const [showSuggestPlaceModal, setShowSuggestPlaceModal] = useState(false);
     const [showPlaceDetailModal, setShowPlaceDetailModal] = useState(false);
     const [showContactModal, setShowContactModal] = useState(false);
-    const [showProfileModal, setShowProfileModal] = useState(false);
     const [selectedPlace, setSelectedPlace] = useState(null);
     const [showEntityRegistrationModal, setShowEntityRegistrationModal] = useState(false);
 
@@ -127,106 +102,6 @@ function App() {
     const [suggestedPlaceWeb, setSuggestedPlaceWeb] = useState('');
     const [suggestedPlaceInstagram, setSuggestedPlaceInstagram] = useState('');
     const [suggestedPlaceTwitter, setSuggestedPlaceTwitter] = useState('');
-
-    const [showAdminModal, setShowAdminModal] = useState(false);
-    const [editingContentType, setEditingContentType] = useState('');
-    const [editingContentItem, setEditingContentItem] = useState(null);
-    const [adminSubmissionMessage, setAdminSubmissionMessage] = useState('');
-
-    const [logoFile, setLogoFile] = useState(null);
-
-    useEffect(() => {
-        // Sin clave de Firebase (p. ej. la demo pública) la web funciona solo con Django.
-        if (!firebaseConfig.apiKey) {
-            setIsLoading(false);
-            return;
-        }
-        try {
-            const app = initializeApp(firebaseConfig);
-            setDb(getFirestore(app));
-            setAuth(getAuth(app));
-            setStorage(getStorage(app));
-        } catch (e) {
-            console.error("Failed to initialize Firebase:", e);
-            setError(`Error al inicializar Firebase: ${e.message}`);
-            setIsLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        if (!auth || !db) return;
-
-        let unsubscribes = [];
-
-        const authPromise = initialAuthToken
-            ? signInWithCustomToken(auth, initialAuthToken)
-            : signInAnonymously(auth);
-
-        authPromise.then(() => {
-            const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-                if (user) {
-                    setUserId(user.uid);
-                    // Obtén el rol desde la ruta correcta
-                    try {
-                        const roleDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'roles', 'role_id');
-                        const roleDocSnap = await getDoc(roleDocRef);
-                        if (roleDocSnap.exists()) {
-                            const roleValue = roleDocSnap.data().role || 'normal_user';
-                            setUserRole(roleValue);
-                            setIsSuperAdmin(roleValue === 'super_admin');
-                        } else {
-                            setUserRole('normal_user');
-                            setIsSuperAdmin(false);
-                        }
-                    } catch (e) {
-                        setUserRole('normal_user');
-                        setIsSuperAdmin(false);
-                    }
-
-                    // Suscripciones a datos
-                    let firstLugares = true;
-                    unsubscribes = [
-                        onSnapshot(collection(db, 'artifacts', appId, 'public/data', 'lugares'), (snapshot) => {
-                            const placesData = snapshot.docs.map(doc => {
-                                const data = doc.data();
-                                return {
-                                    id: doc.id,
-                                    ...data,
-                                    provincia_id: data.provincia_id !== undefined ? String(data.provincia_id) : '', // fuerza a string
-                                };
-                            });
-                            setAllLugares(placesData);
-                            if (firstLugares) {
-                                setIsLoading(false);
-                                firstLugares = false;
-                            }
-                        }, (err) => {
-                            setError(`Error al cargar los lugares: ${err.message}`);
-                            setIsLoading(false);
-                        }),
-                    ];
-
-                } else {
-                    setUserId(null);
-                    setAllLugares([]);
-                    setIsLoading(false);
-                    setIsSuperAdmin(false);
-                    setUserRole('normal_user');
-                    console.log('No hay usuario autenticado.');
-                }
-            });
-            unsubscribes.push(unsubscribeAuth);
-
-        }).catch(err => {
-            setError(`Error de autenticación: ${err.message}`);
-            setIsLoading(false);
-        });
-
-        // Cleanup
-        return () => {
-            unsubscribes.forEach(unsub => typeof unsub === 'function' && unsub());
-        };
-    }, [auth, db]);
 
     useEffect(() => {
         const fetchCatalogosBackend = async () => {
@@ -423,7 +298,6 @@ function App() {
     const closeModals = useCallback(() => {
         setShowPlaceDetailModal(false);
         setShowContactModal(false);
-        setShowProfileModal(false);
         setShowSuggestPlaceModal(false);
         setSubmissionMessage({ text: '', type: '' });
         setSelectedPlace(null);
@@ -454,80 +328,6 @@ function App() {
             setSubmissionMessage({ text: 'Geolocalización no es compatible con este navegador.', type: 'error' });
         }
     }, []);
-
-    const handleLogoUpload = async (file, lugarId) => {
-        if (!file || !storage) return '';
-        // Carpeta en Storage: /logos/
-        const storageRef = ref(storage, `logos/${lugarId}_${Date.now()}.${file.name.split('.').pop()}`);
-        await uploadBytes(storageRef, file);
-        const url = await getDownloadURL(storageRef);
-        return url;
-    };
-
-    const handleAddLugar = async (newPlace, ofertas = []) => {
-        closeModals();
-        setSubmissionMessage({ text: 'Añadiendo nuevo lugar...', type: 'info' });
-
-        // Genera un ID legible a partir del nombre
-        let docId = '';
-        if (newPlace.nombre) {
-            docId = newPlace.nombre
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/gi, '_')
-                .replace(/^_+|_+$/g, '');
-        }
-
-        // Normaliza las ofertas para asegurar que todas tienen TODOS los campos obligatorios
-        const ofertasNormalizadas = (ofertas || []).map(oferta => ({
-            deporte: oferta.deporte || '',
-            tipo_servicio: oferta.tipo_servicio || '',
-            tipo_competicion: oferta.tipo_competicion || '',
-            edades: Array.isArray(oferta.edades) ? oferta.edades.filter(e => !!e) : [],
-            sexos: Array.isArray(oferta.sexos) ? oferta.sexos.filter(s => !!s) : [],
-        }));
-
-        // Extrae los IDs de deportes de las ofertas
-        const deportesIds = (ofertas || []).map(oferta => oferta.deporte).filter(Boolean);
-
-        let logo_url = newPlace.logo_url;
-        if (logoFile) {
-            // Sube el logo a Firebase Storage y guarda la URL en Firestore
-            logo_url = await handleLogoUpload(logoFile, docId || 'nuevoLugar');
-        }
-        const placeWithOfertas = {
-            ...newPlace,
-            logo_url,
-            ofertas: ofertasNormalizadas,
-                deportes: deportesIds,
-        };
-
-        try {
-            let lugarRef;
-            if (docId) {
-                lugarRef = doc(collection(db, 'artifacts', appId, 'public/data', 'lugares'), docId);
-                await setDoc(lugarRef, placeWithOfertas, { merge: true });
-            } else {
-                lugarRef = await addDoc(collection(db, 'artifacts', appId, 'public/data', 'lugares'), placeWithOfertas);
-            }
-
-            // Guarda cada oferta deportiva en la colección /ofertasDeportivas
-            const lugarId = docId || (lugarRef && lugarRef.id);
-            const ofertasCollection = collection(db, 'artifacts', appId, 'public/data', 'ofertasDeportivas');
-            for (let i = 0; i < ofertasNormalizadas.length; i++) {
-                const oferta = ofertasNormalizadas[i];
-                const ofertaId = `${lugarId}_oferta${i + 1}`;
-                await setDoc(doc(ofertasCollection, ofertaId), {
-                    ...oferta,
-                    lugar: newPlace.nombre,
-                    lugar_id: lugarId,
-                });
-            }
-
-            setSubmissionMessage({ text: '¡Lugar y ofertas deportivas añadidos con éxito!', type: 'success' });
-        } catch (e) {
-            setSubmissionMessage({ text: `Error al añadir el lugar/ofertas: ${e.message}`, type: 'error' });
-        }
-    };
 
     const handleSuggestPlace = async (e) => {
         e.preventDefault();
@@ -566,7 +366,7 @@ function App() {
         setSubmissionMessage({ text: 'Enviando mensaje...', type: 'info' });
         try {
             const contactData = {
-                name: userName || 'Usuario Deporteca',
+                name: 'Usuario Deporteca',
                 email,
                 subject: 'Contacto desde frontend',
                 message,
@@ -646,9 +446,7 @@ function App() {
         sexoOptions,
         edadOptions,
         filteredLugares,
-        isSuperAdmin,
         closeModals,
-        handleAddLugar,
         handlePlaceClick,
         searchTerm,
         setSearchTerm,
@@ -703,9 +501,6 @@ function App() {
         setShowContactModal,
         handleContactSubmit,
         submissionMessage: submissionMessage.text || '',
-        userId,
-        showProfileModal,
-        setShowProfileModal,
         showSuggestPlaceModal,
         setShowSuggestPlaceModal,
         handleSuggestPlace,
@@ -729,67 +524,18 @@ function App() {
         tiposServicio,
     };
 
-    const handleAdminContentSubmit = async (collectionName, newDocData, editId) => {
-        if (!db) throw new Error('Firestore DB no inicializado');
-        const ref = collection(db, 'artifacts', appId, 'public/data', collectionName);
-
-        let docId = editId;
-        if (!editId && newDocData.nombre) {
-            docId = newDocData.nombre
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/gi, '-') // Sustituye espacios y símbolos por guiones
-                .replace(/^-+|-+$/g, '');    // Elimina guiones al principio/final
-        }
-
-        if (docId) {
-            // Editar o crear con ID personalizado
-            await setDoc(doc(ref, docId), newDocData, { merge: true });
-        } else {
-            // Añadir con ID autogenerado (fallback)
-            await addDoc(ref, newDocData);
-        }
-    };
-
-    const handleDeleteContentItem = async (collectionName, id) => {
-        if (!db) throw new Error('Firestore DB no inicializado');
-        await deleteDoc(doc(db, 'artifacts', appId, 'public/data', collectionName, id));
-    };
-
-    useEffect(() => {
-        if (!db || !userId) return;
-        // Obtiene el nombre de usuario actual
-        const userDocRef = doc(db, 'artifacts', appId, 'users', userId);
-        getDoc(userDocRef).then(docSnap => {
-            if (docSnap.exists()) {
-                setUserName(docSnap.data().nombre || '');
-            }
-        });
-    }, [db, userId]);
-
-    const handleChangeUserName = async (uid, newName) => {
-        if (!db || !uid) return;
-        const userDocRef = doc(db, 'artifacts', appId, 'users', uid);
-        try {
-            await setDoc(userDocRef, { nombre: newName }, { merge: true });
-            setUserName(newName);
-        } catch (e) {
-            // Puedes mostrar un mensaje de error si lo deseas
-            console.error('Error al cambiar el nombre de usuario:', e);
-        }
-    };
-
     const [showLanding, setShowLanding] = useState(true);
     const [landingService, setLandingService] = useState('');
     const [landingSport, setLandingSport] = useState('');
     const [landingLocation, setLandingLocation] = useState('');
-    const [landingMapMode, setLandingMapMode] = useState(false);
 
-    const handleLandingSearch = () => {
+    // modoMapa llega como argumento: el estado de React no se actualiza a tiempo dentro del mismo clic.
+    const handleLandingSearch = (modoMapa = false) => {
         setSelectedTipoLugar(landingService);
         setSelectedDeportes(landingSport ? [landingSport] : []);
         setSelectedLocation(landingLocation);
         setShowLanding(false);
-        setActiveView(landingMapMode ? 'map' : 'list');
+        setActiveView(modoMapa ? 'map' : 'list');
         if (landingLocation) {
             fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(landingLocation)}&limit=1`)
                 .then(res => res.json())
@@ -804,9 +550,11 @@ function App() {
         }
     };
 
+    // Página de inicio: buscador inicial, carga, error o resultados (#24: el menú va por encima de todas).
+    let inicio;
     if (showLanding) {
-        return (
-            <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center font-sans">
+        inicio = (
+            <div className="min-h-[calc(100vh-4.5rem)] bg-gray-100 flex flex-col items-center justify-center font-sans p-4">
                 <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md flex flex-col gap-6">
                     <div className="flex flex-col items-center mb-2">
                         <img src={appLogo} alt="Logo" className="h-20 mb-2" />
@@ -851,13 +599,13 @@ function App() {
                         <div className="flex flex-col gap-2 mt-2">
                             <button
                                 className="bg-blue-600 text-white font-bold py-2 px-4 rounded-xl hover:bg-blue-700 transition-colors"
-                                onClick={() => { setLandingMapMode(false); handleLandingSearch(); }}
+                                onClick={() => handleLandingSearch(false)}
                             >
                                 Buscar
                             </button>
                             <button
                                 className="bg-gray-300 text-gray-900 font-bold py-2 px-4 rounded-xl hover:bg-gray-400 transition-colors"
-                                onClick={() => { setLandingMapMode(true); handleLandingSearch(); }}
+                                onClick={() => handleLandingSearch(true)}
                             >
                                 Navegar por el mapa
                             </button>
@@ -872,21 +620,8 @@ function App() {
                 </div>
             </div>
         );
-    }
-
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center min-h-screen bg-gray-100 p-8">
-                <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-purple-700 border-dashed rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-lg text-gray-700">Cargando datos...</p>
-                </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
+    } else if (error) {
+        inicio = (
             <div className="flex items-center justify-center min-h-screen bg-red-50 p-8">
                 <div className="bg-white p-6 rounded-lg shadow-md text-center">
                     <p className="text-red-600 font-semibold mb-2">Ha ocurrido un error:</p>
@@ -894,28 +629,34 @@ function App() {
                 </div>
             </div>
         );
-    }
-
-    return (
-        <>
+    } else {
+        inicio = (
             <MainContent
                 {...commonProps}
                 filteredLugares={filteredLugares}
                 onLoadMore={() => fetchFilteredLugares(false)}
                 hasMoreLugares={hasMoreLugares}
-                isSuperAdmin={isSuperAdmin}
-                userRole={userRole}
-                onShowAdminModal={() => setShowAdminModal(true)}
-                onShowEntityRegistration={() => setShowEntityRegistrationModal(true)}
                 deportes={deportes}
                 setShowPlaceDetailModal={setShowPlaceDetailModal}
-                userName={userName}
-                handleChangeUserName={handleChangeUserName}
-                logoFile={logoFile}
-                setLogoFile={setLogoFile}
                 tiposLugar={tiposLugar}
                 tiposServicio={commonProps.tiposServicio}
             />
+        );
+    }
+
+    return (
+        <>
+            <Header
+                onInicio={() => setShowLanding(true)}
+                onShowEntityRegistration={() => setShowEntityRegistrationModal(true)}
+            />
+            <Routes>
+                <Route path="/" element={inicio} />
+                <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
+                <Route path="/articulos" element={<Proximamente titulo="Artículos" />} />
+                <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
             {/* Modal de detalle de lugar */}
             {showPlaceDetailModal && (
                 <PlaceDetailModal
@@ -924,30 +665,6 @@ function App() {
                     deporteIdToNameMap={deporteIdToNameMap}
                 />
             )}
-            {showAdminModal && isSuperAdmin && (
-                <AdminContentManager
-                    db={db}
-                    appId={appId}
-                    data={{
-                        deportes,
-                        provincias,
-                        comunidadesAutonomas,
-                        edades: edadOptions,
-                        sexos: sexoOptions,
-                        tiposCompeticion: tipoCompeticionOptions,
-                    }}
-                    closeModals={() => setShowAdminModal(false)}
-                    editingContentType={editingContentType}
-                    setEditingContentType={setEditingContentType}
-                    editingContentItem={editingContentItem}
-                    setEditingContentItem={setEditingContentItem}
-                    handleAdminContentSubmit={handleAdminContentSubmit}
-                    handleDeleteContentItem={handleDeleteContentItem}
-                    submissionMessage={adminSubmissionMessage}
-                    setSubmissionMessage={setAdminSubmissionMessage}
-                />
-            )}
-
             <EntityRegistrationModal
                 isOpen={showEntityRegistrationModal}
                 onClose={() => setShowEntityRegistrationModal(false)}

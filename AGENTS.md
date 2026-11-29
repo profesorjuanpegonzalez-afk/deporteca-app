@@ -36,7 +36,7 @@ Deporteca is a sports-services finder for Spain (clubs, gyms, pools, sports cent
 |---|---|---|
 | `deporteca_project/` | Backend API + Django admin | Django 5.2, DRF, django-filter, PostgreSQL |
 | `deporteca_project/lugares/` | The only Django app: models, views, serializers, filters, signals, admin | |
-| `deporteca_frontend/` | Web app | React 18 (Create React App), Tailwind, Leaflet, Firebase SDK |
+| `deporteca_frontend/` | Web app | React 18 (Create React App), Tailwind, Leaflet |
 | `docs/` | Documentation site | Zensical (`docs/zensical.toml` = ES, `docs/zensical.en.toml` = EN) |
 
 Key concepts (details in `docs/es/ciclo-de-vida-entidad.md`):
@@ -44,7 +44,7 @@ Key concepts (details in `docs/es/ciclo-de-vida-entidad.md`):
 - `Lugar` is a venue. It only appears in public search when `puede_publicar_contenido` is true: approved + CIF + active subscription + no documentation required.
 - `OfertaDeportiva` = sport × sex × age category × competition type × service type, per venue.
 - `Contacto` is an organisation sign-up request, converted into a `Lugar` from the Django admin.
-- **Django is the de facto source of truth.** Firestore is still used in parts of the frontend (see `docs/es/arquitectura.md`). Django is the only backend going forward (#12); the Firestore paths are being removed (#13–#15).
+- **Django is the only backend.** The web app no longer uses Firebase (#12). The old Firestore scripts (`migrate_to_firestore.py`, `populate_regions.py`, `addProvincias.js`) are leftovers (#15).
 
 ## Commands
 
@@ -90,7 +90,7 @@ Things that have caused confusion before:
 
 - Both `.env` files must exist (copy from `.env.example`). Without `DJANGO_SECRET_KEY` Django refuses to start.
 - The frontend reads `.env` **only at startup**: restart `npm start` after changing it.
-- The page only loads if Firebase anonymous login works, and Firebase only accepts authorised domains (`localhost` by default). To use the app from another machine, use an SSH tunnel for ports 3000 **and** 8000 and open `localhost:3000`; don't add hosts to Firebase without asking the owner.
+- To use the dev app from another machine, use an SSH tunnel for ports 3000 **and** 8000 and open `localhost:3000`.
 - `REACT_APP_BACKEND_API_BASE` is the API URL as seen from the **browser**, and that origin must be in `DJANGO_CORS_ALLOWED_ORIGINS`.
 - The search error message always says `127.0.0.1:8000`, whatever the real URL is.
 
@@ -114,7 +114,7 @@ Things that have caused confusion before:
 ### Frontend
 
 - The backend URL comes from `process.env.REACT_APP_BACKEND_API_BASE`. Don't hardcode `http://127.0.0.1:8000` in new code.
-- **Don't add new Firestore reads or writes.** New features go through the Django API (#12).
+- **Don't bring Firebase back.** New features go through the Django API (#12).
 - Admin-only UI is not a security boundary. Anything sensitive must be enforced by the backend.
 - `npm run build` must pass with `CI=true` (CI treats ESLint warnings as errors).
 

@@ -43,9 +43,9 @@ La web queda en `http://127.0.0.1:8080` (solo en la propia máquina). Delante ha
 docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py createsuperuser
 ```
 
-## Sin Firebase ni Google
+## Sin Google
 
-Si no se configuran las claves `REACT_APP_FIREBASE_*` y `REACT_APP_GOOGLE_MAPS_API_KEY`, la web funciona solo con Django: no inicia sesión anónima en Firebase y el campo de dirección es un texto normal (el backend busca la dirección con Nominatim). Es lo que usa la demo.
+Sin `REACT_APP_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con Nominatim). Es lo que usa la demo.
 
 ## Comprobar que funciona
 

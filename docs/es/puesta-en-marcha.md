@@ -123,7 +123,7 @@ npm ci
 cp .env.example .env          # Windows: copy .env.example .env
 ```
 
-Rellena en `.env` las claves de Firebase y Google Maps (ver [Variables de entorno](#variables-de-entorno)), y luego:
+Revisa `.env` (ver [Variables de entorno](#variables-de-entorno)); la clave de Google Maps es opcional. Luego:
 
 ```bash
 npm start
@@ -167,15 +167,14 @@ Hasta octubre de 2026, las claves y la configuración estaban escritas directame
     - `DJANGO_SECRET_KEY`: genera una **nueva** (la anterior se publicó en GitHub).
     - `DJANGO_DEBUG=true` en tu máquina.
 4. Tu base de datos `deporteca` sigue igual: no hace falta volver a cargar datos. Ejecuta `python manage.py migrate` por si acaso.
-5. Crea `deporteca_frontend/.env` a partir de `.env.example`. Los valores de Firebase están en la consola de Firebase → *Configuración del proyecto* → *Tus apps*. La clave de Google Maps, en Google Cloud Console → *APIs y servicios* → *Credenciales*.
+5. Crea `deporteca_frontend/.env` a partir de `.env.example`. La clave de Google Maps (opcional) está en Google Cloud Console → *APIs y servicios* → *Credenciales*.
 6. Arranca como en [Volver a arrancar el entorno](#volver-a-arrancar-el-entorno).
 
 ## Abrir la app desde otra máquina
 
 Por defecto todo funciona en `localhost`. Si el proyecto corre en otro ordenador (un servidor, una máquina virtual…) y lo abres desde tu navegador, ten en cuenta:
 
-1. **Firebase solo permite dominios autorizados.** Si abres la app con un nombre o IP que no está en Firebase → *Authentication* → *Settings* → *Authorized domains*, verás "Error de autenticación". `localhost` está autorizado por defecto.
-2. **La forma más sencilla es un túnel SSH**, que hace que tu navegador use `localhost`:
+1. **La forma más sencilla es un túnel SSH**, que hace que tu navegador use `localhost`:
 
     ```bash
     ssh -N -L 3000:localhost:3000 -L 8000:localhost:8000 usuario@servidor
@@ -183,7 +182,7 @@ Por defecto todo funciona en `localhost`. Si el proyecto corre en otro ordenador
 
     Después abre `http://localhost:3000`. Hacen falta **los dos** puertos: el navegador descarga la app del 3000 y llama a la API en el 8000.
 
-3. **`REACT_APP_BACKEND_API_BASE` es la URL de la API vista desde el navegador**, no desde el servidor. Con el túnel: `http://localhost:8000`. Y el origen desde el que abres la app tiene que estar en `DJANGO_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:3000`).
+2. **`REACT_APP_BACKEND_API_BASE` es la URL de la API vista desde el navegador**, no desde el servidor. Con el túnel: `http://localhost:8000`. Y el origen desde el que abres la app tiene que estar en `DJANGO_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:3000`).
 
 ## Variables de entorno
 
@@ -207,12 +206,11 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | Variable | Descripción |
 |---|---|
 | `REACT_APP_BACKEND_API_BASE` | URL del backend **vista desde el navegador**. Por defecto `http://127.0.0.1:8000` |
-| `REACT_APP_FIREBASE_API_KEY`, `…_AUTH_DOMAIN`, `…_PROJECT_ID`, `…_STORAGE_BUCKET`, `…_MESSAGING_SENDER_ID`, `…_APP_ID` | Configuración del proyecto Firebase |
-| `REACT_APP_GOOGLE_MAPS_API_KEY` | Clave de Google Places para el autocompletado |
+| `REACT_APP_GOOGLE_MAPS_API_KEY` | Opcional. Clave de Google Places para el autocompletado. Vacía = campo de texto normal |
 | `REACT_APP_MAP_TILE_URL`, `REACT_APP_MAP_TILE_ATTRIBUTION` | Opcionales. URL de las teselas del mapa y su atribución. Vacías = OpenStreetMap |
 
 !!! warning "Las variables `REACT_APP_*` son públicas"
-    Create React App las incrusta en el JavaScript que descarga el navegador. No pongas secretos ahí. Protege las claves de Google y Firebase con **restricciones de dominio (HTTP referrer) y de API** en Google Cloud Console.
+    Create React App las incrusta en el JavaScript que descarga el navegador. No pongas secretos ahí. Protege la clave de Google con **restricciones de dominio (HTTP referrer) y de API** en Google Cloud Console.
 
 ## Comprobaciones
 
@@ -236,7 +234,6 @@ En Windows, `deporteca_project/scripts/verify.ps1` ejecuta las comprobaciones de
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | No existe `deporteca_project/.env` o falta la variable |
 | `connection to server at "localhost" … failed` | PostgreSQL no está en marcha (`docker start deporteca-pg`) o la contraseña de `.env` no coincide |
 | 404 en `http://127.0.0.1:8000/` | Normal: usa `/api/` o `/admin/` |
-| "Error de autenticación" en la web | El dominio con el que abres la app no está autorizado en Firebase (ver [Abrir la app desde otra máquina](#abrir-la-app-desde-otra-maquina)) |
 | "No se ha podido conectar con el backend de búsqueda" | El navegador no llega a `REACT_APP_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. El mensaje siempre dice `127.0.0.1:8000`, aunque la URL real sea otra |
 | La búsqueda no devuelve nada | No hay lugares publicables: aprobados, con CIF y con suscripción activa |
 | He cambiado `.env` del frontend y no pasa nada | Reinicia `npm start` |

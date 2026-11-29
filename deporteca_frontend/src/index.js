@@ -1,6 +1,7 @@
     import React from 'react';
     import ReactDOM from 'react-dom/client';
     import './index.css'; // ¡Esta línea es CRUCIAL!
+    import { BrowserRouter } from 'react-router-dom';
     import App from './App';
     import reportWebVitals from './reportWebVitals';
 
@@ -15,7 +16,9 @@
             Versión de demostración: todos los lugares y datos son ficticios.
           </div>
         )}
-        <App />
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
       </React.StrictMode>
     );
 
