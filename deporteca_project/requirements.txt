@@ -1,13 +1,12 @@
-Django==5.2.4
-djangorestframework==3.16.0
-django-filter==25.1
-django-cors-headers==4.7.0
-geopy==2.4.1
-pillow==11.3.0
-psycopg2-binary==2.9.10
-python-dotenv==1.1.1
+Django==5.2.19
+djangorestframework==3.18.3
+django-filter==26.2
+django-cors-headers==4.9.0
+geopy==2.5.0
+pillow==13.0.0
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
 # Producción: servidor WSGI y archivos estáticos
 gunicorn==27.0.1
 whitenoise==6.12.0
-# Solo para migrate_to_firestore.py
-firebase-admin==7.1.0
+# firebase-admin (solo para migrate_to_firestore.py) está en requirements-firestore.txt

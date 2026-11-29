@@ -12,7 +12,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# pip al día: la imagen base trae una versión con dependencias internas vulnerables.
+RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
 
