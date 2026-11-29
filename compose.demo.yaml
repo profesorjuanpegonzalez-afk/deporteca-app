@@ -1,0 +1,97 @@
+# Versión de producción / demo pública con datos ficticios.
+#
+#   cp .env.demo.example .env.demo     # y rellénalo
+#   docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo up -d --build
+#   docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py seed_demo_lugares
+#
+# Diferencias con compose.yaml (desarrollo): DEBUG apagado, gunicorn, web compilada
+# servida por nginx, sin código montado, base de datos propia y redes separadas:
+#   interno: sin salida a internet (base de datos, API y web).
+#   salida:  solo la API (sugerencias de dirección con Nominatim).
+#   frontal: la web hacia fuera (puerto local o túnel).
+# Con el perfil "tunel" (--profile tunel) arranca cloudflared con TUNNEL_TOKEN;
+# en Cloudflare, el nombre público apunta a http://web:8080.
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: deporteca
+      POSTGRES_USER: deporteca
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env.demo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [interno]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deporteca -d deporteca"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: deporteca_project
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Falta DJANGO_SECRET_KEY en .env.demo}
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: ${DEMO_DOMINIO:?Falta DEMO_DOMINIO en .env.demo},${DEMO_HOST_ADMIN:?Falta DEMO_HOST_ADMIN en .env.demo},localhost
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${DEMO_DOMINIO},https://${DEMO_HOST_ADMIN}
+      DJANGO_ADMIN_ALLOWED_HOSTS: ${DEMO_HOST_ADMIN}
+      DJANGO_CORS_ALLOWED_ORIGINS: https://${DEMO_DOMINIO}
+      DJANGO_NUM_PROXIES: "1"  # nginx (web) delante
+      DJANGO_CACHE_TABLE: cache  # límites de peticiones compartidos entre workers
+      POSTGRES_DB: deporteca
+      POSTGRES_USER: deporteca
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    command: sh -c "python manage.py migrate --noinput && python manage.py createcachetable && exec gunicorn wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"
+    volumes:
+      - media:/srv/media
+    networks: [interno, salida]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/salud/', headers={'Host': 'localhost'}), timeout=5)"]
+      interval: 30s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: deporteca_frontend
+      target: prod
+      args:
+        REACT_APP_DEMO: ${DEMO_AVISO:-true}
+        REACT_APP_MAP_TILE_URL: ${REACT_APP_MAP_TILE_URL:-}
+        REACT_APP_MAP_TILE_ATTRIBUTION: ${REACT_APP_MAP_TILE_ATTRIBUTION:-}
+    volumes:
+      - media:/srv/media:ro
+    networks: [interno, frontal]
+    ports:
+      - "127.0.0.1:${DEMO_PUERTO:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  tunel:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunel]
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [frontal]
+    depends_on: [web]
+    restart: unless-stopped
+
+networks:
+  interno:
+    internal: true
+  salida: {}
+  frontal: {}
+
+volumes:
+  pgdata:
+  media:

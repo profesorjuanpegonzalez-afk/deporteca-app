@@ -13,7 +13,7 @@ import appLogo from './assets/logo.png';
 
 const appId = 'deporteca';
 const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE || 'http://127.0.0.1:8000';
+const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
 
 // Configuración de Firebase desde variables de entorno (ver .env.example)
 const firebaseConfig = {
@@ -136,6 +136,11 @@ function App() {
     const [logoFile, setLogoFile] = useState(null);
 
     useEffect(() => {
+        // Sin clave de Firebase (p. ej. la demo pública) la web funciona solo con Django.
+        if (!firebaseConfig.apiKey) {
+            setIsLoading(false);
+            return;
+        }
         try {
             const app = initializeApp(firebaseConfig);
             setDb(getFirestore(app));

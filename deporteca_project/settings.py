@@ -45,6 +45,13 @@ DEBUG = env_bool('DJANGO_DEBUG')
 
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
 
+# Orígenes https://... desde los que se envían formularios (admin) detrás de un proxy.
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# Hosts desde los que se puede abrir /admin/. Vacío = todos.
+# En una web pública, ponlo en un host interno para que /admin/ dé 404 desde internet.
+ADMIN_ALLOWED_HOSTS = env_list('DJANGO_ADMIN_ALLOWED_HOSTS')
+
 
 # Application definition
 
@@ -67,6 +74,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware', # <-- ¡AÑADE ESTA LÍNEA AQUÍ, AL PRINCIPIO!
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # sirve /static/ en producción
+    'lugares.middleware.AdminHostMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -145,7 +154,17 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles' # Esto es para cuando despliegues el proyecto en producción
+STATIC_ROOT = os.getenv('DJANGO_STATIC_ROOT', str(BASE_DIR / 'staticfiles'))  # destino de collectstatic (lo sirve WhiteNoise)
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -165,6 +184,20 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAdminUser',
     ],
+    # Límite de peticiones por IP para visitantes anónimos. Los formularios públicos
+    # y las sugerencias de dirección tienen además su propio límite (throttle_scope).
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('DJANGO_THROTTLE_ANON', '300/min'),
+        'formularios': os.getenv('DJANGO_THROTTLE_FORMULARIOS', '10/hour'),
+        'direcciones': os.getenv('DJANGO_THROTTLE_DIRECCIONES', '30/min'),
+    },
+    # La IP del visitante sale de X-Forwarded-For: el proxy de delante debe sobrescribirla
+    # (ver deporteca_frontend/nginx.conf). 1 = un proxy de confianza delante de Django.
+    'NUM_PROXIES': int(os.getenv('DJANGO_NUM_PROXIES', '0')) or None,
 }
 
 # Configuración de CORS
@@ -195,7 +228,7 @@ CORS_ALLOW_HEADERS = [
 
 # Configuración de archivos de medios (para imágenes como logos)
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = os.getenv('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media'))
 
 # Email de notificaciones de nuevas solicitudes de entidad.
 # Configura SMTP real en produccion para entregas efectivas.
@@ -208,3 +241,43 @@ EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
 EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL')
 ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAILS')
+
+
+# Producción (DJANGO_DEBUG=false): cookies solo por HTTPS y cabeceras de seguridad.
+# La web va detrás de un proxy que termina HTTPS y envía X-Forwarded-Proto.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', 'true')
+    SECURE_REDIRECT_EXEMPT = [r'^api/salud/$']  # comprobación interna de estado
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_HSTS_SECONDS', '3600'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+    X_FRAME_OPTIONS = 'DENY'
+
+# Caché compartida entre procesos (la usan los límites de peticiones). Con varios
+# workers de gunicorn hace falta: la caché en memoria es de cada proceso.
+# DJANGO_CACHE_TABLE=nombre usa una tabla de la base de datos (crear con createcachetable).
+if os.getenv('DJANGO_CACHE_TABLE'):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+            'LOCATION': os.getenv('DJANGO_CACHE_TABLE'),
+        }
+    }
+
+# Registros por la salida estándar (docker logs). Los errores 500 llegan aquí, no al navegador.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'},
+    },
+    'root': {'handlers': ['console'], 'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO')},
+}
