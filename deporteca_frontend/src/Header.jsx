@@ -17,7 +17,7 @@ function claseEntrada({ isActive }) {
     ].join(' ');
 }
 
-function Header({ onInicio = () => {}, onShowEntityRegistration = () => {}, isSuperAdmin = false, onShowAdminModal = () => {}, userName = '' }) {
+function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
     const [abierto, setAbierto] = useState(false);
     const cerrar = () => setAbierto(false);
 
@@ -56,12 +56,6 @@ function Header({ onInicio = () => {}, onShowEntityRegistration = () => {}, isSu
                 <nav className="hidden md:flex items-center gap-2" aria-label="Menú principal">
                     <ul className="flex items-center gap-1">{entradas}</ul>
                     {botonAlta}
-                    {isSuperAdmin && (
-                        <button type="button" onClick={onShowAdminModal} className="px-4 py-2 rounded-full bg-gray-700 text-white hover:bg-gray-900 transition-colors">
-                            Admin
-                        </button>
-                    )}
-                    {userName && <span className="text-gray-700 font-semibold ml-2">{userName}</span>}
                 </nav>
 
                 {/* Móvil */}
@@ -86,11 +80,6 @@ function Header({ onInicio = () => {}, onShowEntityRegistration = () => {}, isSu
                     <ul className="flex flex-col gap-1 py-2">{entradas}</ul>
                     <div className="flex flex-col gap-2">
                         {botonAlta}
-                        {isSuperAdmin && (
-                            <button type="button" onClick={() => { cerrar(); onShowAdminModal(); }} className="px-4 py-2 rounded-full bg-gray-700 text-white hover:bg-gray-900 transition-colors">
-                                Admin
-                            </button>
-                        )}
                     </div>
                 </nav>
             )}

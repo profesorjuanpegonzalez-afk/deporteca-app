@@ -126,7 +126,7 @@ npm ci
 cp .env.example .env          # Windows: copy .env.example .env
 ```
 
-Fill in the Firebase and Google Maps keys in `.env` (see [Environment variables](#environment-variables)), then:
+Check `.env` (see [Environment variables](#environment-variables)); the Google Maps key is optional. Then:
 
 ```bash
 npm start
@@ -170,15 +170,14 @@ Until October 2026, keys and configuration were written directly in `settings.py
     - `DJANGO_SECRET_KEY`: generate a **new** one (the old one was published on GitHub).
     - `DJANGO_DEBUG=true` on your machine.
 4. Your `deporteca` database stays the same: no need to reload data. Run `python manage.py migrate` just in case.
-5. Create `deporteca_frontend/.env` from `.env.example`. The Firebase values are in the Firebase console → *Project settings* → *Your apps*. The Google Maps key is in Google Cloud Console → *APIs & Services* → *Credentials*.
+5. Create `deporteca_frontend/.env` from `.env.example`. The Google Maps key (optional) is in Google Cloud Console → *APIs & Services* → *Credentials*.
 6. Start everything as in [Starting the environment again](#starting-the-environment-again).
 
 ## Opening the app from another machine
 
 By default everything works on `localhost`. If the project runs on another computer (a server, a virtual machine…) and you open it from your browser, keep in mind:
 
-1. **Firebase only allows authorised domains.** If you open the app with a name or IP that isn't in Firebase → *Authentication* → *Settings* → *Authorized domains*, you'll see "Error de autenticación" (authentication error). `localhost` is authorised by default.
-2. **The simplest way is an SSH tunnel**, which makes your browser use `localhost`:
+1. **The simplest way is an SSH tunnel**, which makes your browser use `localhost`:
 
     ```bash
     ssh -N -L 3000:localhost:3000 -L 8000:localhost:8000 user@server
@@ -186,7 +185,7 @@ By default everything works on `localhost`. If the project runs on another compu
 
     Then open `http://localhost:3000`. **Both** ports are needed: the browser downloads the app from 3000 and calls the API on 8000.
 
-3. **`REACT_APP_BACKEND_API_BASE` is the API URL as seen from the browser**, not from the server. With the tunnel: `http://localhost:8000`. And the origin you open the app from must be in `DJANGO_CORS_ALLOWED_ORIGINS` (default `http://localhost:3000`).
+2. **`REACT_APP_BACKEND_API_BASE` is the API URL as seen from the browser**, not from the server. With the tunnel: `http://localhost:8000`. And the origin you open the app from must be in `DJANGO_CORS_ALLOWED_ORIGINS` (default `http://localhost:3000`).
 
 ## Environment variables
 
@@ -210,12 +209,11 @@ Each folder has a `.env.example` listing every variable. `.env` files are in `.g
 | Variable | Description |
 |---|---|
 | `REACT_APP_BACKEND_API_BASE` | Backend URL **as seen from the browser**. Defaults to `http://127.0.0.1:8000` |
-| `REACT_APP_FIREBASE_API_KEY`, `…_AUTH_DOMAIN`, `…_PROJECT_ID`, `…_STORAGE_BUCKET`, `…_MESSAGING_SENDER_ID`, `…_APP_ID` | Firebase project configuration |
-| `REACT_APP_GOOGLE_MAPS_API_KEY` | Google Places key for address autocomplete |
+| `REACT_APP_GOOGLE_MAPS_API_KEY` | Optional. Google Places key for address autocomplete. Empty = plain text field |
 | `REACT_APP_MAP_TILE_URL`, `REACT_APP_MAP_TILE_ATTRIBUTION` | Optional. Map tile URL and its attribution. Empty = OpenStreetMap |
 
 !!! warning "`REACT_APP_*` variables are public"
-    Create React App embeds them in the JavaScript the browser downloads. Don't put secrets there. Protect the Google and Firebase keys with **HTTP-referrer and API restrictions** in Google Cloud Console.
+    Create React App embeds them in the JavaScript the browser downloads. Don't put secrets there. Protect the Google key with **HTTP-referrer and API restrictions** in Google Cloud Console.
 
 ## Checks
 
@@ -239,7 +237,6 @@ On Windows, `deporteca_project/scripts/verify.ps1` runs the backend checks.
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | `deporteca_project/.env` doesn't exist or the variable is missing |
 | `connection to server at "localhost" … failed` | PostgreSQL isn't running (`docker start deporteca-pg`) or the password in `.env` doesn't match |
 | 404 at `http://127.0.0.1:8000/` | Normal: use `/api/` or `/admin/` |
-| "Error de autenticación" on the site | The domain you open the app with isn't authorised in Firebase (see [Opening the app from another machine](#opening-the-app-from-another-machine)) |
 | "No se ha podido conectar con el backend de búsqueda" | The browser can't reach `REACT_APP_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. The message always says `127.0.0.1:8000`, even when the real URL is different |
 | The search returns nothing | No publishable venues: approved, with a CIF and an active subscription |
 | I changed the frontend `.env` and nothing happens | Restart `npm start` |

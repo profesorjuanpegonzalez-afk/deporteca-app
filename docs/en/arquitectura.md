@@ -11,7 +11,6 @@ flowchart LR
     FE -- "REST /api/*" --> BE[Django + DRF backend<br/>127.0.0.1:8000]
     BE --> DB[(PostgreSQL)]
     BE -. "geocoding" .-> NOM[Nominatim / OpenStreetMap]
-    FE -. "anonymous login, roles,<br/>logos, suggestions" .-> FB[Firebase<br/>Auth · Firestore · Storage]
     FE -. "address autocomplete" .-> GP[Google Places]
     FE -. "map tiles" .-> MAP[OpenStreetMap]
     ADM[Administrators] --> DA[Django admin<br/>/admin/]
@@ -53,22 +52,16 @@ sequenceDiagram
     - records the search in `SearchLog` for the statistics.
 3. The frontend renders the results as cards and as markers on the Leaflet map.
 
-## Two backends: Django and Firestore
+## Where the data lives
 
-The project started as a Firebase app and later moved to Django. Today both coexist, and that causes bugs:
+Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12.
 
 | Feature | Writes to | Reads from |
 |---|---|---|
 | Search, map and cards | — | **Django** |
-| Create, edit and delete venue | **Django admin** (`/admin/`) | Django |
+| Create, edit and delete venues, catalogues and logos | **Django admin** (`/admin/`) | Django |
 | Contact form / organisation sign-up | **Django** (`/api/contactos/`) | Django admin |
-| Suggest a place (simple message) | **Django** (`/api/sugerencias/`) | Django admin |
-| Suggest a place (full form, `SuggestPlaceForm`) | **Firestore** + Firebase Storage (logo) | nobody reads it back |
-| Admin content manager (sports, etc.) | **Firestore** | catalogues are read from **Django**: changes never show |
-| Live subscription to Firestore `lugares` | — | stored in `allLugares`, which is **never used** |
-| Administrator role | — | **Firestore** (`artifacts/deporteca/users/{uid}/roles/role_id`) |
-
-**In practice Django is the source of truth.** Firebase only provides anonymous login, the administrator role and logo uploads. The pending decision is in [Known issues](problemas-conocidos.md).
+| Suggest a place | **Django** (`/api/sugerencias/`) | Django admin |
 
 ## External services
 
@@ -76,6 +69,5 @@ The project started as a Firebase app and later moved to Django. Today both coex
 |---|---|---|
 | Nominatim (OpenStreetMap) | Geocoding addresses to coordinates | Backend (`Lugar.save()`, `/api/address-suggestions/search/`) and frontend (search from the landing page) |
 | Google Places | Address autocomplete | Frontend (`PlaceAutocomplete.jsx`) |
-| Firebase | Anonymous auth, Firestore, Storage | Frontend (`App.js`) |
 | OpenStreetMap (configurable) | Map tiles | Frontend (`MapComponent.js`) |
 | SMTP | Email notice for new organisation requests | Backend (`lugares/signals.py`) |

@@ -9,7 +9,7 @@ Deporteca is a search engine for sports services in Spain: clubs, associations, 
 
 | Folder | What it is | Technology |
 |---|---|---|
-| `deporteca_frontend/` | Public web app and admin panel | React 18 (Create React App), Tailwind CSS, Leaflet, Firebase JS SDK |
+| `deporteca_frontend/` | Public web app and admin panel | React 18 (Create React App), Tailwind CSS, Leaflet |
 | `deporteca_project/` | API and database | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
 | `docs/` | This documentation | Zensical |
 
@@ -17,7 +17,7 @@ Deporteca is a search engine for sports services in Spain: clubs, associations, 
 
 The project is in development and has no production deployment yet. It runs locally with the backend at `http://127.0.0.1:8000` and the frontend at `http://localhost:3000`.
 
-Several important points must be solved before deploying (API authentication, choosing between Django and Firestore as the single backend, etc.). They are listed in [Known issues](problemas-conocidos.md).
+Several important points must be solved before deploying (venue manager accounts, real email, backups, etc.). They are listed in [Known issues](problemas-conocidos.md).
 
 ## Where to start
 

@@ -9,27 +9,13 @@ Issues found during the code review (October 2026), ordered by priority. When on
 
 ### The Google keys need restrictions
 
-`REACT_APP_*` variables end up in the public JavaScript. The Google key (Firebase + Places) must be restricted by domain and by API in Google Cloud Console.
+`REACT_APP_*` variables end up in the public JavaScript. The Google Places key (optional) must be restricted by domain and by API in Google Cloud Console.
 
-### Firestore security rules
+### Old Firebase project
 
-The frontend writes to Firestore with anonymous login. The security rules aren't in the repository. They need to be reviewed in the Firebase console and saved in the repo (`firestore.rules`).
+The app no longer uses Firebase, but the Firebase project still exists with old data in Firestore and Storage. It needs closing, or its security rules reviewing so nobody can write to it (#5).
 
 ## 🟠 Architecture
-
-### Two backends at once (Django and Firestore)
-
-See the table in [Architecture](arquitectura.md#two-backends-django-and-firestore). Consequences:
-
-- The admin content manager saves sports and other catalogues to Firestore, but the site reads them from Django: **changes never show**.
-- `SuggestPlaceForm` saves full venues to Firestore that nobody reads back.
-- The subscription to Firestore `lugares` loads data into `allLugares`, which is unused.
-
-**Pending decision:** keep only Django (recommended: it already holds all the business logic) and use Firebase at most for auth and Storage, or the other way round.
-
-### The app doesn't load if Firestore fails
-
-On startup, `App.js` waits for Firebase's anonymous login **and** the first read of `lugares` from Firestore before showing anything, even though the search and the map use Django data. If Firebase fails (unauthorised domain, rules, offline), the whole page shows an error.
 
 ### `App.js` is too big
 

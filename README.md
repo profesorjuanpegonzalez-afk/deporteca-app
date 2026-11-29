@@ -3,7 +3,7 @@
 Buscador de servicios deportivos (clubes, gimnasios, piscinas, centros deportivos) con mapa y filtros.
 
 - `deporteca_project/` — backend Django + Django REST Framework + PostgreSQL
-- `deporteca_frontend/` — frontend React (Create React App) + Tailwind + Leaflet + Firebase
+- `deporteca_frontend/` — frontend React (Create React App) + Tailwind + Leaflet
 
 ## Requisitos
 
@@ -31,7 +31,7 @@ La API queda en `http://127.0.0.1:8000/api/`.
 ```bash
 cd deporteca_frontend
 npm ci
-cp .env.example .env    # y rellena las claves de Firebase / Google Maps
+cp .env.example .env    # la clave de Google Maps es opcional
 npm start
 ```
 

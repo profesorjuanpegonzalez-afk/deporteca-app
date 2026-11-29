@@ -8,7 +8,6 @@ flowchart LR
     FE -- "REST /api/*" --> BE[Backend Django + DRF<br/>127.0.0.1:8000]
     BE --> DB[(PostgreSQL)]
     BE -. "geocodificación" .-> NOM[Nominatim / OpenStreetMap]
-    FE -. "login anónimo, roles,<br/>logos, sugerencias" .-> FB[Firebase<br/>Auth · Firestore · Storage]
     FE -. "autocompletado de direcciones" .-> GP[Google Places]
     FE -. "teselas del mapa" .-> MAP[OpenStreetMap]
     ADM[Administración] --> DA[Django admin<br/>/admin/]
@@ -50,22 +49,16 @@ sequenceDiagram
     - registra la búsqueda en `SearchLog` para las estadísticas.
 3. El frontend pinta los resultados como tarjetas y como marcadores en el mapa Leaflet.
 
-## Dos backends: Django y Firestore
+## Dónde se guardan los datos
 
-El proyecto empezó como una app de Firebase y después pasó a Django. Hoy conviven los dos, y eso causa errores:
+Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 
 | Funcionalidad | Escribe en | Lee de |
 |---|---|---|
 | Búsqueda, mapa y tarjetas | — | **Django** |
-| Crear, editar y borrar lugar | **Django admin** (`/admin/`) | Django |
+| Crear, editar y borrar lugares, catálogos y logos | **Django admin** (`/admin/`) | Django |
 | Formulario de contacto / alta de entidad | **Django** (`/api/contactos/`) | Django admin |
-| Sugerir un lugar (mensaje simple) | **Django** (`/api/sugerencias/`) | Django admin |
-| Sugerir un lugar (formulario completo, `SuggestPlaceForm`) | **Firestore** + Firebase Storage (logo) | nadie lo vuelve a leer |
-| Gestor de contenido del admin (deportes, etc.) | **Firestore** | los catálogos se leen de **Django**: los cambios no se ven |
-| Suscripción en vivo a `lugares` de Firestore | — | se guarda en `allLugares`, que **no se usa** |
-| Rol de administrador | — | **Firestore** (`artifacts/deporteca/users/{uid}/roles/role_id`) |
-
-**En la práctica, Django es la fuente de verdad.** Firebase solo aporta el login anónimo, el rol de administrador y la subida de logos. La decisión pendiente está en [Problemas conocidos](problemas-conocidos.md).
+| Sugerir un lugar | **Django** (`/api/sugerencias/`) | Django admin |
 
 ## Servicios externos
 
@@ -73,6 +66,5 @@ El proyecto empezó como una app de Firebase y después pasó a Django. Hoy conv
 |---|---|---|
 | Nominatim (OpenStreetMap) | Geocodificar direcciones a coordenadas | Backend (`Lugar.save()`, `/api/address-suggestions/search/`) y frontend (búsqueda desde la portada) |
 | Google Places | Autocompletado de direcciones | Frontend (`PlaceAutocomplete.jsx`) |
-| Firebase | Auth anónima, Firestore, Storage | Frontend (`App.js`) |
 | OpenStreetMap (configurable) | Teselas del mapa | Frontend (`MapComponent.js`) |
 | SMTP | Aviso por email de nuevas solicitudes de entidad | Backend (`lugares/signals.py`) |
