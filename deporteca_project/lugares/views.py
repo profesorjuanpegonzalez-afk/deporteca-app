@@ -84,6 +84,7 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
                 'motivo_documentacion': lugar.motivo_documentacion,
                 'puede_publicar_contenido': lugar.puede_publicar_contenido,
                 'avisos_publicacion': lugar.avisos_publicacion,
+                'motivos_no_visible': lugar.motivos_no_visible,
             })
         return Response(data)
 
@@ -97,7 +98,12 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         lugar = self.get_object()
         lugar.estado_aprobacion = 'approved'
         lugar.save(update_fields=['estado_aprobacion'])
-        return Response({'ok': True, 'estado_aprobacion': lugar.estado_aprobacion})
+        return Response({
+            'ok': True,
+            'estado_aprobacion': lugar.estado_aprobacion,
+            'visible': lugar.puede_publicar_contenido,
+            'motivos_no_visible': lugar.motivos_no_visible,
+        })
 
     @action(detail=True, methods=['post'], url_path='rechazar', permission_classes=[IsAdminUser])
     def rechazar(self, request, pk=None):

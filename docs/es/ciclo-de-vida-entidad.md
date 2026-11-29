@@ -24,7 +24,7 @@ flowchart TD
 2. **Aviso.** Una señal (`lugares/signals.py`) envía un email a las direcciones de `ENTITY_REQUEST_NOTIFICATION_EMAILS`, o a `ADMINS` si esa variable está vacía. En desarrollo el email se imprime en la consola.
 3. **Conversión.** En el Django admin → *Contactos*, la acción **"crear lugar pendiente"** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
 4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`.
-5. **Suscripción y CIF.** Para que el lugar sea visible, la administración tiene que marcar también `suscripcion_activa` y comprobar que tiene `cif`. El paso 4 **no** activa la suscripción (ver [Problemas conocidos](problemas-conocidos.md)).
+5. **Suscripción y CIF.** Para que el lugar sea visible, la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago) y comprobar que tiene `cif`. El paso 4 **no** activa la suscripción: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Visible* y *Qué falta para salir en el mapa*.
 6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` y ya se le pueden añadir ofertas deportivas.
 
 ## Reglas automáticas al guardar un `Lugar`

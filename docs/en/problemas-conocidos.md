@@ -37,7 +37,6 @@ Over 1000 lines holding almost all the state and logic. The backend URL is defin
 
 ## 🟡 Bugs and details
 
-- **Activating a venue doesn't publish it.** The admin action "activar lugar vinculado" sets `approved` but not `suscripcion_activa`, so the venue stays hidden until the subscription is ticked by hand.
 - **Pending migration.** `makemigrations --check` detects an uncreated migration for the proxy models (`ContactoPendiente`, `Lugar*`). It doesn't change any tables.
 - **`lugares_django.json` can't be loaded.** It starts with a Windows BOM and uses an old schema (`tipo_competicion` as text instead of a foreign key). Only `migrate_to_firestore.py` uses it; for test data use `seed_demo_lugares`.
 - **OpenStreetMap tiles in production.** By default the map uses the OpenStreetMap tile servers, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) doesn't allow heavy use. That's fine for the pilot; with more traffic, configure another provider with `REACT_APP_MAP_TILE_URL`.

@@ -302,6 +302,23 @@ class Lugar(models.Model):
         )
 
     @property
+    def motivos_no_visible(self):
+        """Lo que falta para que el lugar salga en el mapa y la búsqueda (texto para el admin).
+
+        Lista vacía = visible. Misma regla que puede_publicar_contenido.
+        """
+        motivos = []
+        if self.estado_aprobacion != 'approved':
+            motivos.append(f"estado: {self.get_estado_aprobacion_display().lower()}")
+        if not self.cif:
+            motivos.append("falta el CIF")
+        if not self.suscripcion_activa:
+            motivos.append("falta la cuota (suscripción activa)")
+        if self.requiere_documentacion:
+            motivos.append(f"documentación pendiente ({self.motivo_documentacion or 'sin motivo'})")
+        return motivos
+
+    @property
     def avisos_publicacion(self):
         avisos = []
         if self.estado_aprobacion == 'pending':

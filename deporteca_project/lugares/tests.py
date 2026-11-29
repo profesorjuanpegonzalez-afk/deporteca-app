@@ -288,3 +288,82 @@ class SaludTests(APITestCase):
         respuesta = self.client.get('/api/salud/')
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json(), {'estado': 'ok'})
+
+
+class MotivosNoVisibleTests(APITestCase):
+    """El admin ve qué le falta a un lugar para salir en el mapa (#35)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+
+    def _mensajes(self, respuesta):
+        return [str(m) for m in respuesta.context['messages']]
+
+    def test_motivos(self):
+        lugar = Lugar.objects.create(nombre='Sin nada', estado_aprobacion='pending')
+        self.assertEqual(lugar.motivos_no_visible, [
+            'estado: pendiente de revision', 'falta el CIF', 'falta la cuota (suscripción activa)',
+        ])
+        self.assertEqual(crear_lugar_publicable('Completo').motivos_no_visible, [])
+
+    def test_misma_regla_que_la_visibilidad(self):
+        casos = [
+            {}, {'cif': ''}, {'suscripcion_activa': False}, {'estado_aprobacion': 'inactive'},
+        ]
+        for i, cambios in enumerate(casos):
+            lugar = crear_lugar_publicable(f'Lugar {i}', **cambios)
+            with self.subTest(cambios=cambios):
+                self.assertEqual(not lugar.motivos_no_visible, lugar.puede_publicar_contenido)
+
+    def test_activar_avisa_si_sigue_oculto(self):
+        from .models import Contacto
+        oculto = Lugar.objects.create(nombre='Club sin cuota', cif='B11111111', estado_aprobacion='pending')
+        completo = crear_lugar_publicable('Club al día', estado_aprobacion='pending')
+        ids = [
+            Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
+                                    lugar_vinculado=lugar, estado_solicitud='converted').id
+            for lugar in (oculto, completo)
+        ]
+        self.client.force_login(self.admin)
+        respuesta = self.client.post('/admin/lugares/contacto/', {
+            'action': 'activar_lugar_vinculado', '_selected_action': ids,
+        }, follow=True)
+        mensajes = self._mensajes(respuesta)
+        self.assertIn('1 lugar(es) activados y visibles en el mapa.', mensajes)
+        self.assertIn('«Club sin cuota» activado, pero no sale en el mapa: '
+                      'falta la cuota (suscripción activa).', mensajes)
+
+    def test_guardar_aprobado_oculto_avisa(self):
+        from django.contrib import admin as django_admin
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
+
+        lugar = Lugar.objects.create(nombre='Club aprobado', estado_aprobacion='approved')
+        peticion = RequestFactory().post('/')
+        peticion.user = self.admin
+        peticion.session = {}
+        peticion._messages = FallbackStorage(peticion)
+        django_admin.site._registry[Lugar].save_model(peticion, lugar, form=None, change=True)
+        self.assertEqual(
+            [str(m) for m in peticion._messages],
+            ['«Club aprobado» guardado, pero no sale en el mapa: falta el CIF; '
+             'falta la cuota (suscripción activa).'],
+        )
+
+    def test_paginas_del_admin(self):
+        lugar = Lugar.objects.create(nombre='Club sin cuota', cif='B33333333', estado_aprobacion='approved')
+        self.client.force_login(self.admin)
+        for url in ['/admin/lugares/lugar/', '/admin/lugares/lugar/add/',
+                    f'/admin/lugares/lugar/{lugar.id}/change/', '/admin/lugares/lugarclubasociacion/']:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertContains(self.client.get('/admin/lugares/lugar/'), 'falta la cuota')
+
+    def test_api_aprobar_devuelve_motivos(self):
+        lugar = Lugar.objects.create(nombre='Club API', cif='B22222222', estado_aprobacion='pending')
+        self.client.force_authenticate(self.admin)
+        datos = self.client.post(f'/api/lugares/{lugar.id}/aprobar/').json()
+        self.assertFalse(datos['visible'])
+        self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
