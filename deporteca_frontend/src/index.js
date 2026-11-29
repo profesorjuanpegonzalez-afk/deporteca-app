@@ -3,7 +3,6 @@
     import './index.css'; // ¡Esta línea es CRUCIAL!
     import { BrowserRouter } from 'react-router-dom';
     import App from './App';
-    import reportWebVitals from './reportWebVitals';
 
     // REACT_APP_DEMO=true: aviso fijo de que los datos son inventados.
     const esDemo = process.env.REACT_APP_DEMO === 'true';
@@ -21,5 +20,3 @@
         </BrowserRouter>
       </React.StrictMode>
     );
-
-    reportWebVitals();
