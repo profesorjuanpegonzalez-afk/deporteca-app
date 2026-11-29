@@ -228,3 +228,63 @@ class ErroresSinDetalleInternoTests(APITestCase):
         self.assertEqual(respuesta.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertNotIn('detalle-interno-secreto', respuesta.content.decode())
         self.assertIn('detalle-interno-secreto', '\n'.join(logs.output))
+
+
+class DatosDemoTests(APITestCase):
+    """seed_demo_lugares carga en una base vacía, se puede repetir y todo queda publicable."""
+
+    def test_carga_y_repite_sin_duplicar(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from .management.commands.seed_demo_lugares import LUGARES_DEMO
+        from .models import ComunidadAutonoma, OfertaDeportiva
+
+        call_command('seed_demo_lugares', stdout=StringIO())
+        lugares = Lugar.objects.count()
+        ofertas = OfertaDeportiva.objects.count()
+        call_command('seed_demo_lugares', stdout=StringIO())
+
+        self.assertEqual(lugares, len(LUGARES_DEMO))
+        self.assertEqual(Lugar.objects.count(), lugares)
+        self.assertEqual(OfertaDeportiva.objects.count(), ofertas)
+        self.assertEqual(ComunidadAutonoma.objects.filter(nombre__startswith='Catalu').count(), 1)
+        self.assertEqual(len(self.client.get('/api/lugares/').json()), len(LUGARES_DEMO))
+
+
+class LimiteFormulariosTests(APITestCase):
+    """Los formularios públicos tienen un límite de envíos por IP."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_demasiados_envios_dan_429(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        datos = {'name': 'Piscina', 'address': 'Calle Mayor 1'}
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {'formularios': '2/hour'}):
+            codigos = [self.client.post('/api/sugerencias/', datos, format='json').status_code for _ in range(3)]
+        self.assertEqual(codigos, [201, 201, status.HTTP_429_TOO_MANY_REQUESTS])
+
+
+class AdminSoloEnHostsInternosTests(APITestCase):
+    """Con DJANGO_ADMIN_ALLOWED_HOSTS, /admin/ da 404 en el resto de hosts."""
+
+    def test_admin_oculto_en_host_publico(self):
+        from django.test import override_settings
+        with override_settings(ALLOWED_HOSTS=['publico.test', 'interno.test'],
+                               ADMIN_ALLOWED_HOSTS=['interno.test']):
+            self.assertEqual(self.client.get('/admin/', HTTP_HOST='publico.test').status_code, 404)
+            self.assertEqual(self.client.get('/admin/', HTTP_HOST='interno.test').status_code, 302)
+            self.assertEqual(self.client.get('/api/lugares/', HTTP_HOST='publico.test').status_code, 200)
+
+    def test_sin_lista_admin_en_todos(self):
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+
+
+class SaludTests(APITestCase):
+    def test_salud(self):
+        respuesta = self.client.get('/api/salud/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json(), {'estado': 'ok'})

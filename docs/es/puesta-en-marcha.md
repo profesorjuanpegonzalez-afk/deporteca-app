@@ -21,7 +21,7 @@ cp deporteca_frontend/.env.example deporteca_frontend/.env
 
 docker compose up -d --build
 docker compose exec api python manage.py seed_catalogos
-docker compose exec api python manage.py seed_demo_lugares   # o loaddata provincias_y_ccaa.json (ver paso 2)
+docker compose exec api python manage.py seed_demo_lugares   # datos ficticios (ver paso 2)
 docker compose exec api python manage.py createsuperuser
 ```
 
@@ -95,18 +95,17 @@ python manage.py seed_catalogos       # deportes, sexos, categorías de edad, ti
 python manage.py createsuperuser      # usuario para /admin/
 ```
 
-Para la ubicación, elige **una** de estas dos opciones:
+Para la ubicación y los datos, elige una de estas dos opciones:
 
 ```bash
-# A) Datos reales: todas las comunidades autónomas y provincias (70 registros)
+# A) Solo las comunidades autónomas y provincias reales (70 registros), sin lugares
 python manage.py loaddata provincias_y_ccaa.json
 
-# B) Demo: 2 comunidades, 2 provincias y 3 lugares de ejemplo
+# B) Demo: lo de A (si la tabla está vacía), los catálogos y 14 lugares ficticios ya publicables
 python manage.py seed_demo_lugares
 ```
 
-!!! warning "No combines A y B"
-    `seed_demo_lugares` escribe "Cataluna" sin eñe y choca con las provincias de `provincias_y_ccaa.json` (ver [Problemas conocidos](problemas-conocidos.md)).
+`seed_demo_lugares` se puede repetir sin duplicar nada. Los lugares son inventados (correos y webs en `example.org`, teléfonos `900 000 0xx`) y salen en la búsqueda desde el primer momento.
 
 ```bash
 python manage.py runserver
@@ -115,9 +114,6 @@ python manage.py runserver
 - API: `http://127.0.0.1:8000/api/`
 - Admin: `http://127.0.0.1:8000/admin/`
 - En `http://127.0.0.1:8000/` (la raíz) es normal ver un error 404: el backend solo tiene `/api/` y `/admin/`.
-
-!!! note "Los lugares de ejemplo no salen en la búsqueda"
-    `seed_demo_lugares` los crea como `pending`. Para verlos en la web, apruébalos en el admin, marca *suscripción activa* y comprueba que tienen CIF (ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md)).
 
 ## 3. Frontend
 

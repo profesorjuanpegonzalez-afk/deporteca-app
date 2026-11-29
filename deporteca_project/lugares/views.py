@@ -3,6 +3,7 @@ import logging
 from rest_framework import viewsets, status # pyright: ignore[reportMissingImports]
 from rest_framework.response import Response # pyright: ignore[reportMissingImports]
 from rest_framework.decorators import action # pyright: ignore[reportMissingImports]
+from rest_framework.views import APIView # pyright: ignore[reportMissingImports]
 from rest_framework.permissions import AllowAny, IsAdminUser
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count
@@ -358,6 +359,7 @@ class AddressSuggestionView(viewsets.ViewSet):
     Vista para obtener sugerencias de dirección utilizando Nominatim.
     """
     permission_classes = [AllowAny]
+    throttle_scope = 'direcciones'  # cada petición llama a Nominatim
 
     @action(detail=False, methods=['get'])
     def search(self, request):
@@ -427,6 +429,7 @@ class ContactoViewSet(viewsets.ModelViewSet):
     serializer_class = ContactoSerializer
     http_method_names = ['post']
     permission_classes = [AllowAny]  # formulario público
+    throttle_scope = 'formularios'
 
     def list(self, request, *args, **kwargs):
         return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
@@ -445,9 +448,21 @@ class SugerenciaViewSet(viewsets.ModelViewSet):
     serializer_class = SugerenciaSerializer
     http_method_names = ['post']
     permission_classes = [AllowAny]  # formulario público
+    throttle_scope = 'formularios'
 
     def list(self, request, *args, **kwargs):
         return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def retrieve(self, request, *args, **kwargs):
         return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+
+class SaludView(APIView):
+    """Comprobación de estado para el proxy o el orquestador: la API responde y ve la base de datos."""
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    def get(self, request):
+        Lugar.objects.exists()
+        return Response({'estado': 'ok'})

@@ -24,7 +24,7 @@ cp deporteca_frontend/.env.example deporteca_frontend/.env
 
 docker compose up -d --build
 docker compose exec api python manage.py seed_catalogos
-docker compose exec api python manage.py seed_demo_lugares   # or loaddata provincias_y_ccaa.json (see step 2)
+docker compose exec api python manage.py seed_demo_lugares   # fictitious data (see step 2)
 docker compose exec api python manage.py createsuperuser
 ```
 
@@ -98,18 +98,17 @@ python manage.py seed_catalogos       # sports, sexes, age categories, types...
 python manage.py createsuperuser      # user for /admin/
 ```
 
-For locations, pick **one** of these two options:
+For locations and data, pick one of these two options:
 
 ```bash
-# A) Real data: every autonomous community and province (70 records)
+# A) Only the real autonomous communities and provinces (70 records), no venues
 python manage.py loaddata provincias_y_ccaa.json
 
-# B) Demo: 2 communities, 2 provinces and 3 sample venues
+# B) Demo: A (if the table is empty), the catalogues and 14 fictitious venues, already publishable
 python manage.py seed_demo_lugares
 ```
 
-!!! warning "Don't combine A and B"
-    `seed_demo_lugares` writes "Cataluna" without the ñ and collides with the provinces in `provincias_y_ccaa.json` (see [Known issues](problemas-conocidos.md)).
+`seed_demo_lugares` can be run again without duplicating anything. The venues are made up (emails and websites on `example.org`, phone numbers `900 000 0xx`) and show up in the search straight away.
 
 ```bash
 python manage.py runserver
@@ -118,9 +117,6 @@ python manage.py runserver
 - API: `http://127.0.0.1:8000/api/`
 - Admin: `http://127.0.0.1:8000/admin/`
 - A 404 at `http://127.0.0.1:8000/` (the root) is normal: the backend only has `/api/` and `/admin/`.
-
-!!! note "The sample venues don't show up in the search"
-    `seed_demo_lugares` creates them as `pending`. To see them on the site, approve them in the admin, tick *suscripción activa* (active subscription) and check they have a CIF; see [Entity lifecycle](ciclo-de-vida-entidad.md).
 
 ## 3. Frontend
 

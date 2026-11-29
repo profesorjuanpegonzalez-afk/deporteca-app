@@ -1,4 +1,19 @@
-from django.core.management.base import BaseCommand
+"""Datos ficticios para una demo o para desarrollo.
+
+Uso: python manage.py seed_demo_lugares
+
+- Carga comunidades y provincias (provincias_y_ccaa.json) si la tabla está vacía.
+- Carga los catálogos (seed_catalogos).
+- Crea o actualiza lugares inventados, todos publicables, con sus ofertas.
+
+Se puede ejecutar varias veces: no duplica nada. Todos los datos son inventados:
+correos y webs en example.org, teléfonos 900 000 0xx y CIF de prueba.
+"""
+from pathlib import Path
+
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from lugares.models import (
     CategoriaEdad,
@@ -12,129 +27,116 @@ from lugares.models import (
     TipoServicioOferta,
 )
 
+FIXTURE_PROVINCIAS = Path(__file__).resolve().parents[3] / 'provincias_y_ccaa.json'
+
+# (nombre, tipo, provincia, latitud, longitud, accesible,
+#  [(deporte, sexo, categoría de edad, tipo de competición, tipo de servicio), ...])
+LUGARES_DEMO = [
+    ("Club Atletismo Retiro Demo", "club_asociacion", "Madrid", 40.415300, -3.684500, True, [
+        ("Atletismo", "Mixto", "Infantil", "Federada", "Entrenamiento y competicion"),
+        ("Atletismo", "Femenino", "Senior", "Federada", "Entrenamiento y competicion"),
+    ]),
+    ("Gimnasio Castellana Demo", "gimnasio", "Madrid", 40.453000, -3.688300, True, [
+        ("Gimnasia Deportiva", "Mixto", "Benjamin", "Escolar", "Entrenamiento"),
+    ]),
+    ("Piscina Montjuïc Demo", "piscina", "Barcelona", 41.364000, 2.153000, True, [
+        ("Natacion", "Mixto", "Alevin", "Federada", "Entrenamiento y competicion"),
+        ("Waterpolo", "Masculino", "Cadete", "Federada", "Entrenamiento y competicion"),
+        ("Natacion", "Mixto", "Prebenjamin", "Torneos no oficiales", "Campus Verano"),
+    ]),
+    ("Club Baloncesto Eixample Demo", "club_asociacion", "Barcelona", 41.387000, 2.170000, False, [
+        ("Baloncesto 5x5", "Femenino", "Infantil", "Federada", "Entrenamiento y competicion"),
+        ("Baloncesto 3x3", "Mixto", "Junior", "Torneos no oficiales", "Entrenamiento"),
+    ]),
+    ("Centro Deportivo Turia Demo", "centro", "Valencia/València", 39.470000, -0.376000, True, [
+        ("Padel", "Mixto", "Senior", "Municipal", "Entrenamiento"),
+        ("Tenis", "Mixto", "Alevin", "Escolar", "Tecnificacion"),
+    ]),
+    ("Club Voley Triana Demo", "club_asociacion", "Sevilla", 37.377000, -5.987000, False, [
+        ("Voley", "Femenino", "Cadete", "Federada", "Entrenamiento y competicion"),
+    ]),
+    ("Escuela Fútbol Malagueta Demo", "club_asociacion", "Málaga", 36.720000, -4.420000, False, [
+        ("Futbol 7", "Mixto", "Benjamin", "Municipal", "Entrenamiento y competicion"),
+        ("Futbol Sala", "Masculino", "Infantil", "Escolar", "Campus Navidad"),
+    ]),
+    ("Frontón y Escalada Abando Demo", "centro", "Bizkaia", 43.263000, -2.935000, True, [
+        ("Escalada", "Mixto", "Juvenil", "Torneos no oficiales", "Entrenamiento"),
+    ]),
+    ("Club Rugby Ebro Demo", "club_asociacion", "Zaragoza", 41.656000, -0.877000, False, [
+        ("Rugby", "Femenino", "Alevin", "Federada", "Entrenamiento y competicion"),
+        ("Rugby", "Mixto", "Infantil", "Municipal", "Entrenamiento"),
+    ]),
+    ("Piscina Riazor Demo", "piscina", "A Coruña", 43.370000, -8.396000, True, [
+        ("Natacion", "Mixto", "Senior", "Municipal", "Entrenamiento"),
+    ]),
+    ("Club Balonmano Segura Demo", "club_asociacion", "Murcia", 37.984000, -1.128000, False, [
+        ("Balonmano", "Masculino", "Cadete", "Federada", "Entrenamiento y competicion"),
+    ]),
+    ("Sala Esgrima Pisuerga Demo", "centro", "Valladolid", 41.652000, -4.724000, True, [
+        ("Esgrima", "Mixto", "Infantil", "Federada", "Tecnificacion"),
+    ]),
+    ("Centro Hockey Palma Demo", "centro", "Illes Balears", 39.570000, 2.650000, False, [
+        ("Hockey Hierba", "Mixto", "Alevin", "Escolar", "Campus Verano"),
+    ]),
+    ("Gimnasio Alhambra Demo", "gimnasio", "Granada", 37.177000, -3.598000, True, [
+        ("Gimnasia Deportiva", "Femenino", "Juvenil", "Federada", "Entrenamiento y competicion"),
+    ]),
+]
+
 
 class Command(BaseCommand):
-    help = "Carga datos demo de comunidades, provincias, lugares y ofertas deportivas"
+    help = "Carga datos ficticios: provincias, catálogos y lugares publicables con ofertas"
 
+    @transaction.atomic
     def handle(self, *args, **options):
-        comunidad_mad, _ = ComunidadAutonoma.objects.get_or_create(nombre="Comunidad de Madrid")
-        comunidad_cat, _ = ComunidadAutonoma.objects.get_or_create(nombre="Cataluna")
+        if not ComunidadAutonoma.objects.exists():
+            call_command('loaddata', str(FIXTURE_PROVINCIAS), verbosity=0)
+            self.stdout.write("comunidades y provincias: cargadas desde provincias_y_ccaa.json")
+        call_command('seed_catalogos', stdout=self.stdout)
 
-        provincia_mad, _ = Provincia.objects.get_or_create(
-            nombre="Madrid", comunidad_autonoma=comunidad_mad
-        )
-        provincia_bcn, _ = Provincia.objects.get_or_create(
-            nombre="Barcelona", comunidad_autonoma=comunidad_cat
-        )
-
-        club_rugby, _ = Lugar.objects.get_or_create(
-            nombre="Club Deportivo Norte",
-            defaults={
-                "cif": "B12345678",
-                "descripcion": "Club con equipos por categorias y competicion.",
-                "direccion": "Avenida del Deporte 10",
-                "latitud": 40.416775,
-                "longitud": -3.703790,
-                "comunidad_autonoma": comunidad_mad,
-                "provincia": provincia_mad,
-                "telefono": "910000001",
-                "email": "contacto@clubnorte.es",
-                "web": "https://clubnorte.es",
-                "tipo": "club_asociacion",
-            },
-        )
-
-        gimnasio, _ = Lugar.objects.get_or_create(
-            nombre="Gimnasio Central Madrid",
-            defaults={
-                "cif": "B87654321",
-                "descripcion": "Entrenamiento funcional y tecnificacion.",
-                "direccion": "Calle Energia 25",
-                "latitud": 40.438131,
-                "longitud": -3.697451,
-                "comunidad_autonoma": comunidad_mad,
-                "provincia": provincia_mad,
-                "telefono": "910000002",
-                "email": "hola@gimnasiocentral.es",
-                "web": "https://gimnasiocentral.es",
-                "tipo": "gimnasio",
-            },
-        )
-
-        _entidad_sin_cif, _ = Lugar.objects.get_or_create(
-            nombre="Asociacion Deportiva Barrio Sur",
-            defaults={
-                "cif": None,
-                "descripcion": "Entidad pendiente de completar CIF.",
-                "direccion": "Calle Barrio Sur 8",
-                "latitud": 41.385100,
-                "longitud": 2.173400,
-                "comunidad_autonoma": comunidad_cat,
-                "provincia": provincia_bcn,
-                "telefono": "930000003",
-                "email": "info@barriosur.org",
-                "tipo": "centro",
-            },
-        )
-
-        # Actualiza coordenadas demo aunque el registro ya existiese previamente.
-        if club_rugby.latitud is None or club_rugby.longitud is None:
-            club_rugby.latitud = 40.416775
-            club_rugby.longitud = -3.703790
-            club_rugby.save(update_fields=['latitud', 'longitud'])
-        if gimnasio.latitud is None or gimnasio.longitud is None:
-            gimnasio.latitud = 40.438131
-            gimnasio.longitud = -3.697451
-            gimnasio.save(update_fields=['latitud', 'longitud'])
-        if club_rugby.tipo in ('campo', 'pista'):
-            club_rugby.tipo = 'club_asociacion'
-            club_rugby.save(update_fields=['tipo'])
-
-        rugby = Deporte.objects.filter(nombre__iexact="Rugby").first() or Deporte.objects.first()
-        baloncesto = Deporte.objects.filter(nombre__icontains="Baloncesto 5x5").first() or Deporte.objects.first()
-
-        femenino = Sexo.objects.filter(opcion__iexact="Femenino").first() or Sexo.objects.first()
-        mixto = Sexo.objects.filter(opcion__iexact="Mixto").first() or Sexo.objects.first()
-
-        alevin = CategoriaEdad.objects.filter(nombre__iexact="Alevin").first() or CategoriaEdad.objects.first()
-        infantil = CategoriaEdad.objects.filter(nombre__iexact="Infantil").first() or CategoriaEdad.objects.first()
-
-        federada = TipoCompeticion.objects.filter(nombre__iexact="Federada").first() or TipoCompeticion.objects.first()
-        municipal = TipoCompeticion.objects.filter(nombre__iexact="Municipal").first() or TipoCompeticion.objects.first()
-
-        entreno_comp = TipoServicioOferta.objects.filter(nombre__icontains="Entrenamiento y competicion").first() or TipoServicioOferta.objects.first()
-        entreno = TipoServicioOferta.objects.filter(nombre__icontains="Entrenamiento").first() or TipoServicioOferta.objects.first()
-
-        # Solo se crean ofertas sobre entidades que pueden publicar (con CIF y sin concurrencia).
-        if club_rugby.puede_publicar_contenido:
-            OfertaDeportiva.objects.get_or_create(
-                lugar=club_rugby,
-                deporte=rugby,
-                sexo_permitido=femenino,
-                categoria_edad=alevin,
-                tipo_competicion=federada,
-                tipo_servicio=entreno_comp,
-                defaults={"activa": True},
+        creados = 0
+        for indice, (nombre, tipo, provincia, lat, lng, accesible, ofertas) in enumerate(LUGARES_DEMO, start=1):
+            prov = self._buscar(Provincia, nombre=provincia)
+            lugar, creado = Lugar.objects.update_or_create(
+                nombre=nombre,
+                defaults={
+                    'cif': f"B9{indice:07d}",
+                    'tipo': tipo,
+                    'descripcion': "Entidad ficticia para la demo de Deporteca. Los datos no son reales.",
+                    'direccion': f"Calle de Ejemplo {indice}, {prov.nombre}",
+                    'latitud': lat,
+                    'longitud': lng,
+                    'provincia': prov,
+                    'comunidad_autonoma': prov.comunidad_autonoma,
+                    'telefono': f"900 000 {indice:03d}",
+                    'email': f"lugar{indice}@example.org",
+                    'web': f"https://example.org/lugar-{indice}",
+                    'accesible': accesible,
+                    'estado_aprobacion': 'approved',
+                    'suscripcion_activa': True,
+                },
             )
-            OfertaDeportiva.objects.get_or_create(
-                lugar=club_rugby,
-                deporte=rugby,
-                sexo_permitido=mixto,
-                categoria_edad=infantil,
-                tipo_competicion=municipal,
-                tipo_servicio=entreno,
-                defaults={"activa": True},
-            )
+            creados += creado
+            for deporte, sexo, categoria, competicion, servicio in ofertas:
+                OfertaDeportiva.objects.get_or_create(
+                    lugar=lugar,
+                    deporte=self._buscar(Deporte, nombre=deporte),
+                    sexo_permitido=self._buscar(Sexo, opcion=sexo),
+                    categoria_edad=self._buscar(CategoriaEdad, nombre=categoria),
+                    tipo_competicion=self._buscar(TipoCompeticion, nombre=competicion),
+                    tipo_servicio=self._buscar(TipoServicioOferta, nombre=servicio),
+                    defaults={'activa': True},
+                )
+            if not lugar.puede_publicar_contenido:
+                raise CommandError(f"{nombre} no queda publicable: {lugar.avisos_publicacion}")
 
-        if gimnasio.puede_publicar_contenido:
-            OfertaDeportiva.objects.get_or_create(
-                lugar=gimnasio,
-                deporte=baloncesto,
-                sexo_permitido=mixto,
-                categoria_edad=infantil,
-                tipo_competicion=municipal,
-                tipo_servicio=entreno,
-                defaults={"activa": True},
-            )
+        self.stdout.write(self.style.SUCCESS(
+            f"Lugares demo: {len(LUGARES_DEMO)} publicables ({creados} nuevos)."
+        ))
 
-        self.stdout.write(self.style.SUCCESS("Datos demo de lugares cargados."))
+    @staticmethod
+    def _buscar(modelo, **filtro):
+        try:
+            return modelo.objects.get(**filtro)
+        except modelo.DoesNotExist:
+            raise CommandError(f"Falta {modelo._meta.verbose_name} {filtro} en la base de datos.")
