@@ -11,6 +11,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     # --- CAMBIO CLAVE AQUÍ: Incluir las URLs de la app 'lugares' bajo el prefijo 'api/' ---
     # Esto asume que 'lugares/urls.py' ya no tiene el prefijo 'api/' y solo define las rutas del router.
+    # Cuentas (#71): /api/auth/browser/v1/... (registro, confirmar correo, entrar, salir, contraseña)
+    path('api/auth/', include('allauth.headless.urls')),
     path('api/', include('lugares.urls')),
 ]
 

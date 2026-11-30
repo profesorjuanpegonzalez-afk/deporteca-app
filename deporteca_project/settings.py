@@ -69,6 +69,10 @@ INSTALLED_APPS = [
     'django_filters',
     'lugares.apps.LugaresConfig',
     'corsheaders', # <-- ¡AÑADE ESTA LÍNEA AQUÍ!
+    # Cuentas de gestores de lugares (#71), solo como API para la web React
+    'allauth',
+    'allauth.account',
+    'allauth.headless',
 ]
 
 MIDDLEWARE = [
@@ -80,6 +84,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -143,9 +148,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # ... (el código existente) ...
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es'  # admin y correos de las cuentas en español
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Europe/Madrid'  # las fechas se guardan en UTC (USE_TZ) y se muestran en hora de España
 
 USE_I18N = True
 
@@ -244,6 +249,38 @@ EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
 EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL')
 ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAILS')
 
+
+# Cuentas (#71): django-allauth en modo API («headless»), en /api/auth/.
+# El personal sigue entrando en /admin/ con su usuario; los gestores usan su correo.
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'allauth.account.auth_backends.AuthenticationBackend',
+]
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
+ACCOUNT_UNIQUE_EMAIL = True
+# Hay que confirmar el correo antes de entrar. Confirmación y cambio de contraseña con un
+# código de 6 caracteres que llega por correo (no hace falta una página de la web para el enlace).
+ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED = True
+ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Deporteca] '
+# Sin correos a direcciones que no tienen cuenta (p. ej. al pedir cambio de contraseña): la
+# respuesta es la misma, así que tampoco se puede saber si un correo está registrado.
+ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
+# Límites de intentos de allauth (por IP, por correo...): se guardan en la caché de Django.
+# Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos.
+HEADLESS_ONLY = True          # sin las páginas HTML de allauth: solo la API
+HEADLESS_CLIENTS = ('browser',)  # sesión con cookie y CSRF, sin tokens
+# Páginas de la web React a las que enlazan algunos correos (p. ej. «¿olvidaste tu contraseña?»
+# cuando alguien se registra con un correo que ya tiene cuenta). Las pantallas son de #73.
+FRONTEND_URL = os.getenv('DJANGO_FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+HEADLESS_FRONTEND_URLS = {
+    'account_confirm_email': f'{FRONTEND_URL}/cuenta/confirmar/{{key}}',
+    'account_reset_password': f'{FRONTEND_URL}/cuenta/recuperar',
+    'account_reset_password_from_key': f'{FRONTEND_URL}/cuenta/recuperar/{{key}}',
+    'account_signup': f'{FRONTEND_URL}/cuenta/registro',
+}
 
 # Producción (DJANGO_DEBUG=false): cookies solo por HTTPS y cabeceras de seguridad.
 # La web va detrás de un proxy que termina HTTPS y envía X-Forwarded-Proto.

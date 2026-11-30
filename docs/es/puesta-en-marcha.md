@@ -200,6 +200,7 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `DJANGO_EMAIL_BACKEND` | No | consola | Backend de email de Django |
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP para los avisos |
 | `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes, separados por comas |
+| `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos de las cuentas |
 
 ### Frontend (`deporteca_frontend/.env`)
 

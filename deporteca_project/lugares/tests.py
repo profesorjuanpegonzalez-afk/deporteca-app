@@ -3,6 +3,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from geopy.exc import GeocoderServiceError
+from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
@@ -367,6 +368,125 @@ class MotivosNoVisibleTests(APITestCase):
         datos = self.client.post(f'/api/lugares/{lugar.id}/aprobar/').json()
         self.assertFalse(datos['visible'])
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
+
+
+class CuentasTests(TestCase):
+    """Cuentas de gestores con allauth en /api/auth/ (#71)."""
+
+    base = '/api/auth/browser/v1'
+    email = 'gestora@example.org'
+    clave = 'Una-clave-larga-2026'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # los límites de intentos se guardan en la caché
+
+    def _post(self, ruta, datos, cliente=None):
+        import json
+        return (cliente or self.client).post(f'{self.base}{ruta}', json.dumps(datos), content_type='application/json')
+
+    def _codigo(self):
+        import re
+        from django.core import mail
+        cuerpo = mail.outbox[-1].body
+        return re.search(r'^\s*([A-Z0-9]{4}-[A-Z0-9]{4})\s*$', cuerpo, re.MULTILINE).group(1)
+
+    def _pendiente(self, respuesta):
+        return [f['id'] for f in respuesta.json()['data']['flows'] if f.get('is_pending')]
+
+    def test_registro_confirmacion_y_sesion(self):
+        from django.core import mail
+        respuesta = self._post('/auth/signup', {'email': self.email, 'password': self.clave})
+        self.assertEqual(respuesta.status_code, 401)  # registrada, pero sin sesión hasta confirmar
+        self.assertEqual(self._pendiente(respuesta), ['verify_email'])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(mail.outbox[0].subject.startswith('[Deporteca]'))
+
+        # Sin confirmar el correo no se puede entrar
+        otro = self.client_class()
+        entrar = self._post('/auth/login', {'email': self.email, 'password': self.clave}, otro)
+        self.assertIn(entrar.status_code, (400, 401))
+        self.assertEqual(otro.get(f'{self.base}/auth/session').status_code, 401)
+
+        # Con el código del correo queda confirmada y con la sesión iniciada
+        confirmar = self._post('/auth/email/verify', {'key': self._codigo()})
+        self.assertEqual(confirmar.status_code, 200)
+        self.assertTrue(confirmar.json()['meta']['is_authenticated'])
+        self.assertEqual(self.client.get(f'{self.base}/auth/session').status_code, 200)
+
+        # Salir
+        self.assertEqual(self.client.delete(f'{self.base}/auth/session').status_code, 401)
+        self.assertEqual(self.client.get(f'{self.base}/auth/session').status_code, 401)
+
+    def test_gestor_no_es_personal(self):
+        self._post('/auth/signup', {'email': self.email, 'password': self.clave})
+        self._post('/auth/email/verify', {'key': self._codigo()})
+        usuario = get_user_model().objects.get(email=self.email)
+        self.assertFalse(usuario.is_staff)
+        self.assertFalse(usuario.is_superuser)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)  # el admin lo manda al login
+
+    def test_clave_debil_rechazada(self):
+        respuesta = self._post('/auth/signup', {'email': self.email, 'password': '12345678'})
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(get_user_model().objects.filter(email=self.email).exists())
+
+    def test_recuperar_clave_por_codigo(self):
+        from allauth.account.models import EmailAddress
+        from django.core import mail
+        usuario = get_user_model().objects.create_user('gestora', self.email, self.clave)
+        EmailAddress.objects.create(user=usuario, email=self.email, verified=True, primary=True)
+        pedir = self._post('/auth/password/request', {'email': self.email})
+        self.assertEqual(pedir.status_code, 401)
+        self.assertEqual(self._pendiente(pedir), ['password_reset_by_code'])
+        self.assertEqual(len(mail.outbox), 1)
+        nueva = 'Otra-clave-larga-2027'
+        cambiar = self._post('/auth/password/reset', {'key': self._codigo(), 'password': nueva})
+        self.assertIn(cambiar.status_code, (200, 401))
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.check_password(nueva))
+
+    def test_correo_desconocido_no_se_distingue(self):
+        # Pedir el cambio de contraseña de un correo que no existe responde igual
+        respuesta = self._post('/auth/password/request', {'email': 'nadie@example.org'})
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertEqual(self._pendiente(respuesta), ['password_reset_by_code'])
+
+    def test_registro_con_correo_existente_no_se_distingue(self):
+        from django.core import mail
+        from django.core.cache import cache
+        self._post('/auth/signup', {'email': self.email, 'password': self.clave})
+        cache.clear()  # como si pasaran unos segundos (1 correo de confirmación cada 10 s por dirección)
+        segundo = self._post('/auth/signup', {'email': self.email, 'password': self.clave}, self.client_class())
+        self.assertEqual(segundo.status_code, 401)  # misma respuesta que un registro nuevo
+        self.assertEqual(get_user_model().objects.filter(email=self.email).count(), 1)
+        self.assertEqual(len(mail.outbox), 2)  # al dueño del correo le llega un aviso
+
+    def test_limite_de_intentos_fallidos(self):
+        from allauth.account.models import EmailAddress
+        usuario = get_user_model().objects.create_user('gestora', self.email, self.clave)
+        EmailAddress.objects.create(user=usuario, email=self.email, verified=True, primary=True)
+        errores = [self._post('/auth/login', {'email': self.email, 'password': 'mal'}).json()['errors'][0]['code']
+                   for _ in range(7)]
+        self.assertEqual(errores[0], 'email_password_mismatch')
+        self.assertEqual(errores[-1], 'too_many_login_attempts')
+        # Bloqueado también con la contraseña buena hasta que pase el tiempo
+        bien = self._post('/auth/login', {'email': self.email, 'password': self.clave})
+        self.assertEqual(bien.json()['errors'][0]['code'], 'too_many_login_attempts')
+
+    def test_csrf_obligatorio(self):
+        import json
+        from django.test import Client
+        cliente = Client(enforce_csrf_checks=True)
+        respuesta = cliente.post(f'{self.base}/auth/signup', json.dumps({'email': self.email, 'password': self.clave}),
+                                 content_type='application/json')
+        self.assertEqual(respuesta.status_code, 403)
+        # Con la cookie y la cabecera CSRF sí se puede
+        cliente.get(f'{self.base}/auth/session')
+        token = cliente.cookies['csrftoken'].value
+        respuesta = cliente.post(f'{self.base}/auth/signup', json.dumps({'email': self.email, 'password': self.clave}),
+                                 content_type='application/json', HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(respuesta.status_code, 401)  # registrada, pendiente de confirmar
 
 
 class AvisoAltasTests(APITestCase):
