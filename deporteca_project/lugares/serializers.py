@@ -226,3 +226,17 @@ class LugarSerializer(serializers.ModelSerializer):
             return round(distance, 2)
 
         return None
+
+
+# Campos que solo ve el personal: estado interno de aprobación, cuota y documentación.
+CAMPOS_INTERNOS_LUGAR = {
+    'cif', 'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion',
+    'motivo_documentacion', 'puede_publicar_contenido', 'avisos_publicacion',
+}
+
+
+class LugarPublicoSerializer(LugarSerializer):
+    """Lo que ve cualquier visitante: la ficha del lugar sin los datos internos."""
+
+    class Meta(LugarSerializer.Meta):
+        fields = [campo for campo in LugarSerializer.Meta.fields if campo not in CAMPOS_INTERNOS_LUGAR]
