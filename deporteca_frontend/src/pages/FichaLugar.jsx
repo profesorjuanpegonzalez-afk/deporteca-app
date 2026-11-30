@@ -1,0 +1,243 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import MapComponent from '../MapComponent';
+import appLogo from '../assets/logo.png';
+
+// Vacío = misma web (/api/ del mismo dominio). Igual que en App.js.
+const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+
+const TIPOS_LUGAR = {
+    gimnasio: 'Gimnasio',
+    piscina: 'Piscina',
+    centro: 'Centro deportivo',
+    club_asociacion: 'Club / asociación',
+    otro: 'Otro',
+};
+
+// Enlaces externos: solo http(s), para que un valor raro no se convierta en otro tipo de enlace.
+const urlExterna = (valor, base) => {
+    if (!valor) return null;
+    const texto = String(valor).trim();
+    if (/^https?:\/\//i.test(texto)) return texto;
+    if (base) return `${base}${texto.replace(/^@/, '')}`;
+    return `https://${texto}`;
+};
+
+const formatoFecha = (iso) => {
+    if (!iso) return '';
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return '';
+    return fecha.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+function Dato({ etiqueta, children }) {
+    return (
+        <div className="flex flex-col sm:flex-row sm:gap-2">
+            <dt className="font-semibold text-gray-700 sm:w-28 shrink-0">{etiqueta}</dt>
+            <dd className="text-gray-900 break-words">{children}</dd>
+        </div>
+    );
+}
+
+/**
+ * Ficha de un lugar con URL propia: /lugar/:id (#45).
+ * Lee /api/lugares/:id/, que solo devuelve lugares publicables (si no, 404).
+ */
+function FichaLugar() {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [lugar, setLugar] = useState(null);
+    const [estado, setEstado] = useState('cargando'); // cargando | ok | no-encontrado | error
+    const [aviso, setAviso] = useState('');
+
+    useEffect(() => {
+        let cancelado = false;
+        setEstado('cargando');
+        fetch(`${backendApiBase}/api/lugares/${encodeURIComponent(id)}/`)
+            .then(async (respuesta) => {
+                if (cancelado) return;
+                if (respuesta.status === 404) {
+                    setEstado('no-encontrado');
+                    return;
+                }
+                if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+                const datos = await respuesta.json();
+                if (cancelado) return;
+                setLugar(datos);
+                setEstado('ok');
+            })
+            .catch(() => { if (!cancelado) setEstado('error'); });
+        return () => { cancelado = true; };
+    }, [id]);
+
+    useEffect(() => {
+        document.title = lugar ? `${lugar.nombre} · Deporteca` : 'Deporteca';
+        return () => { document.title = 'Deporteca'; };
+    }, [lugar]);
+
+    // Volver a los resultados si se llegó desde la web; si se abrió el enlace directamente, a la portada.
+    const volver = () => {
+        if (window.history.state && window.history.state.idx > 0) navigate(-1);
+        else navigate('/');
+    };
+
+    const compartir = async () => {
+        const url = window.location.href;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: lugar.nombre, url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+            setAviso('Enlace copiado');
+        } catch (e) {
+            if (e && e.name === 'AbortError') return; // el usuario cerró el menú de compartir
+            setAviso(url);
+        }
+        setTimeout(() => setAviso(''), 3000);
+    };
+
+    if (estado === 'cargando') {
+        return <div className="min-h-[50vh] flex items-center justify-center text-gray-600">Cargando…</div>;
+    }
+    if (estado !== 'ok') {
+        return (
+            <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 p-8 text-center">
+                <h1 className="text-2xl font-bold text-blue-900">
+                    {estado === 'no-encontrado' ? 'Lugar no encontrado' : 'No se ha podido cargar el lugar'}
+                </h1>
+                <p className="text-gray-600">
+                    {estado === 'no-encontrado'
+                        ? 'Puede que el enlace no sea correcto o que el lugar ya no esté publicado.'
+                        : 'Inténtalo de nuevo en unos minutos.'}
+                </p>
+                <Link to="/" className="text-blue-700 font-semibold hover:underline">Ir al inicio</Link>
+            </div>
+        );
+    }
+
+    const logo = lugar.logo_url || lugar.logo || appLogo;
+    const ofertas = Array.isArray(lugar.ofertas_deportivas) ? lugar.ofertas_deportivas : [];
+    const eventos = Array.isArray(lugar.eventos) ? lugar.eventos : [];
+    const servicios = Array.isArray(lugar.servicios) ? lugar.servicios : [];
+    const tieneCoordenadas = lugar.latitud != null && lugar.longitud != null;
+    const ubicacion = [lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ');
+    const web = urlExterna(lugar.web);
+    const instagram = urlExterna(lugar.instagram_link, 'https://instagram.com/');
+    const x = urlExterna(lugar.x_link, 'https://x.com/');
+
+    return (
+        <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
+            <div className="flex items-center justify-between gap-2">
+                <button type="button" onClick={volver} className="text-blue-700 font-semibold hover:underline">
+                    ← Volver
+                </button>
+                <div className="flex items-center gap-2">
+                    {aviso && <span className="text-sm text-gray-600 break-all">{aviso}</span>}
+                    <button type="button" onClick={compartir} className="px-4 py-2 rounded-xl bg-gray-200 text-gray-800 font-semibold hover:bg-gray-300 transition-colors">
+                        Compartir
+                    </button>
+                </div>
+            </div>
+
+            <section className="bg-white rounded-3xl shadow-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                <img
+                    src={logo}
+                    alt=""
+                    className="h-28 w-28 rounded-full object-cover border border-gray-200 shrink-0"
+                    onError={(e) => { e.target.onerror = null; e.target.src = appLogo; }}
+                />
+                <div className="flex flex-col gap-2 text-center sm:text-left">
+                    <h1 className="text-2xl md:text-3xl font-bold text-blue-900">{lugar.nombre}</h1>
+                    <p className="text-gray-600">
+                        {TIPOS_LUGAR[lugar.tipo] || 'Lugar deportivo'}
+                        {lugar.accesible && <span> · Accesible</span>}
+                    </p>
+                    {lugar.descripcion && <p className="text-gray-800 whitespace-pre-line">{lugar.descripcion}</p>}
+                </div>
+            </section>
+
+            <section className="bg-white rounded-3xl shadow-xl p-6">
+                <h2 className="text-lg font-bold text-blue-900 mb-3">Contacto</h2>
+                <dl className="flex flex-col gap-2">
+                    {ubicacion && <Dato etiqueta="Dirección">{ubicacion}</Dato>}
+                    {lugar.telefono && (
+                        <Dato etiqueta="Teléfono"><a className="text-blue-700 hover:underline" href={`tel:${lugar.telefono.replace(/\s+/g, '')}`}>{lugar.telefono}</a></Dato>
+                    )}
+                    {lugar.email && (
+                        <Dato etiqueta="Correo"><a className="text-blue-700 hover:underline" href={`mailto:${lugar.email}`}>{lugar.email}</a></Dato>
+                    )}
+                    {web && (
+                        <Dato etiqueta="Web"><a className="text-blue-700 hover:underline" href={web} target="_blank" rel="noopener noreferrer">{lugar.web}</a></Dato>
+                    )}
+                    {instagram && (
+                        <Dato etiqueta="Instagram"><a className="text-blue-700 hover:underline" href={instagram} target="_blank" rel="noopener noreferrer">{lugar.instagram_link}</a></Dato>
+                    )}
+                    {x && (
+                        <Dato etiqueta="X"><a className="text-blue-700 hover:underline" href={x} target="_blank" rel="noopener noreferrer">{lugar.x_link}</a></Dato>
+                    )}
+                </dl>
+            </section>
+
+            {tieneCoordenadas && (
+                <section className="bg-white rounded-3xl shadow-xl overflow-hidden">
+                    <div className="h-72">
+                        <MapComponent lugares={[lugar]} selectedPlace={lugar} />
+                    </div>
+                </section>
+            )}
+
+            <section className="bg-white rounded-3xl shadow-xl p-6">
+                <h2 className="text-lg font-bold text-blue-900 mb-3">Oferta deportiva</h2>
+                {ofertas.length === 0 ? (
+                    <p className="text-gray-600">Este lugar todavía no tiene ofertas publicadas.</p>
+                ) : (
+                    <ul className="flex flex-col gap-3">
+                        {ofertas.map((oferta) => (
+                            <li key={oferta.id} className="border border-gray-100 rounded-xl p-3">
+                                <p className="font-semibold text-gray-900">{oferta.deporte?.nombre}</p>
+                                <p className="text-sm text-gray-600">
+                                    {[oferta.tipo_servicio?.nombre, oferta.categoria_edad?.nombre,
+                                      oferta.sexo_permitido?.opcion, oferta.tipo_competicion?.nombre]
+                                        .filter(Boolean).join(' · ')}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+
+            {eventos.length > 0 && (
+                <section className="bg-white rounded-3xl shadow-xl p-6">
+                    <h2 className="text-lg font-bold text-blue-900 mb-3">Eventos</h2>
+                    <ul className="flex flex-col gap-3">
+                        {eventos.map((evento) => (
+                            <li key={evento.id} className="border border-gray-100 rounded-xl p-3">
+                                <p className="font-semibold text-gray-900">{evento.titulo}</p>
+                                <p className="text-sm text-gray-600">
+                                    {[evento.tipo_evento?.nombre, formatoFecha(evento.fecha_inicio),
+                                      evento.es_gratuito ? 'Gratuito' : (evento.precio ? `${evento.precio} €` : '')]
+                                        .filter(Boolean).join(' · ')}
+                                </p>
+                                {evento.descripcion && <p className="text-sm text-gray-800 mt-1">{evento.descripcion}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {servicios.length > 0 && (
+                <section className="bg-white rounded-3xl shadow-xl p-6">
+                    <h2 className="text-lg font-bold text-blue-900 mb-3">Servicios</h2>
+                    <ul className="flex flex-wrap gap-2">
+                        {servicios.map((servicio) => (
+                            <li key={servicio.id} className="px-3 py-1 rounded-full bg-gray-100 text-gray-800 text-sm">{servicio.nombre}</li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+        </main>
+    );
+}
+
+export default FichaLugar;
