@@ -14,7 +14,7 @@ flowchart LR
     DA --> DB
 ```
 
-- **Frontend** (`deporteca_frontend/`): una única aplicación React. `App.js` es el componente principal: guarda casi todo el estado, carga los catálogos y lanza las búsquedas. Los demás componentes (`MainContent`, `LugarCard`, `MapComponent`, etc.) reciben datos y funciones por props. Las páginas usan `react-router-dom`: `Header.jsx` es el menú superior y las rutas (`/`, `/ranking`, `/articulos`, `/contacto`) se definen en `App.js`; las páginas nuevas van en `src/pages/`. En producción, el servidor debe devolver `index.html` para cualquier ruta.
+- **Frontend** (`deporteca_frontend/`): una única aplicación React. `App.js` es el componente principal: guarda casi todo el estado, carga los catálogos y lanza las búsquedas. Los demás componentes (`MainContent`, `LugarCard`, `MapComponent`, etc.) reciben datos y funciones por props. Las páginas usan `react-router-dom`: `Header.jsx` es el menú superior y las rutas (`/`, `/lugar/:id`, `/ranking`, `/articulos`, `/contacto`) se definen en `App.js`; las páginas nuevas van en `src/pages/`. Cada lugar tiene su ficha con URL propia, `/lugar/:id` (`pages/FichaLugar.jsx`), que lee `/api/lugares/:id/`: al pulsar una tarjeta o un marcador del mapa se abre esa página. En producción, el servidor debe devolver `index.html` para cualquier ruta.
 - **Backend** (`deporteca_project/`): un proyecto Django con una sola app, `lugares`, que contiene modelos, API (DRF), filtros, señales y la configuración del Django admin.
 - **Django admin** (`/admin/`): es el panel real de gestión. Aquí se revisan solicitudes, se aprueban entidades, se crean, editan y borran lugares y se editan catálogos. La app web no tiene edición de lugares.
 

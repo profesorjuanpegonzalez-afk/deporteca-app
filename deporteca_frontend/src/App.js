@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
 import MainContent from './MainContent.jsx';
-import PlaceDetailModal from './PlaceDetailModal.jsx';
 import EntityRegistrationModal from './EntityRegistrationModal.jsx';
 import Header from './Header.jsx';
 import Proximamente from './pages/Proximamente.jsx';
+import FichaLugar from './pages/FichaLugar.jsx';
 
 import appLogo from './assets/logo.png';
 
@@ -51,6 +51,7 @@ const normalizeLugarFromBackend = (rawLugar = {}) => {
 };
 
 function App() {
+    const navigate = useNavigate();
     const [filteredLugares, setFilteredLugares] = useState([]);
     // Paginación de resultados de backend
     const [currentSearchPage, setCurrentSearchPage] = useState(1);
@@ -88,9 +89,7 @@ function App() {
     const [selectedLocation, setSelectedLocation] = useState('');
 
     const [showSuggestPlaceModal, setShowSuggestPlaceModal] = useState(false);
-    const [showPlaceDetailModal, setShowPlaceDetailModal] = useState(false);
     const [showContactModal, setShowContactModal] = useState(false);
-    const [selectedPlace, setSelectedPlace] = useState(null);
     const [showEntityRegistrationModal, setShowEntityRegistrationModal] = useState(false);
 
     const [suggestedPlaceName, setSuggestedPlaceName] = useState('');
@@ -296,17 +295,15 @@ function App() {
     }, []);
 
     const closeModals = useCallback(() => {
-        setShowPlaceDetailModal(false);
         setShowContactModal(false);
         setShowSuggestPlaceModal(false);
         setSubmissionMessage({ text: '', type: '' });
-        setSelectedPlace(null);
     }, []);
 
+    // Cada lugar tiene su ficha con URL propia (#45).
     const handlePlaceClick = useCallback((place) => {
-        setSelectedPlace(place);
-        setShowPlaceDetailModal(true);
-    }, []);
+        navigate(`/lugar/${place.id}`);
+    }, [navigate]);
 
     const handleGetLocation = useCallback(() => {
         if (navigator.geolocation) {
@@ -495,8 +492,6 @@ function App() {
         tipoCompeticionOptions,
         filteredProvinciasByComunidad,
         getLogoSrc: (place) => place.logo_url && typeof place.logo_url === 'string' && place.logo_url.startsWith('http') ? place.logo_url : appLogo,
-        showPlaceDetailModal,
-        selectedPlace,
         showContactModal,
         setShowContactModal,
         handleContactSubmit,
@@ -637,7 +632,6 @@ function App() {
                 onLoadMore={() => fetchFilteredLugares(false)}
                 hasMoreLugares={hasMoreLugares}
                 deportes={deportes}
-                setShowPlaceDetailModal={setShowPlaceDetailModal}
                 tiposLugar={tiposLugar}
                 tiposServicio={commonProps.tiposServicio}
             />
@@ -652,19 +646,12 @@ function App() {
             />
             <Routes>
                 <Route path="/" element={inicio} />
+                <Route path="/lugar/:id" element={<FichaLugar />} />
                 <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
                 <Route path="/articulos" element={<Proximamente titulo="Artículos" />} />
                 <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-            {/* Modal de detalle de lugar */}
-            {showPlaceDetailModal && (
-                <PlaceDetailModal
-                    lugar={selectedPlace}
-                    onClose={() => setShowPlaceDetailModal(false)}
-                    deporteIdToNameMap={deporteIdToNameMap}
-                />
-            )}
             <EntityRegistrationModal
                 isOpen={showEntityRegistrationModal}
                 onClose={() => setShowEntityRegistrationModal(false)}
