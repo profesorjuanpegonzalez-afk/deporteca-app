@@ -64,6 +64,28 @@ Solo devuelve lugares **publicables**. Respuesta paginada:
 | `/api/contactos/` | Una solicitud de entidad (`Contacto`) y avisa por email |
 | `/api/sugerencias/` | Una `Sugerencia` de lugar |
 
+## Cuentas de gestores (`/api/auth/`)
+
+Registro, confirmación de correo, inicio de sesión y cambio de contraseña de los **gestores de lugares**, con [django-allauth](https://docs.allauth.org/en/latest/headless/) en modo API (#71). Los visitantes no tienen cuenta; el personal sigue entrando en `/admin/`.
+
+Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
+
+| Método | Ruta | Para qué |
+|---|---|---|
+| GET | `/auth/session` | Estado de la sesión (200 con sesión, 401 sin ella). También deja la cookie `csrftoken` |
+| POST | `/auth/signup` | Registro con `email` y `password`. Responde 401 con el paso `verify_email` pendiente y envía un código por correo |
+| POST | `/auth/email/verify` | Confirmar el correo con el código (`key`). Inicia la sesión |
+| POST | `/auth/login` | Entrar con `email` y `password` (solo con el correo confirmado) |
+| DELETE | `/auth/session` | Salir |
+| POST | `/auth/password/request` | Pedir un código para cambiar la contraseña (`email`) |
+| POST | `/auth/password/reset` | Nueva contraseña con el código (`key`, `password`) |
+
+- **Sesión con cookie** (`sessionid`, `HttpOnly`) y **CSRF**: cada `POST`/`DELETE` lleva la cabecera `X-CSRFToken` con el valor de la cookie `csrftoken`. Web y API van en el mismo dominio, así que no hace falta configurar nada entre sitios.
+- **Códigos, no enlaces**: los correos de confirmación y de contraseña llevan un código de 8 caracteres (por ejemplo `HTSV-LMDM`) que se escribe en la web.
+- **Límites**: tras 5 inicios de sesión fallidos con el mismo correo en 5 minutos (o 10 por minuto desde la misma IP), la respuesta es `too_many_login_attempts`. También hay límites para registros y para pedir códigos.
+- **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
+- Los correos salen con `DJANGO_EMAIL_BACKEND` (por defecto, en la consola) y enlazan a `DJANGO_FRONTEND_URL`.
+
 ## Utilidades
 
 | Ruta | Descripción |

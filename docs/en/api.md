@@ -67,6 +67,28 @@ Returns **publishable** venues only. Paginated response:
 | `/api/contactos/` | An organisation request (`Contacto`) and sends an email notice |
 | `/api/sugerencias/` | A place `Sugerencia` (suggestion) |
 
+## Venue manager accounts (`/api/auth/`)
+
+Sign-up, email confirmation, login and password change for **venue managers**, with [django-allauth](https://docs.allauth.org/en/latest/headless/) in API mode (#71). Visitors have no account; staff keep using `/admin/`.
+
+Every route starts with `/api/auth/browser/v1`. The main ones:
+
+| Method | Path | What for |
+|---|---|---|
+| GET | `/auth/session` | Session status (200 when logged in, 401 otherwise). Also sets the `csrftoken` cookie |
+| POST | `/auth/signup` | Sign up with `email` and `password`. Returns 401 with the `verify_email` step pending and emails a code |
+| POST | `/auth/email/verify` | Confirm the email with the code (`key`). Logs in |
+| POST | `/auth/login` | Log in with `email` and `password` (confirmed email only) |
+| DELETE | `/auth/session` | Log out |
+| POST | `/auth/password/request` | Ask for a password-change code (`email`) |
+| POST | `/auth/password/reset` | New password with the code (`key`, `password`) |
+
+- **Cookie session** (`sessionid`, `HttpOnly`) and **CSRF**: every `POST`/`DELETE` sends the `X-CSRFToken` header with the value of the `csrftoken` cookie. Site and API share one domain, so there's no cross-site setup.
+- **Codes, not links**: confirmation and password emails carry an 8-character code (for example `HTSV-LMDM`) that the user types on the site.
+- **Limits**: after 5 failed logins for the same email within 5 minutes (or 10 per minute from one IP), the response is `too_many_login_attempts`. Sign-ups and code requests are limited too.
+- **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
+- Emails go out through `DJANGO_EMAIL_BACKEND` (the console by default) and link to `DJANGO_FRONTEND_URL`.
+
 ## Utilities
 
 | Path | Description |
