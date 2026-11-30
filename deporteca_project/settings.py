@@ -94,7 +94,9 @@ ROOT_URLCONF = 'urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],
+        # Plantillas del proyecto (p. ej. admin/index.html), junto a settings.py.
+        # BASE_DIR apunta a la carpeta de encima y ahí no hay plantillas.
+        'DIRS': [Path(__file__).resolve().parent / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

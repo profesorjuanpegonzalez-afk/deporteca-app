@@ -487,3 +487,69 @@ class CuentasTests(TestCase):
         respuesta = cliente.post(f'{self.base}/auth/signup', json.dumps({'email': self.email, 'password': self.clave}),
                                  content_type='application/json', HTTP_X_CSRFTOKEN=token)
         self.assertEqual(respuesta.status_code, 401)  # registrada, pendiente de confirmar
+
+
+class AvisoAltasTests(APITestCase):
+    """Cada alta nueva se ve en el admin y se avisa por correo (#34)."""
+
+    datos_alta = {'name': 'Ana', 'email': 'ana@example.org', 'subject': 'Alta', 'message': '-'}
+
+    def test_portada_del_admin_muestra_pendientes(self):
+        from .models import Contacto
+        Contacto.objects.create(**self.datos_alta)
+        admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
+        self.client.force_login(admin)
+        respuesta = self.client.get('/admin/')
+        self.assertContains(respuesta, 'Revisar ahora')
+        self.assertContains(respuesta, '/admin/lugares/contactopendiente/')
+
+    def test_correo_a_los_destinatarios(self):
+        from django.core import mail
+        from django.test import override_settings
+        datos = {**self.datos_alta, 'entidad': 'Club\nCon salto'}
+        with override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],
+                               EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            self.client.post('/api/contactos/', datos, format='json')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['aviso@example.org'])
+        self.assertEqual(mail.outbox[0].subject, 'Nueva solicitud de entidad: Club Con salto')
+
+    def test_fallo_del_correo_se_registra_y_el_alta_se_guarda(self):
+        from django.test import override_settings
+        from .models import Contacto
+        with override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org']), \
+                mock.patch('lugares.signals.send_mail', side_effect=OSError('smtp caído')), \
+                self.assertLogs('lugares.signals', level='ERROR'):
+            respuesta = self.client.post('/api/contactos/', self.datos_alta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Contacto.objects.count(), 1)
+
+
+class ApiPublicaSinDatosInternosTests(APITestCase):
+    """El público no recibe CIF, estado de aprobación, cuota ni documentación; el personal sí."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .serializers import CAMPOS_INTERNOS_LUGAR
+        cls.internos = CAMPOS_INTERNOS_LUGAR
+        cls.lugar = crear_lugar_publicable('Club Público')
+        cls.staff = get_user_model().objects.create_user('personal2', password='x', is_staff=True)
+
+    def _respuestas(self):
+        return {
+            'lista': self.client.get('/api/lugares/').json()[0],
+            'detalle': self.client.get(f'/api/lugares/{self.lugar.id}/').json(),
+            'busqueda': self.client.get('/api/lugares/busqueda-avanzada/').json()['results'][0],
+        }
+
+    def test_publico_sin_campos_internos(self):
+        for nombre, datos in self._respuestas().items():
+            with self.subTest(respuesta=nombre):
+                self.assertEqual(datos['nombre'], 'Club Público')
+                self.assertFalse(self.internos & datos.keys(), f'{nombre} expone {self.internos & datos.keys()}')
+
+    def test_personal_ve_todo(self):
+        self.client.force_authenticate(self.staff)
+        for nombre, datos in self._respuestas().items():
+            with self.subTest(respuesta=nombre):
+                self.assertTrue(self.internos <= datos.keys())
