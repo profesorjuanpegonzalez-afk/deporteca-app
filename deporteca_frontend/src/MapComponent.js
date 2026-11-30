@@ -19,6 +19,15 @@ const MAP_TILE_URL = process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstr
 const MAP_TILE_ATTRIBUTION = process.env.REACT_APP_MAP_TILE_ATTRIBUTION
     || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+// Los marcadores se construyen como HTML: todo dato del lugar se escapa antes de insertarlo,
+// para que un nombre con etiquetas (p. ej. desde el formulario de alta) se vea como texto.
+const escaparHtml = (valor) => String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
     // DEBUG: Mostrar lugares y coordenadas en consola
     console.log('Lugares recibidos en el mapa:', lugares.map(l => ({ nombre: l.nombre, latitud: l.latitud, longitud: l.longitud })));
@@ -81,8 +90,8 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
                     className: 'custom-map-marker',
                     html: `
                         <div style="text-align: center; display: flex; flex-direction: column; align-items: center; width: 60px;">
-                            <img src="${logoSrc}" style="width: 30px; height: 30px; border-radius: 50%; border: 2px solid #61dafb; object-fit: cover; background-color: white;" onerror="this.onerror=null;this.src='https://placehold.co/30x30/cccccc/000000?text=Logo';" />
-                            <span style="font-size: 0.7em; font-weight: bold; color: #333; margin-top: 2px; text-shadow: 0 0 2px white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px;">${lugar.nombre}</span>
+                            <img src="${escaparHtml(logoSrc)}" style="width: 30px; height: 30px; border-radius: 50%; border: 2px solid #61dafb; object-fit: cover; background-color: white;" onerror="this.onerror=null;this.src='https://placehold.co/30x30/cccccc/000000?text=Logo';" />
+                            <span style="font-size: 0.7em; font-weight: bold; color: #333; margin-top: 2px; text-shadow: 0 0 2px white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px;">${escaparHtml(lugar.nombre)}</span>
                         </div>
                     `,
                     iconSize: [60, 60],
@@ -98,7 +107,7 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
                     }
                     popupRef.current = L.popup({ closeOnClick: false, autoClose: false })
                         .setLatLng([lugar.latitud, lugar.longitud])
-                        .setContent(`<b>${lugar.nombre}</b>`)
+                        .setContent(`<b>${escaparHtml(lugar.nombre)}</b>`)
                         .openOn(mapRef.current);
                     try { if (typeof openPlaceDetail === 'function') openPlaceDetail(lugar); } catch (e) { console.error(e); }
                 });
