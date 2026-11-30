@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
 import MainContent from './MainContent.jsx';
@@ -269,9 +269,17 @@ function App() {
         locationCoordinates,
     ]);
 
-    // Llama a fetchFilteredLugares cuando cambian filtros, origen o distancia
+    // Siempre la última versión de fetchFilteredLugares, sin que el efecto de abajo dependa de ella:
+    // cambia con cada página cargada, y si el efecto la tuviera como dependencia, «cargar más»
+    // volvería a la primera página.
+    const fetchFilteredLugaresRef = useRef(fetchFilteredLugares);
     useEffect(() => {
-        fetchFilteredLugares(true);
+        fetchFilteredLugaresRef.current = fetchFilteredLugares;
+    }, [fetchFilteredLugares]);
+
+    // Nueva búsqueda (desde la primera página) cuando cambian filtros, texto, origen o distancia
+    useEffect(() => {
+        fetchFilteredLugaresRef.current(true);
     }, [filters, searchTerm, selectedDistance, locationCoordinates]);
 
     const resetFilters = useCallback(() => {
