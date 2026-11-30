@@ -48,6 +48,8 @@ function MainContent(props) {
         activeView = 'list',
         setActiveView = () => {},
         handlePlaceClick = () => {},
+        hasMoreLugares = false,
+        onLoadMore = () => {},
     } = props;
 
     return (
@@ -251,6 +253,18 @@ function MainContent(props) {
                                 }))}
                                 openPlaceDetail={handlePlaceClick}
                             />
+                        )}
+                        {/* La búsqueda trae los lugares de 20 en 20 (lista y mapa) */}
+                        {hasMoreLugares && (
+                            <div className="mt-6 flex justify-center">
+                                <button
+                                    type="button"
+                                    onClick={onLoadMore}
+                                    className="bg-blue-600 text-white font-bold py-2 px-6 rounded-xl hover:bg-blue-700 transition-colors"
+                                >
+                                    Cargar más lugares
+                                </button>
+                            </div>
                         )}
                     </section>
                 </main>
