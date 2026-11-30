@@ -367,3 +367,33 @@ class MotivosNoVisibleTests(APITestCase):
         datos = self.client.post(f'/api/lugares/{lugar.id}/aprobar/').json()
         self.assertFalse(datos['visible'])
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
+
+
+class ApiPublicaSinDatosInternosTests(APITestCase):
+    """El público no recibe CIF, estado de aprobación, cuota ni documentación; el personal sí."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .serializers import CAMPOS_INTERNOS_LUGAR
+        cls.internos = CAMPOS_INTERNOS_LUGAR
+        cls.lugar = crear_lugar_publicable('Club Público')
+        cls.staff = get_user_model().objects.create_user('personal2', password='x', is_staff=True)
+
+    def _respuestas(self):
+        return {
+            'lista': self.client.get('/api/lugares/').json()[0],
+            'detalle': self.client.get(f'/api/lugares/{self.lugar.id}/').json(),
+            'busqueda': self.client.get('/api/lugares/busqueda-avanzada/').json()['results'][0],
+        }
+
+    def test_publico_sin_campos_internos(self):
+        for nombre, datos in self._respuestas().items():
+            with self.subTest(respuesta=nombre):
+                self.assertEqual(datos['nombre'], 'Club Público')
+                self.assertFalse(self.internos & datos.keys(), f'{nombre} expone {self.internos & datos.keys()}')
+
+    def test_personal_ve_todo(self):
+        self.client.force_authenticate(self.staff)
+        for nombre, datos in self._respuestas().items():
+            with self.subTest(respuesta=nombre):
+                self.assertTrue(self.internos <= datos.keys())

@@ -19,7 +19,7 @@ from .models import (
     TipoCompeticion, TipoServicioOferta, SearchLog
 )
 from .serializers import (
-    LugarSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
+    LugarSerializer, LugarPublicoSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
     ComunidadAutonomaSerializer, ProvinciaSerializer,
     TipoEventoSerializer, EventoSerializer,
     ServicioSerializer, ContactoSerializer, SugerenciaSerializer,
@@ -54,6 +54,12 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         if self.request.user and self.request.user.is_staff:
             return qs
         return lugares_publicables(qs)
+
+    def get_serializer_class(self):
+        # El público no ve CIF, estado de aprobación, cuota ni documentación; el personal sí.
+        if self.request.user and self.request.user.is_staff:
+            return LugarSerializer
+        return LugarPublicoSerializer
 
     @action(detail=True, methods=['get'], url_path='estado-publicacion', permission_classes=[IsAdminUser])
     def estado_publicacion(self, request, pk=None):
@@ -232,7 +238,7 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
             result_count=total_count,
         )
 
-        serializer = LugarSerializer(paged_qs, many=True, context={'request': request})
+        serializer = self.get_serializer_class()(paged_qs, many=True, context={'request': request})
         return Response({
             'count': total_count,
             'page': page,
