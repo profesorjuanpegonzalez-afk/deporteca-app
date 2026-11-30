@@ -1,9 +1,13 @@
+import logging
+
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from .models import Contacto
+
+logger = logging.getLogger(__name__)
 
 
 @receiver(post_save, sender=Contacto)
@@ -18,7 +22,9 @@ def notify_new_entity_request(sender, instance, created, **kwargs):
     if not recipients:
         return
 
-    subject = f"Nueva solicitud de entidad: {instance.entidad or instance.name}"
+    # El nombre viene del formulario público: sin saltos de línea en el asunto.
+    nombre = " ".join(str(instance.entidad or instance.name).split())
+    subject = f"Nueva solicitud de entidad: {nombre}"
     message = (
         f"Se ha recibido una nueva solicitud de entidad.\n\n"
         f"Entidad: {instance.entidad or '-'}\n"
@@ -32,10 +38,13 @@ def notify_new_entity_request(sender, instance, created, **kwargs):
         f"Solicitud ID: {instance.id}\n"
     )
 
-    send_mail(
-        subject=subject,
-        message=message,
-        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local'),
-        recipient_list=recipients,
-        fail_silently=True,
-    )
+    # Si el correo falla, la solicitud se guarda igual, pero el fallo queda en el registro.
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local'),
+            recipient_list=recipients,
+        )
+    except Exception:
+        logger.exception("No se ha podido enviar el aviso de la solicitud %s", instance.id)

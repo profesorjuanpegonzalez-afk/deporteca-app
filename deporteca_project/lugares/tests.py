@@ -369,6 +369,42 @@ class MotivosNoVisibleTests(APITestCase):
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
 
 
+class AvisoAltasTests(APITestCase):
+    """Cada alta nueva se ve en el admin y se avisa por correo (#34)."""
+
+    datos_alta = {'name': 'Ana', 'email': 'ana@example.org', 'subject': 'Alta', 'message': '-'}
+
+    def test_portada_del_admin_muestra_pendientes(self):
+        from .models import Contacto
+        Contacto.objects.create(**self.datos_alta)
+        admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
+        self.client.force_login(admin)
+        respuesta = self.client.get('/admin/')
+        self.assertContains(respuesta, 'Revisar ahora')
+        self.assertContains(respuesta, '/admin/lugares/contactopendiente/')
+
+    def test_correo_a_los_destinatarios(self):
+        from django.core import mail
+        from django.test import override_settings
+        datos = {**self.datos_alta, 'entidad': 'Club\nCon salto'}
+        with override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],
+                               EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            self.client.post('/api/contactos/', datos, format='json')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['aviso@example.org'])
+        self.assertEqual(mail.outbox[0].subject, 'Nueva solicitud de entidad: Club Con salto')
+
+    def test_fallo_del_correo_se_registra_y_el_alta_se_guarda(self):
+        from django.test import override_settings
+        from .models import Contacto
+        with override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org']), \
+                mock.patch('lugares.signals.send_mail', side_effect=OSError('smtp caído')), \
+                self.assertLogs('lugares.signals', level='ERROR'):
+            respuesta = self.client.post('/api/contactos/', self.datos_alta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Contacto.objects.count(), 1)
+
+
 class ApiPublicaSinDatosInternosTests(APITestCase):
     """El público no recibe CIF, estado de aprobación, cuota ni documentación; el personal sí."""
 
