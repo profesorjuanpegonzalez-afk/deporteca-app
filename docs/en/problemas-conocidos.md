@@ -17,9 +17,9 @@ The app no longer uses Firebase, but the Firebase project still exists with old 
 
 ## 🟠 Architecture
 
-### `App.js` is too big
+### The backend URL is repeated
 
-Over 1000 lines holding almost all the state and logic. The backend URL is defined in two files (`App.js`, `EntityRegistrationModal.jsx`).
+`REACT_APP_BACKEND_API_BASE` is read in several files (`hooks/useCatalogos.js`, `hooks/useBusquedaLugares.js`, `pages/FichaLugar.jsx`, `EntityRegistrationModal.jsx`), and the search error message always says `http://127.0.0.1:8000`. It should move into a single module (#16).
 
 ## 🟡 Bugs and details
 

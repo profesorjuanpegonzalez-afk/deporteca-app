@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+const TAMANO_PAGINA = 20;
+
+const toIdString = (value) => {
+    if (value === null || value === undefined || value === '') return '';
+    return String(value);
+};
+
+// Adapta un lugar de /api/lugares/busqueda-avanzada/ a lo que esperan las tarjetas y el mapa.
+const normalizeLugarFromBackend = (rawLugar = {}) => {
+    const provinciaObj = rawLugar.provincia && typeof rawLugar.provincia === 'object' ? rawLugar.provincia : null;
+    const comunidadObj = rawLugar.comunidad_autonoma && typeof rawLugar.comunidad_autonoma === 'object' ? rawLugar.comunidad_autonoma : null;
+    const ofertasBackend = Array.isArray(rawLugar.ofertas_deportivas) ? rawLugar.ofertas_deportivas : [];
+
+    const ofertas = ofertasBackend.map((oferta) => ({
+        deporte: toIdString(oferta?.deporte?.id),
+        tipo_servicio: toIdString(oferta?.tipo_servicio?.id),
+        tipo_competicion: toIdString(oferta?.tipo_competicion?.id),
+        sexos: oferta?.sexo_permitido?.id ? [toIdString(oferta.sexo_permitido.id)] : [],
+        edades: oferta?.categoria_edad?.id ? [toIdString(oferta.categoria_edad.id)] : [],
+        deporte_nombre: oferta?.deporte?.nombre || '',
+        tipo_servicio_nombre: oferta?.tipo_servicio?.nombre || '',
+        tipo_competicion_nombre: oferta?.tipo_competicion?.nombre || '',
+        sexos_nombres: oferta?.sexo_permitido?.opcion ? [oferta.sexo_permitido.opcion] : [],
+        edades_nombres: oferta?.categoria_edad?.nombre ? [oferta.categoria_edad.nombre] : [],
+    }));
+
+    return {
+        ...rawLugar,
+        tipoLugar: rawLugar.tipo || '',
+        provincia: provinciaObj?.nombre || rawLugar.provincia || '',
+        provincia_id: toIdString(provinciaObj?.id || rawLugar.provincia_id),
+        comunidad_autonoma_id: toIdString(comunidadObj?.id || rawLugar.comunidad_autonoma_id),
+        coordenadas: (rawLugar.latitud !== null && rawLugar.latitud !== undefined && rawLugar.longitud !== null && rawLugar.longitud !== undefined)
+            ? { latitude: Number(rawLugar.latitud), longitude: Number(rawLugar.longitud) }
+            : null,
+        instagram: rawLugar.instagram_link || rawLugar.instagram || '',
+        twitter: rawLugar.x_link || rawLugar.twitter || '',
+        mail: rawLugar.email || rawLugar.mail || '',
+        ofertas,
+    };
+};
+
+/**
+ * Filtros de búsqueda y resultados de /api/lugares/busqueda-avanzada/ (de 20 en 20).
+ * Cada cambio de filtro, texto, origen o distancia relanza la búsqueda desde la primera página.
+ */
+export default function useBusquedaLugares({ comunidadesAutonomas, provincias }) {
+    const [filteredLugares, setFilteredLugares] = useState([]);
+    const [currentSearchPage, setCurrentSearchPage] = useState(1);
+    const [hasMoreLugares, setHasMoreLugares] = useState(false);
+    const [error, setError] = useState(null);
+
+    const [searchTerm, setSearchTerm] = useState('');
+    const [selectedDeportes, setSelectedDeportes] = useState([]);
+    const [selectedComunidad, setSelectedComunidad] = useState('');
+    const [selectedProvincia, setSelectedProvincia] = useState('');
+    const [selectedSexo, setSelectedSexo] = useState('');
+    const [selectedAge, setSelectedAge] = useState('');
+    const [selectedEventos, setSelectedEventos] = useState('');
+    const [selectedTipoEvento, setSelectedTipoEvento] = useState('');
+    const [selectedTipoCompeticion, setSelectedTipoCompeticion] = useState('');
+    const [selectedTipoLugar, setSelectedTipoLugar] = useState('');
+    const [selectedTipoServicio, setSelectedTipoServicio] = useState('');
+
+    const [locationCoordinates, setLocationCoordinates] = useState(null);
+    const [selectedDistance, setSelectedDistance] = useState('');
+    const [selectedLocation, setSelectedLocation] = useState('');
+
+    const filteredProvinciasByComunidad = useMemo(() => {
+        if (!selectedComunidad) {
+            return provincias;
+        }
+        const comunidadId = comunidadesAutonomas.find(c => c.nombre === selectedComunidad)?.id;
+        if (!comunidadId) {
+            return provincias;
+        }
+        return provincias.filter(p => p.comunidad_autonoma_id === comunidadId);
+    }, [selectedComunidad, comunidadesAutonomas, provincias]);
+
+    const filters = useMemo(() => ({
+        deporte: selectedDeportes[0] || '',
+        provincia: selectedProvincia || '',
+        comunidad: selectedComunidad || '',
+        sexo: selectedSexo || '',
+        edad: selectedAge || '',
+        eventos: selectedEventos || '',
+        tipoEvento: selectedTipoEvento || '',
+        tipoCompeticion: selectedTipoCompeticion || '',
+        tipoLugar: selectedTipoLugar || '',
+        tipoServicio: selectedTipoServicio || '',
+    }), [
+        selectedDeportes,
+        selectedProvincia,
+        selectedComunidad,
+        selectedSexo,
+        selectedAge,
+        selectedEventos,
+        selectedTipoEvento,
+        selectedTipoCompeticion,
+        selectedTipoLugar,
+        selectedTipoServicio,
+    ]);
+
+    // reset = true: primera página (filtros nuevos); false: siguiente página («Cargar más lugares»).
+    const fetchFilteredLugares = useCallback(async (reset = false) => {
+        const page = reset ? 1 : currentSearchPage + 1;
+
+        try {
+            const params = new URLSearchParams();
+            params.set('page', String(page));
+            params.set('page_size', String(TAMANO_PAGINA));
+
+            if (searchTerm) params.set('q', searchTerm);
+            if (filters.provincia) params.set('provincia_id', String(filters.provincia));
+            if (filters.comunidad) {
+                const comunidadId = comunidadesAutonomas.find(c => c.nombre === filters.comunidad)?.id;
+                if (comunidadId) params.set('comunidad_autonoma_id', String(comunidadId));
+            }
+            if (filters.deporte) params.set('deporte_id', String(filters.deporte));
+            if (filters.sexo) params.set('sexo_id', String(filters.sexo));
+            if (filters.edad) params.set('categoria_edad_id', String(filters.edad));
+            if (filters.eventos === 'con') params.set('con_eventos', 'true');
+            if (filters.eventos === 'sin') params.set('sin_eventos', 'true');
+            if (filters.tipoEvento) params.set('tipo_evento_id', String(filters.tipoEvento));
+            if (filters.tipoCompeticion) params.set('tipo_competicion_id', String(filters.tipoCompeticion));
+            if (filters.tipoServicio) params.set('tipo_servicio_oferta_id', String(filters.tipoServicio));
+            if (filters.tipoLugar) params.set('tipo_lugar', String(filters.tipoLugar));
+            if (selectedDistance && locationCoordinates) {
+                params.set('radio_km', String(selectedDistance));
+                params.set('latitud', String(locationCoordinates.latitude));
+                params.set('longitud', String(locationCoordinates.longitude));
+            }
+
+            const response = await fetch(`${backendApiBase}/api/lugares/busqueda-avanzada/?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const payload = await response.json();
+            const rawResults = Array.isArray(payload.results) ? payload.results : [];
+            const results = rawResults.map(normalizeLugarFromBackend);
+            const total = Number.isFinite(payload.count) ? payload.count : results.length;
+
+            setFilteredLugares(prev => reset ? results : [...prev, ...results]);
+            setCurrentSearchPage(page);
+            setHasMoreLugares(page * TAMANO_PAGINA < total);
+        } catch (e) {
+            console.error('Fallo en búsqueda avanzada backend:', e);
+            setFilteredLugares([]);
+            setCurrentSearchPage(1);
+            setHasMoreLugares(false);
+            setError(
+                'No se ha podido conectar con el backend de búsqueda. ' +
+                'Comprueba que Django está en ejecución en http://127.0.0.1:8000.'
+            );
+        }
+    }, [
+        currentSearchPage,
+        filters,
+        searchTerm,
+        comunidadesAutonomas,
+        selectedDistance,
+        locationCoordinates,
+    ]);
+
+    // Siempre la última versión de fetchFilteredLugares, sin que el efecto de abajo dependa de ella:
+    // cambia con cada página cargada, y si el efecto la tuviera como dependencia, «cargar más»
+    // volvería a la primera página.
+    const fetchFilteredLugaresRef = useRef(fetchFilteredLugares);
+    useEffect(() => {
+        fetchFilteredLugaresRef.current = fetchFilteredLugares;
+    }, [fetchFilteredLugares]);
+
+    // Nueva búsqueda (desde la primera página) cuando cambian filtros, texto, origen o distancia
+    useEffect(() => {
+        fetchFilteredLugaresRef.current(true);
+    }, [filters, searchTerm, selectedDistance, locationCoordinates]);
+
+    const onLoadMore = useCallback(() => fetchFilteredLugares(false), [fetchFilteredLugares]);
+
+    const resetFilters = useCallback(() => {
+        setSearchTerm('');
+        setSelectedDeportes([]);
+        setSelectedComunidad('');
+        setSelectedProvincia('');
+        setSelectedSexo('');
+        setSelectedAge('');
+        setSelectedEventos('');
+        setSelectedTipoEvento('');
+        setSelectedTipoCompeticion('');
+        setSelectedTipoLugar('');
+        setSelectedTipoServicio('');
+        setSelectedDistance('');
+        setSelectedLocation('');
+        setLocationCoordinates(null);
+        setCurrentSearchPage(1);
+    }, []);
+
+    const handleFilterChange = useCallback((e) => {
+        const { name, value } = e.target;
+        switch (name) {
+            case 'deporte':
+                setSelectedDeportes(value ? [value] : []);
+                break;
+            case 'searchTerm':
+                setSearchTerm(value);
+                break;
+            case 'provincia':
+                setSelectedProvincia(value);
+                break;
+            case 'comunidad':
+                setSelectedComunidad(value);
+                setSelectedProvincia('');
+                break;
+            case 'sexo':
+                setSelectedSexo(value);
+                break;
+            case 'edad':
+                setSelectedAge(value);
+                break;
+            case 'eventos':
+                setSelectedEventos(value);
+                break;
+            case 'tipoEvento':
+                setSelectedTipoEvento(value);
+                break;
+            case 'tipoCompeticion':
+                setSelectedTipoCompeticion(value);
+                break;
+            case 'tipoLugar':
+                setSelectedTipoLugar(value);
+                break;
+            case 'tipoServicio':
+                setSelectedTipoServicio(value);
+                break;
+            default:
+                break;
+        }
+    }, []);
+
+    // Búsqueda desde la portada: tipo de lugar, deporte y, si hay, ubicación (se geocodifica con Nominatim).
+    const buscarDesdePortada = useCallback(({ tipoLugar, deporte, ubicacion }) => {
+        setSelectedTipoLugar(tipoLugar);
+        setSelectedDeportes(deporte ? [deporte] : []);
+        setSelectedLocation(ubicacion);
+        if (ubicacion) {
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(ubicacion)}&limit=1`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data[0]) {
+                        setLocationCoordinates({
+                            latitude: parseFloat(data[0].lat),
+                            longitude: parseFloat(data[0].lon),
+                        });
+                    }
+                });
+        }
+    }, []);
+
+    return {
+        filteredLugares,
+        hasMoreLugares,
+        onLoadMore,
+        error,
+        searchTerm, setSearchTerm,
+        selectedDeportes, setSelectedDeportes,
+        selectedComunidad, setSelectedComunidad,
+        selectedProvincia, setSelectedProvincia,
+        selectedSexo, setSelectedSexo,
+        selectedAge, setSelectedAge,
+        selectedEventos, setSelectedEventos,
+        selectedTipoEvento, setSelectedTipoEvento,
+        selectedTipoCompeticion, setSelectedTipoCompeticion,
+        selectedTipoLugar, setSelectedTipoLugar,
+        selectedTipoServicio, setSelectedTipoServicio,
+        selectedDistance, setSelectedDistance,
+        selectedLocation, setSelectedLocation,
+        setLocationCoordinates,
+        filteredProvinciasByComunidad,
+        resetFilters,
+        handleFilterChange,
+        buscarDesdePortada,
+    };
+}
