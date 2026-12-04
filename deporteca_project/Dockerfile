@@ -1,7 +1,7 @@
 # Backend (Django).
 # - Producción: gunicorn, sin código montado, usuario sin privilegios (CMD de abajo).
 # - Desarrollo: compose.yaml monta el código y cambia el comando por runserver.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
