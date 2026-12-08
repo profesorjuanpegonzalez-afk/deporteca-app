@@ -25,7 +25,7 @@ flowchart TD
 3. **Conversión.** En el Django admin → *Contactos*, la acción **"crear lugar pendiente"** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
 4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`.
 5. **Suscripción y CIF.** Para que el lugar sea visible, la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago) y comprobar que tiene `cif`. El paso 4 **no** activa la suscripción: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Visible* y *Qué falta para salir en el mapa*.
-6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` y ya se le pueden añadir ofertas deportivas.
+6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` junto con sus ofertas deportivas y eventos. Las ofertas y los eventos se pueden preparar antes, en cualquier paso: mientras el lugar no es publicable, la API pública no los muestra (ni dentro del lugar ni en `/api/eventos/`).
 
 ## Reglas automáticas al guardar un `Lugar`
 

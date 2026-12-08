@@ -1,5 +1,4 @@
 from django.db import models # pyright: ignore[reportMissingModuleSource]
-from django.core.exceptions import ValidationError
 from django.conf import settings
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # pyright: ignore[reportMissingImports]
@@ -106,12 +105,8 @@ class OfertaDeportiva(models.Model):
         servicio = self.tipo_servicio.nombre if self.tipo_servicio else "Sin servicio"
         return f"{self.lugar.nombre} - {self.deporte.nombre} - {sexo} - {categoria} - {competicion} - {servicio}"
 
-    def clean(self):
-        if self.lugar_id and not self.lugar.puede_publicar_contenido:
-            raise ValidationError(
-                "Este lugar no puede publicar ofertas deportivas: falta CIF o requiere verificacion documental."
-            )
-
+    # Se pueden preparar ofertas aunque el lugar aún no sea publicable (#72):
+    # la API pública solo las muestra cuando el lugar es publicable.
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
@@ -155,12 +150,7 @@ class Evento(models.Model):
     def __str__(self):
         return f"{self.titulo} ({self.lugar.nombre})"
 
-    def clean(self):
-        if self.lugar_id and not self.lugar.puede_publicar_contenido:
-            raise ValidationError(
-                "Este lugar no puede publicar eventos: falta CIF o requiere verificacion documental."
-            )
-
+    # Igual que las ofertas: se pueden preparar antes de que el lugar sea publicable (#72).
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
