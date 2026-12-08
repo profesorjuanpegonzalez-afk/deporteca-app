@@ -117,7 +117,9 @@ Estos PR los revisa el **mantenedor**. No hay pruebas automáticas, así que ant
 2. Ejecuta las comprobaciones del paso 4 de la parte que cambia (backend o frontend).
 3. Si todo pasa, acéptalo. Si algo falla, deja un comentario en el PR y ciérralo o arréglalo en la misma rama.
 
-Si un PR de Dependabot no interesa (por ejemplo, una versión mayor que todavía no toca), coméntale `@dependabot ignore this major version` y no volverá a proponerla.
+Si un PR de Dependabot no interesa (por ejemplo, una versión mayor que todavía no toca), ciérralo y añade la regla en la sección `ignore` de `.github/dependabot.yml`, con un comentario que explique el motivo. Así la decisión queda a la vista en el repositorio. Ahora mismo se ignoran las versiones mayores de Django, React y Tailwind, y Python más nuevo que 3.13 (motivos en el archivo).
+
+Ojo: cada paquete cuenta por separado. Ignorar `react` no ignora `react-dom`.
 
 ## Reglas que no se saltan
 
