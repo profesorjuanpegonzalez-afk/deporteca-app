@@ -7,7 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
-from .models import Lugar
+from .models import Deporte, Evento, Lugar, OfertaDeportiva
 
 
 def crear_lugar_publicable(nombre, **campos):
@@ -553,3 +553,48 @@ class ApiPublicaSinDatosInternosTests(APITestCase):
         for nombre, datos in self._respuestas().items():
             with self.subTest(respuesta=nombre):
                 self.assertTrue(self.internos <= datos.keys())
+
+
+class ContenidoAntesDePublicarTests(APITestCase):
+    """Un lugar en revisión puede preparar ofertas y eventos; el público no los ve hasta que es publicable (#72)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user('personal', password='x', is_staff=True)
+        cls.deporte = Deporte.objects.create(nombre='Fútbol')
+        cls.publicable = crear_lugar_publicable('Club activo')
+        cls.en_revision = crear_lugar_publicable('Club en revisión', estado_aprobacion='pending')
+        cls.evento_visible = Evento.objects.create(lugar=cls.publicable, titulo='Jornada abierta')
+        # Antes de #72 esto lanzaba ValidationError.
+        cls.oferta_preparada = OfertaDeportiva.objects.create(lugar=cls.en_revision, deporte=cls.deporte)
+        cls.evento_preparado = Evento.objects.create(lugar=cls.en_revision, titulo='Torneo de bienvenida')
+
+    def _ids_eventos(self):
+        respuesta = self.client.get('/api/eventos/')
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        datos = respuesta.json()
+        filas = datos['results'] if isinstance(datos, dict) else datos
+        return {fila['id'] for fila in filas}
+
+    def test_publico_solo_ve_eventos_de_lugares_publicables(self):
+        self.assertEqual(self._ids_eventos(), {self.evento_visible.id})
+
+    def test_detalle_de_evento_oculto_da_404(self):
+        respuesta = self.client.get(f'/api/eventos/{self.evento_preparado.id}/')
+        self.assertEqual(respuesta.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_personal_ve_todos_los_eventos(self):
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self._ids_eventos(), {self.evento_visible.id, self.evento_preparado.id})
+
+    def test_al_aprobar_sale_con_lo_preparado(self):
+        self.en_revision.estado_aprobacion = 'approved'
+        self.en_revision.save()
+
+        self.assertIn(self.evento_preparado.id, self._ids_eventos())
+        respuesta = self.client.get(f'/api/lugares/{self.en_revision.id}/')
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        datos = respuesta.json()
+        self.assertEqual([o['id'] for o in datos['ofertas_deportivas']], [self.oferta_preparada.id])
+        self.assertEqual([e['id'] for e in datos['eventos']], [self.evento_preparado.id])

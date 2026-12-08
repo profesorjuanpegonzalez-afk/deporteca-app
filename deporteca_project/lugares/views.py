@@ -419,6 +419,13 @@ class EventoViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = EventoSerializer
     permission_classes = [AllowAny]
 
+    def get_queryset(self):
+        # El público solo ve eventos de lugares publicables; el personal los ve todos (#72).
+        qs = super().get_queryset()
+        if self.request.user and self.request.user.is_staff:
+            return qs
+        return qs.filter(lugar__in=lugares_publicables(Lugar.objects.all()))
+
 class ServicioViewSet(viewsets.ModelViewSet):
     """
     ViewSet para listar y recuperar detalles de Servicios.
