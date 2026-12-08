@@ -15,6 +15,10 @@ updates:
     groups:
       backend-menores:
         update-types: [minor, patch]
+    ignore:
+      # Django 5.2 es LTS (parches hasta abril de 2028): seguimos en 5.2 hasta después del piloto (#78).
+      - dependency-name: django
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /deporteca_frontend
@@ -27,6 +31,15 @@ updates:
     groups:
       frontend-menores:
         update-types: [minor, patch]
+    ignore:
+      # React 19 y Tailwind 4 no funcionan con Create React App: van con el paso a Vite (#80).
+      # react y react-dom siempre en la misma versión.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directories:
@@ -37,3 +50,7 @@ updates:
     labels: [infra]
     commit-message:
       prefix: chore
+    ignore:
+      # Python 3.13 (parches de seguridad hasta 2029): como Django, no se cambia hasta después del piloto.
+      - dependency-name: python
+        versions: [">= 3.14"]
