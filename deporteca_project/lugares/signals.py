@@ -22,10 +22,36 @@ def notify_new_entity_request(sender, instance, created, **kwargs):
     if not recipients:
         return
 
-    # El nombre viene del formulario público: sin saltos de línea en el asunto.
-    nombre = " ".join(str(instance.entidad or instance.name).split())
-    subject = f"Nueva solicitud de entidad: {nombre}"
-    message = (
+    # Los textos vienen del formulario público: sin saltos de línea en el asunto.
+    if instance.tipo == 'consulta':
+        asunto = " ".join(str(instance.subject).split())
+        subject = f"Nuevo mensaje de contacto: {asunto}"
+        message = (
+            f"Se ha recibido un mensaje desde la página de contacto.\n\n"
+            f"Nombre: {instance.name}\n"
+            f"Email: {instance.email}\n"
+            f"Asunto: {instance.subject}\n\n"
+            f"{instance.message}\n"
+        )
+    else:
+        nombre = " ".join(str(instance.entidad or instance.name).split())
+        subject = f"Nueva solicitud de entidad: {nombre}"
+        message = _texto_alta(instance)
+
+    # Si el correo falla, el mensaje se guarda igual, pero el fallo queda en el registro.
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local'),
+            recipient_list=recipients,
+        )
+    except Exception:
+        logger.exception("No se ha podido enviar el aviso del mensaje %s", instance.id)
+
+
+def _texto_alta(instance):
+    return (
         f"Se ha recibido una nueva solicitud de entidad.\n\n"
         f"Entidad: {instance.entidad or '-'}\n"
         f"Contacto: {instance.name}\n"
@@ -37,14 +63,3 @@ def notify_new_entity_request(sender, instance, created, **kwargs):
         f"Estado: {instance.estado_solicitud}\n"
         f"Solicitud ID: {instance.id}\n"
     )
-
-    # Si el correo falla, la solicitud se guarda igual, pero el fallo queda en el registro.
-    try:
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local'),
-            recipient_list=recipients,
-        )
-    except Exception:
-        logger.exception("No se ha podido enviar el aviso de la solicitud %s", instance.id)

@@ -237,6 +237,7 @@ class SearchLogAdmin(admin.ModelAdmin):
 class ContactoAdmin(admin.ModelAdmin):
     list_display = (
         'created_at',
+        'tipo',
         'entidad',
         'name',
         'email',
@@ -245,7 +246,7 @@ class ContactoAdmin(admin.ModelAdmin):
         'lugar_vinculado',
         'presentacion_resumen',
     )
-    list_filter = ('created_at', 'tipo_lugar', 'estado_solicitud', 'comunidad_autonoma', 'provincia')
+    list_filter = ('tipo', 'created_at', 'tipo_lugar', 'estado_solicitud', 'comunidad_autonoma', 'provincia')
     search_fields = ('entidad', 'name', 'email', 'presentacion', 'subject', 'message', 'direccion', 'cif')
     readonly_fields = ('created_at', 'lugar_vinculado', 'estado_solicitud')
     actions = ('crear_lugar_pendiente', 'activar_lugar_vinculado')
@@ -254,6 +255,7 @@ class ContactoAdmin(admin.ModelAdmin):
         ('Solicitud', {
             'fields': (
                 'created_at',
+                'tipo',
                 'estado_solicitud',
                 'lugar_vinculado',
                 'entidad',
@@ -291,8 +293,13 @@ class ContactoAdmin(admin.ModelAdmin):
     def crear_lugar_pendiente(self, request, queryset):
         creados = 0
         omitidos = 0
+        mensajes = 0
 
         for contacto in queryset:
+            # Un mensaje de la página de contacto no es una entidad (#25).
+            if contacto.tipo != 'alta':
+                mensajes += 1
+                continue
             if contacto.lugar_vinculado_id:
                 omitidos += 1
                 continue
@@ -326,6 +333,8 @@ class ContactoAdmin(admin.ModelAdmin):
             self.message_user(request, f"{creados} solicitud(es) convertidas en lugar pendiente.", level=messages.SUCCESS)
         if omitidos:
             self.message_user(request, f"{omitidos} solicitud(es) ya estaban vinculadas a un lugar.", level=messages.WARNING)
+        if mensajes:
+            self.message_user(request, f"{mensajes} omitido(s): son mensajes de contacto, no solicitudes de alta.", level=messages.WARNING)
 
     @admin.action(description='Activar lugares vinculados de las solicitudes seleccionadas')
     def activar_lugar_vinculado(self, request, queryset):
@@ -406,7 +415,7 @@ class LugarOtroAdmin(LugarTipoAdmin):
 @admin.register(ContactoPendiente)
 class ContactoPendienteAdmin(ContactoAdmin):
     def get_queryset(self, request):
-        return super().get_queryset(request).filter(estado_solicitud='pending')
+        return super().get_queryset(request).filter(tipo='alta', estado_solicitud='pending')
 
     def changelist_view(self, request, extra_context=None):
         total = self.get_queryset(request).count()
@@ -420,7 +429,7 @@ _original_each_context = admin.site.each_context
 
 def _each_context_with_pending_counter(request):
     context = _original_each_context(request)
-    context['pending_contact_requests_count'] = Contacto.objects.filter(estado_solicitud='pending').count()
+    context['pending_contact_requests_count'] = Contacto.objects.filter(tipo='alta', estado_solicitud='pending').count()
     return context
 
 

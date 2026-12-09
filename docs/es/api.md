@@ -61,7 +61,7 @@ Solo devuelve lugares **publicables**. Respuesta paginada:
 
 | Ruta | Crea |
 |---|---|
-| `/api/contactos/` | Una solicitud de entidad (`Contacto`) y avisa por email |
+| `/api/contactos/` | Un `Contacto` y avisa por email. `tipo`: `alta` (solicitud de entidad, por defecto) o `consulta` (página de contacto) |
 | `/api/sugerencias/` | Una `Sugerencia` de lugar |
 
 ## Cuentas de gestores (`/api/auth/`)

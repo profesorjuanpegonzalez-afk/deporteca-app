@@ -1,13 +1,14 @@
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from rest_framework import status
 from geopy.exc import GeocoderServiceError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
-from .models import Deporte, Evento, Lugar, OfertaDeportiva
+from .models import Contacto, Deporte, Evento, Lugar, OfertaDeportiva
 
 
 def crear_lugar_publicable(nombre, **campos):
@@ -523,6 +524,58 @@ class AvisoAltasTests(APITestCase):
             respuesta = self.client.post('/api/contactos/', self.datos_alta, format='json')
         self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Contacto.objects.count(), 1)
+
+
+@override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class MensajesDeContactoTests(APITestCase):
+    """La página de contacto usa /api/contactos/ con tipo=consulta: no es una solicitud de alta (#25)."""
+
+    consulta = {'tipo': 'consulta', 'name': 'Luis', 'email': 'luis@example.org',
+                'subject': 'Duda\nhorarios', 'message': '¿Abrís en agosto?'}
+    alta = {'name': 'Ana', 'email': 'ana@example.org', 'entidad': 'Club Ana', 'subject': 'Alta', 'message': '-'}
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
+
+    def test_consulta_se_guarda_con_su_tipo_y_su_correo(self):
+        respuesta = self.client.post('/api/contactos/', self.consulta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Contacto.objects.get().tipo, 'consulta')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, 'Nuevo mensaje de contacto: Duda horarios')
+        self.assertIn('¿Abrís en agosto?', mail.outbox[0].body)
+
+    def test_sin_tipo_es_alta(self):
+        self.client.post('/api/contactos/', self.alta, format='json')
+        self.assertEqual(Contacto.objects.get().tipo, 'alta')
+        self.assertEqual(mail.outbox[0].subject, 'Nueva solicitud de entidad: Club Ana')
+
+    def test_tipo_desconocido_da_400(self):
+        respuesta = self.client.post('/api/contactos/', {**self.consulta, 'tipo': 'otro'}, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_pendientes_solo_muestra_altas(self):
+        Contacto.objects.create(**self.alta)
+        Contacto.objects.create(**{**self.consulta, 'name': 'Luis Consulta'})
+        self.client.force_login(self.admin)
+        respuesta = self.client.get('/admin/lugares/contactopendiente/')
+        self.assertContains(respuesta, 'Club Ana')
+        self.assertNotContains(respuesta, 'Luis Consulta')
+        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
+
+    def test_crear_lugar_omite_consultas(self):
+        alta = Contacto.objects.create(**self.alta)
+        consulta = Contacto.objects.create(**self.consulta)
+        self.client.force_login(self.admin)
+        self.client.post('/admin/lugares/contacto/', {
+            'action': 'crear_lugar_pendiente',
+            '_selected_action': [alta.id, consulta.id],
+        })
+        self.assertEqual(list(Lugar.objects.values_list('nombre', flat=True)), ['Club Ana'])
+        consulta.refresh_from_db()
+        self.assertIsNone(consulta.lugar_vinculado)
+        self.assertEqual(consulta.estado_solicitud, 'pending')
 
 
 class ApiPublicaSinDatosInternosTests(APITestCase):

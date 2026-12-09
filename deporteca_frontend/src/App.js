@@ -7,6 +7,7 @@ import Header from './Header.jsx';
 import Portada from './pages/Portada.jsx';
 import Proximamente from './pages/Proximamente.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
+import Contacto from './pages/Contacto.jsx';
 import useCatalogos from './hooks/useCatalogos';
 import useBusquedaLugares from './hooks/useBusquedaLugares';
 
@@ -84,7 +85,7 @@ function App() {
                 <Route path="/lugar/:id" element={<FichaLugar />} />
                 <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
                 <Route path="/articulos" element={<Proximamente titulo="Artículos" />} />
-                <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
+                <Route path="/contacto" element={<Contacto />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <EntityRegistrationModal

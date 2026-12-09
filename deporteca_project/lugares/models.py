@@ -177,8 +177,13 @@ class Servicio(models.Model):
 
 class Contacto(models.Model):
     """
-    Modelo para almacenar mensajes del formulario de contacto.
+    Mensajes de los formularios públicos: solicitudes de alta de entidades y
+    mensajes de la página de contacto. `tipo` los distingue (#25).
     """
+    TIPO_CHOICES = [
+        ('alta', 'Solicitud de alta'),
+        ('consulta', 'Mensaje de contacto'),
+    ]
     ESTADO_SOLICITUD_CHOICES = [
         ('pending', 'Pendiente'),
         ('converted', 'Convertida en lugar pendiente'),
@@ -186,6 +191,7 @@ class Contacto(models.Model):
         ('rejected', 'Rechazada'),
     ]
 
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='alta')
     name = models.CharField(max_length=100)
     email = models.EmailField()
     entidad = models.CharField(max_length=200, blank=True, null=True)

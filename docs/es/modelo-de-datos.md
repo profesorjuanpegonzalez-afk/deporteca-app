@@ -63,7 +63,7 @@ Eventos de un lugar (torneos, jornadas, etc.): `titulo`, `tipo_evento`, `descrip
 
 | Modelo | Qué es | Cómo se crea |
 |---|---|---|
-| `Contacto` | Solicitud de alta de una entidad (o mensaje de contacto). Contiene los datos de la entidad, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) y `lugar_vinculado` | Formulario público → `POST /api/contactos/` |
+| `Contacto` | Solicitud de alta de una entidad (`tipo = alta`) o mensaje de la página de contacto (`tipo = consulta`). Las «Solicitudes pendientes» del admin solo muestran altas. Contiene los datos de la entidad, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) y `lugar_vinculado` | Formulario público → `POST /api/contactos/` |
 | `ContactoPendiente` | Proxy de `Contacto` para ver solo las pendientes en el admin | — |
 | `Sugerencia` | Un usuario sugiere un lugar que no está: `name`, `address`, `description` | `POST /api/sugerencias/` |
 
