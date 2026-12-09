@@ -1,4 +1,0 @@
-# Solo para el script antiguo migrate_to_firestore.py (no lo usa la app).
-# Instalar aparte si hace falta: pip install -r requirements-firestore.txt
--r requirements.txt
-firebase-admin==7.8.0

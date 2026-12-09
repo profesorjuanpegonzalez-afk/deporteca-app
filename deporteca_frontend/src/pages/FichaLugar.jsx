@@ -2,9 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import MapComponent from '../MapComponent';
 import appLogo from '../assets/logo.png';
-
-// Vacío = misma web (/api/ del mismo dominio). Igual que en App.js.
-const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+import { backendApiBase } from '../config';
 
 const TIPOS_LUGAR = {
     gimnasio: 'Gimnasio',

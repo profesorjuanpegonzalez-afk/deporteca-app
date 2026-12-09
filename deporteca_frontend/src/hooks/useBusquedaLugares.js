@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
-const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+import { backendApiBase, backendApiBaseVisible } from '../config';
 const TAMANO_PAGINA = 20;
 
 const toIdString = (value) => {
@@ -154,7 +153,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             setHasMoreLugares(false);
             setError(
                 'No se ha podido conectar con el backend de búsqueda. ' +
-                'Comprueba que Django está en ejecución en http://127.0.0.1:8000.'
+                `Comprueba que Django está en ejecución en ${backendApiBaseVisible}.`
             );
         }
     }, [

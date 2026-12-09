@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import PlaceAutocomplete from './PlaceAutocomplete';
-
-const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+import { backendApiBase } from './config';
 
 function EntityRegistrationModal({ isOpen, onClose }) {
     const [formData, setFormData] = useState({
