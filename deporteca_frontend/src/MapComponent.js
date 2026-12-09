@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import appLogo from './assets/logo.png';
+import { urlComoLlegar } from './comoLlegar';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -105,9 +106,13 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
                         try { popupRef.current.remove(); } catch (e) {}
                         popupRef.current = null;
                     }
+                    const comoLlegar = urlComoLlegar(lugar);
+                    const enlaceComoLlegar = comoLlegar
+                        ? `<br><a href="${escaparHtml(comoLlegar)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>`
+                        : '';
                     popupRef.current = L.popup({ closeOnClick: false, autoClose: false })
                         .setLatLng([lugar.latitud, lugar.longitud])
-                        .setContent(`<b>${escaparHtml(lugar.nombre)}</b>`)
+                        .setContent(`<b>${escaparHtml(lugar.nombre)}</b>${enlaceComoLlegar}`)
                         .openOn(mapRef.current);
                     try { if (typeof openPlaceDetail === 'function') openPlaceDetail(lugar); } catch (e) { console.error(e); }
                 });

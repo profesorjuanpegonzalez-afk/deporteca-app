@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import MapComponent from '../MapComponent';
 import appLogo from '../assets/logo.png';
 import { backendApiBase } from '../config';
+import { urlComoLlegar } from '../comoLlegar';
 
 const TIPOS_LUGAR = {
     gimnasio: 'Gimnasio',
@@ -123,6 +124,7 @@ function FichaLugar() {
     const web = urlExterna(lugar.web);
     const instagram = urlExterna(lugar.instagram_link, 'https://instagram.com/');
     const x = urlExterna(lugar.x_link, 'https://x.com/');
+    const comoLlegar = urlComoLlegar(lugar);
 
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
@@ -132,6 +134,16 @@ function FichaLugar() {
                 </button>
                 <div className="flex items-center gap-2">
                     {aviso && <span className="text-sm text-gray-600 break-all">{aviso}</span>}
+                    {comoLlegar && (
+                        <a
+                            href={comoLlegar}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors"
+                        >
+                            Cómo llegar
+                        </a>
+                    )}
                     <button type="button" onClick={compartir} className="px-4 py-2 rounded-xl bg-gray-200 text-gray-800 font-semibold hover:bg-gray-300 transition-colors">
                         Compartir
                     </button>
