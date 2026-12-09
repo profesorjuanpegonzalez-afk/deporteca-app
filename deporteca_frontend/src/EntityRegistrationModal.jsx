@@ -93,6 +93,7 @@ function EntityRegistrationModal({ isOpen, onClose }) {
 
         try {
             const payload = {
+                tipo: 'alta',
                 name: formData.responsable,
                 email: formData.email,
                 entidad: formData.entidad,

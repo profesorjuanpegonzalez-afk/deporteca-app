@@ -101,6 +101,7 @@ class ContactoSerializer(serializers.ModelSerializer):
         model = Contacto
         fields = [
             'id',
+            'tipo',
             'name',
             'email',
             'entidad',

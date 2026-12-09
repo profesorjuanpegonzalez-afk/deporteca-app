@@ -23,7 +23,7 @@ flowchart TD
 
 ## Step by step
 
-1. **Request.** The organisation fills in the sign-up form on the site (`EntityRegistrationModal.jsx`), which sends `POST /api/contactos/`. A `Contacto` is created with `estado_solicitud = pending`.
+1. **Request.** The organisation fills in the sign-up form on the site (`EntityRegistrationModal.jsx`), which sends `POST /api/contactos/`. A `Contacto` is created with `tipo = alta` and `estado_solicitud = pending`. Messages from the contact page (`tipo = consulta`) don't follow this lifecycle.
 2. **Notice.** A signal (`lugares/signals.py`) emails the addresses in `ENTITY_REQUEST_NOTIFICATION_EMAILS`, or `ADMINS` if that variable is empty. In development the email is printed to the console.
 3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
 4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`.

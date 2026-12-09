@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 // Página provisional para las secciones del menú que aún no existen (#24).
-// Se sustituye por la página real en su issue: Ranking (#31), Artículos (#65), Contacto (#25).
+// Se sustituye por la página real en su issue: Ranking (#55), Artículos (#29).
 function Proximamente({ titulo }) {
     return (
         <main className="min-h-[calc(100vh-4.5rem)] bg-gray-100 flex items-center justify-center p-8 font-sans">

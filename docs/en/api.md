@@ -64,7 +64,7 @@ Returns **publishable** venues only. Paginated response:
 
 | Path | Creates |
 |---|---|
-| `/api/contactos/` | An organisation request (`Contacto`) and sends an email notice |
+| `/api/contactos/` | A `Contacto`, and sends an email notice. `tipo`: `alta` (organisation request, the default) or `consulta` (contact page) |
 | `/api/sugerencias/` | A place `Sugerencia` (suggestion) |
 
 ## Venue manager accounts (`/api/auth/`)

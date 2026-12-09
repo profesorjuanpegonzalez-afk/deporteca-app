@@ -20,7 +20,7 @@ flowchart TD
 
 ## Paso a paso
 
-1. **Solicitud.** La entidad rellena el formulario de alta en la web (`EntityRegistrationModal.jsx`), que envía `POST /api/contactos/`. Se crea un `Contacto` con `estado_solicitud = pending`.
+1. **Solicitud.** La entidad rellena el formulario de alta en la web (`EntityRegistrationModal.jsx`), que envía `POST /api/contactos/`. Se crea un `Contacto` con `tipo = alta` y `estado_solicitud = pending`. Los mensajes de la página de contacto (`tipo = consulta`) no siguen este ciclo.
 2. **Aviso.** Una señal (`lugares/signals.py`) envía un email a las direcciones de `ENTITY_REQUEST_NOTIFICATION_EMAILS`, o a `ADMINS` si esa variable está vacía. En desarrollo el email se imprime en la consola.
 3. **Conversión.** En el Django admin → *Contactos*, la acción **"crear lugar pendiente"** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
 4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`.

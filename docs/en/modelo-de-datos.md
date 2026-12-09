@@ -66,7 +66,7 @@ A venue's events (tournaments, open days, etc.): `titulo`, `tipo_evento`, `descr
 
 | Model | What it is | How it's created |
 |---|---|---|
-| `Contacto` | An organisation's sign-up request (or a contact message). Holds the organisation's data, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) and `lugar_vinculado` | Public form → `POST /api/contactos/` |
+| `Contacto` | An organisation's sign-up request (`tipo = alta`) or a message from the contact page (`tipo = consulta`). The admin's «Solicitudes pendientes» only lists sign-ups. Holds the organisation's data, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) and `lugar_vinculado` | Public form → `POST /api/contactos/` |
 | `ContactoPendiente` | Proxy of `Contacto` showing only pending requests in the admin | — |
 | `Sugerencia` | A user suggests a missing place: `name`, `address`, `description` | `POST /api/sugerencias/` |
 
