@@ -238,6 +238,6 @@ On Windows, `deporteca_project/scripts/verify.ps1` runs the backend checks.
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | `deporteca_project/.env` doesn't exist or the variable is missing |
 | `connection to server at "localhost" … failed` | PostgreSQL isn't running (`docker start deporteca-pg`) or the password in `.env` doesn't match |
 | 404 at `http://127.0.0.1:8000/` | Normal: use `/api/` or `/admin/` |
-| "No se ha podido conectar con el backend de búsqueda" | The browser can't reach `REACT_APP_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. The message always says `127.0.0.1:8000`, even when the real URL is different |
+| "No se ha podido conectar con el backend de búsqueda" | The browser can't reach `REACT_APP_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. The message shows the URL it's trying to reach |
 | The search returns nothing | No publishable venues: approved, with a CIF and an active subscription |
 | I changed the frontend `.env` and nothing happens | Restart `npm start` |

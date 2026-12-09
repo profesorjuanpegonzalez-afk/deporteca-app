@@ -44,7 +44,7 @@ Key concepts (details in `docs/es/ciclo-de-vida-entidad.md`):
 - `Lugar` is a venue. It only appears in public search when `puede_publicar_contenido` is true: approved + CIF + active subscription + no documentation required.
 - `OfertaDeportiva` = sport × sex × age category × competition type × service type, per venue.
 - `Contacto` is an organisation sign-up request, converted into a `Lugar` from the Django admin.
-- **Django is the only backend.** The web app no longer uses Firebase (#12). The old Firestore scripts (`migrate_to_firestore.py`, `populate_regions.py`, `addProvincias.js`) are leftovers (#15).
+- **Django is the only backend.** The web app no longer uses Firebase (#12), and the old Firestore scripts were removed (#15). Don't add Firebase code back.
 
 ## Commands
 
@@ -113,7 +113,7 @@ Things that have caused confusion before:
 
 ### Frontend
 
-- The backend URL comes from `process.env.REACT_APP_BACKEND_API_BASE`. Don't hardcode `http://127.0.0.1:8000` in new code.
+- The backend URL comes from `src/config.js` (`import { backendApiBase } from './config'`), which reads `REACT_APP_BACKEND_API_BASE`. Don't read the variable or hardcode `http://127.0.0.1:8000` anywhere else.
 - **Don't bring Firebase back.** New features go through the Django API (#12).
 - Admin-only UI is not a security boundary. Anything sensitive must be enforced by the backend.
 - `npm run build` must pass with `CI=true` (CI treats ESLint warnings as errors).

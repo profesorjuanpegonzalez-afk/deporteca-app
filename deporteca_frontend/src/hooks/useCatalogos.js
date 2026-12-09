@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-
-const backendApiBase = process.env.REACT_APP_BACKEND_API_BASE ?? 'http://127.0.0.1:8000';
+import { backendApiBase } from '../config';
 
 /**
  * Catálogos para los filtros (deportes, provincias, sexos...), cargados una vez desde Django.
