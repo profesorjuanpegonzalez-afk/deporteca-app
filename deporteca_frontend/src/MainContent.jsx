@@ -56,7 +56,7 @@ function MainContent(props) {
         <>
             <div className="min-h-screen bg-gray-100 font-sans text-gray-900">
                 <main className="container mx-auto p-4 flex flex-col lg:flex-row gap-8">
-                    <aside className="lg:w-1/4 bg-white p-6 rounded-3xl shadow-xl h-fit sticky top-20">
+                    <aside className="lg:w-1/4 bg-white p-6 rounded-3xl shadow-xl h-fit lg:sticky lg:top-20">
                         <div className="mb-4">
                             <input
                                 type="text"
