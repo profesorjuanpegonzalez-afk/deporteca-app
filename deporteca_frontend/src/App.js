@@ -4,7 +4,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import MainContent from './MainContent.jsx';
 import Header from './Header.jsx';
 import Portada from './pages/Portada.jsx';
-import Proximamente from './pages/Proximamente.jsx';
+import Ranking from './pages/Ranking.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
 import Articulos from './pages/Articulos.jsx';
@@ -25,6 +25,7 @@ import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
  * - Portada (buscador inicial): pages/Portada.jsx · Resultados (lista y mapa): MainContent.jsx
  * - Ficha de un lugar: pages/FichaLugar.jsx
  * - Listado de artículos: pages/Articulos.jsx · Página de un artículo: pages/ArticuloPagina.jsx
+ * - Ranking (lo más buscado y los lugares más vistos): pages/Ranking.jsx
  */
 function App() {
     const navigate = useNavigate();
@@ -87,7 +88,7 @@ function App() {
             <Routes>
                 <Route path="/" element={inicio} />
                 <Route path="/lugar/:id" element={<FichaLugar />} />
-                <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
+                <Route path="/ranking" element={<Ranking catalogos={catalogos} />} />
                 <Route path="/articulos" element={<Articulos />} />
                 <Route path="/articulos/:slug" element={<ArticuloPagina />} />
                 <Route path="/contacto" element={<Contacto />} />
