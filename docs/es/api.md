@@ -22,6 +22,7 @@ En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **
 | POST | `/api/lugares/{id}/rechazar/` | Admin | → `rejected` |
 | POST | `/api/lugares/{id}/inactivar/` | Admin | → `inactive` |
 | GET | `/api/lugares/estadisticas-busqueda/` | Admin | Estadísticas de `SearchLog`, con filtros y agrupación (ver abajo) |
+| POST | `/api/lugares/{id}/interaccion/` | Público | Cuenta una visita a la ficha o un clic en un contacto (ver abajo) |
 
 ### `busqueda-avanzada`
 
@@ -57,6 +58,21 @@ Solo personal. Cuenta las búsquedas guardadas (#60). Admite los mismos filtros 
 ```text
 GET /api/lugares/estadisticas-busqueda/?deporte_id=3&desde=2026-12-01&agrupar_por=provincia,genero
 ```
+
+### `interaccion`
+
+Lo llama la web al abrir la ficha de un lugar y al pulsar sus contactos (#46). Suma 1 al contador del día en [`InteraccionLugar`](modelo-de-datos.md#analitica-interaccionlugar-visitas-y-clics); no guarda nada de quien lo hace.
+
+```text
+POST /api/lugares/12/interaccion/
+{"tipo": "visita"}
+```
+
+- `tipo`: `visita`, `telefono`, `email`, `web`, `instagram`, `x` o `como_llegar`. Otro valor → 400.
+- Responde **204** sin cuerpo. Un lugar no publicable o que no existe → 404.
+- El personal y el gestor del propio lugar reciben 204 pero **no cuentan**, para no inflar el ranking con pruebas y revisiones.
+- Límite por IP: 60 por minuto (`DJANGO_THROTTLE_INTERACCIONES`); por encima, 429.
+- Sin sesión no hace falta el token CSRF; con sesión iniciada, sí (`X-CSRFToken`), como el resto de la API.
 
 ## Catálogos (solo lectura)
 

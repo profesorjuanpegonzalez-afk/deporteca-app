@@ -24,6 +24,7 @@ erDiagram
     Contacto }o--o| Lugar : "lugar_vinculado"
     Usuario |o--o{ Lugar : "gestor"
     Contacto }o--o| Provincia : ""
+    Lugar ||--o{ InteraccionLugar : "visits and clicks"
 ```
 
 ## Main entity: `Lugar` (venue)
@@ -115,3 +116,14 @@ Every search in `busqueda-avanzada` (#60) stores one row with the chosen filters
 - An id missing from the catalogue or an unknown `tipo_lugar` is stored empty.
 - Aggregated queries on the model: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` and `.agrupar('provincia', 'deporte', …)` (also `'dia'`), by any combination of filters. Used by `GET /api/lugares/estadisticas-busqueda/` (staff only, see [API](api.md#estadisticas-busqueda)) and later by the ranking (#55).
 - In the admin (*Registros de Busqueda*) they can be viewed and deleted, but not created or edited.
+
+## Analytics: `InteraccionLugar` (visits and clicks)
+
+How many times each venue's page is opened and its contacts are clicked (#46), for the ranking (#55). It's a **daily counter**: one row per `lugar`, `tipo` and `dia`, with the accumulated `total` (unique constraint `interaccion_una_fila_por_dia`).
+
+- `tipo`: `visita` (`/lugar/:id` is opened), `telefono`, `email`, `web`, `instagram`, `x`, `como_llegar` (on the venue page or in the results map popup). Everything except `visita` counts as a click.
+- **No personal data**: nothing about who, no IP, no browser, no time of day; only venue, type, day and count.
+- Staff, the venue's own manager and the «Mi espacio» preview aren't counted.
+- `InteraccionLugar.registrar(lugar, tipo)` adds 1 to today (safe with concurrent requests). Queries: `InteraccionLugar.objects.entre(desde=…, hasta=…).por_lugar()` → rows `{lugar, visitas, clics}`, most visits first.
+- The site calls it with `POST /api/lugares/{id}/interaccion/` (see [API](api.md#interaccion)). Deleted along with the venue.
+- In the admin (*Visitas y clics*) they can be viewed and deleted, but not created or edited.
