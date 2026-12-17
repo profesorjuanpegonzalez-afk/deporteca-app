@@ -7,7 +7,8 @@ from lugares.views import (
     TipoEventoViewSet, EventoViewSet,
     # ¡Nuevos ViewSets importados!
     ServicioViewSet, ContactoViewSet, SugerenciaViewSet,
-    TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView
+    TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView,
+    MiLugarViewSet, MiOfertaViewSet
 )
 
 router = DefaultRouter()
@@ -27,10 +28,17 @@ router.register(r'eventos', EventoViewSet)
 router.register(r'servicios', ServicioViewSet)
 router.register(r'contactos', ContactoViewSet)
 router.register(r'sugerencias', SugerenciaViewSet)
+# «Mi espacio» del gestor (#72)
+router.register(r'mi-lugar', MiLugarViewSet, basename='mi-lugar')
 
 
 # Las URLs de esta aplicación se incluirán bajo un prefijo en el urls.py principal
 urlpatterns = [
     path('salud/', SaludView.as_view(), name='salud'),
+    path('mi-lugar/<int:lugar_pk>/ofertas/',
+         MiOfertaViewSet.as_view({'get': 'list', 'post': 'create'}), name='mi-lugar-ofertas'),
+    path('mi-lugar/<int:lugar_pk>/ofertas/<int:pk>/',
+         MiOfertaViewSet.as_view({'get': 'retrieve', 'patch': 'partial_update', 'delete': 'destroy'}),
+         name='mi-lugar-oferta'),
     path('', include(router.urls)), # Aquí no hay prefijo 'api/', se añade en el urls.py principal
 ]

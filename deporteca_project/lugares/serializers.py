@@ -1,5 +1,6 @@
 # your_app/serializers.py (ej. deporteca_api/serializers.py)
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers # type: ignore
 from geopy.distance import geodesic # type: ignore
 from geopy.point import Point # type: ignore
@@ -241,3 +242,85 @@ class LugarPublicoSerializer(LugarSerializer):
 
     class Meta(LugarSerializer.Meta):
         fields = [campo for campo in LugarSerializer.Meta.fields if campo not in CAMPOS_INTERNOS_LUGAR]
+
+
+# --- «Mi espacio»: lo que el gestor ve y edita de sus lugares (#72) ---
+
+# Tamaño máximo del logo que sube un gestor.
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _como_error_de_api(error):
+    """El modelo valida con full_clean(); sus errores llegan al cliente como 400, no como 500."""
+    return serializers.ValidationError(error.message_dict if hasattr(error, 'error_dict') else error.messages)
+
+
+class MiLugarSerializer(serializers.ModelSerializer):
+    """Ficha del lugar para su gestor: datos de contacto, logo y servicios editables; el resto, solo lectura.
+
+    El gestor no cambia el estado, la cuota, la documentación, el CIF ni la ubicación: eso es del personal.
+    Los cambios se publican al momento, sin nueva revisión.
+    """
+    comunidad_autonoma = ComunidadAutonomaSerializer(read_only=True)
+    provincia = ProvinciaSerializer(read_only=True)
+    servicios = serializers.PrimaryKeyRelatedField(many=True, queryset=Servicio.objects.all(), required=False)
+    logo = serializers.ImageField(required=False, allow_null=True)
+    puede_publicar_contenido = serializers.BooleanField(read_only=True)
+    avisos_publicacion = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+    class Meta:
+        model = Lugar
+        fields = [
+            'id',
+            # Editables
+            'descripcion', 'telefono', 'web', 'instagram_link', 'x_link', 'email', 'logo',
+            'servicios', 'accesible',
+            # Solo lectura
+            'nombre', 'cif', 'tipo', 'direccion', 'provincia', 'comunidad_autonoma', 'latitud', 'longitud',
+            'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion',
+            'puede_publicar_contenido', 'avisos_publicacion',
+        ]
+        read_only_fields = [
+            'nombre', 'cif', 'tipo', 'direccion', 'latitud', 'longitud',
+            'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion',
+        ]
+
+    def validate_logo(self, logo):
+        if logo and logo.size > LOGO_MAX_BYTES:
+            raise serializers.ValidationError('El logo no puede pasar de 2 MB.')
+        return logo
+
+    def update(self, instance, validated_data):
+        # Un logo subido sustituye a la URL externa (en el admin solo puede haber uno de los dos).
+        if validated_data.get('logo'):
+            instance.logo_url = None
+        return super().update(instance, validated_data)
+
+
+class MiOfertaSerializer(serializers.ModelSerializer):
+    """Oferta deportiva de un lugar del gestor. El lugar lo pone el servidor, nunca el cliente."""
+    deporte_nombre = serializers.CharField(source='deporte.nombre', read_only=True)
+    sexo_permitido_nombre = serializers.CharField(source='sexo_permitido.opcion', read_only=True, allow_null=True)
+    categoria_edad_nombre = serializers.CharField(source='categoria_edad.nombre', read_only=True, allow_null=True)
+    tipo_competicion_nombre = serializers.CharField(source='tipo_competicion.nombre', read_only=True, allow_null=True)
+    tipo_servicio_nombre = serializers.CharField(source='tipo_servicio.nombre', read_only=True, allow_null=True)
+
+    class Meta:
+        model = OfertaDeportiva
+        fields = [
+            'id', 'deporte', 'sexo_permitido', 'categoria_edad', 'tipo_competicion', 'tipo_servicio', 'activa',
+            'deporte_nombre', 'sexo_permitido_nombre', 'categoria_edad_nombre',
+            'tipo_competicion_nombre', 'tipo_servicio_nombre',
+        ]
+
+    def create(self, validated_data):
+        try:
+            return super().create(validated_data)
+        except DjangoValidationError as error:
+            raise _como_error_de_api(error)
+
+    def update(self, instance, validated_data):
+        try:
+            return super().update(instance, validated_data)
+        except DjangoValidationError as error:
+            raise _como_error_de_api(error)

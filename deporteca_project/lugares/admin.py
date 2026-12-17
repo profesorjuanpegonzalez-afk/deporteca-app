@@ -73,10 +73,15 @@ class LugarAdmin(admin.ModelAdmin):
     search_fields = ('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
     readonly_fields = ('que_falta',)
+    autocomplete_fields = ('gestor',)
     
     fieldsets = (
         (None, {
             'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
+        }),
+        ('Gestor', {
+            'fields': ('gestor',),
+            'description': 'Cuenta que puede editar la ficha y las ofertas desde «Mi espacio».',
         }),
         ('Ubicación', {
             'fields': ('comunidad_autonoma', 'provincia'),

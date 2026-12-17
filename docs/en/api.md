@@ -8,7 +8,7 @@ The REST API is built with Django REST Framework and lives under `/api/`. Routes
 In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **browsable API**.
 
 !!! note "Permissions"
-    The API is **closed by default**: only staff (`is_staff`) with a Django session can use it, except for routes marked *Public*. The API **doesn't create, edit or delete venues**: that happens in the Django admin (`/admin/`).
+    The API is **closed by default**: only staff (`is_staff`) with a Django session can use it, except for routes marked *Public*. The public API **doesn't create, edit or delete venues**: that happens in the Django admin (`/admin/`). A venue's manager edits the safe fields of its profile through [`/api/mi-lugar/`](#managers-mi-espacio-apimi-lugar).
 
 ## Venues (`lugares`)
 
@@ -88,6 +88,23 @@ Every route starts with `/api/auth/browser/v1`. The main ones:
 - **Limits**: after 5 failed logins for the same email within 5 minutes (or 10 per minute from one IP), the response is `too_many_login_attempts`. Sign-ups and code requests are limited too.
 - **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
 - Emails go out through `DJANGO_EMAIL_BACKEND` (the console by default) and link to `DJANGO_FRONTEND_URL`.
+
+## Manager's «Mi espacio» (`/api/mi-lugar/`)
+
+A venue's manager (the `gestor` field, set in the admin) maintains its profile and offers (#72). A session is required (see [Venue manager accounts](#venue-manager-accounts-apiauth)), plus CSRF on every `PATCH`/`POST`/`DELETE`.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/mi-lugar/` | My venues (list, not paginated) |
+| GET, PATCH | `/api/mi-lugar/{id}/` | One of my venues: read and edit |
+| GET, POST | `/api/mi-lugar/{id}/ofertas/` | The venue's offers: list and create |
+| GET, PATCH, DELETE | `/api/mi-lugar/{id}/ofertas/{offer}/` | One offer: read, edit, delete |
+
+- **Editable**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (image up to 2 MB, sent as `multipart/form-data`; replaces `logo_url`), `servicios` (list of ids) and `accesible`.
+- **Read-only** (ignored if sent in a `PATCH`): `nombre`, `cif`, `tipo`, location, `estado_aprobacion`, `suscripcion_activa`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Staff change them in the admin.
+- **Offers**: `deporte` (required), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) and `activa`. The server sets the venue. The response adds the names (`deporte_nombre`, etc.). A repeated combination returns 400.
+- Changes go live immediately, with no new review.
+- **Permissions**: without a session, 403. Another account's venue returns **404** (it doesn't reveal whether it exists). Staff only see the venues they manage here.
 
 ## Utilities
 
