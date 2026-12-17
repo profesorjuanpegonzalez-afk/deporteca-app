@@ -288,6 +288,16 @@ class Lugar(models.Model):
     tipo = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, default='otro')
     accesible = models.BooleanField(default=False)
 
+    # Cuenta que mantiene la ficha desde «Mi espacio» (#72). Un gestor puede tener varios lugares.
+    gestor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='lugares_gestionados',
+        help_text="Usuario que puede editar la ficha y las ofertas desde «Mi espacio».",
+    )
+
     @property
     def puede_publicar_contenido(self):
         return (
