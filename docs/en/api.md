@@ -24,7 +24,7 @@ In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **br
 | POST | `/api/lugares/{id}/aprobar/` | Admin | → `approved` |
 | POST | `/api/lugares/{id}/rechazar/` | Admin | → `rejected` |
 | POST | `/api/lugares/{id}/inactivar/` | Admin | → `inactive` |
-| GET | `/api/lugares/estadisticas-busqueda/` | Admin | `SearchLog` statistics |
+| GET | `/api/lugares/estadisticas-busqueda/` | Admin | `SearchLog` statistics, with filters and grouping (see below) |
 
 ### `busqueda-avanzada`
 
@@ -47,6 +47,19 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `radio_km` | number | With `latitud` and `longitud`: only venues inside the radius. Ignored without a starting point, or if 0 or negative |
 | `page`, `page_size` | number | Pagination (`page_size` max. 100, default 20) |
 | `include_not_publishable` | `true` | Include non-publishable venues (only takes effect for admins) |
+
+Every search (first page only: «Cargar más» doesn't count again) is stored in [`SearchLog`](modelo-de-datos.md#analytics-searchlog) for the statistics, with no data about who searched.
+
+### `estadisticas-busqueda`
+
+Staff only. Counts the stored searches (#60). Accepts the same filters as the search, in any combination: `provincia_id`, `comunidad_autonoma_id`, `deporte_id`, `tipo_lugar`, `tipo_servicio_oferta_id`, `sexo_id` (gender), `categoria_edad_id`, `tipo_competicion_id`, plus `desde` / `hasta` (`YYYY-MM-DD` dates, inclusive). An invalid value answers 400.
+
+- Always: `total_busquedas`, the 10 most-searched values of each filter (`top_provincias`, `top_deportes`, `top_tipos_lugar`, `top_tipos_servicio`, `top_categorias_edad`, `top_generos`), `top_queries` (search text) and `serie_diaria`.
+- With `agrupar_por` (comma-separated list of `provincia`, `comunidad_autonoma`, `deporte`, `tipo_lugar`, `tipo_servicio`, `genero`, `categoria_edad`, `tipo_competicion`, `dia`): `agrupado`, one row per combination with the id (or key), the `…_nombre` and the `total`, highest first. `null` = searches without that filter.
+
+```text
+GET /api/lugares/estadisticas-busqueda/?deporte_id=3&desde=2026-12-01&agrupar_por=provincia,genero
+```
 
 ## Catalogues (read-only)
 

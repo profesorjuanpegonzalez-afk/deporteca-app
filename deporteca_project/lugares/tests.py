@@ -8,11 +8,13 @@ from django.db import IntegrityError, transaction
 from rest_framework import status
 from geopy.exc import GeocoderServiceError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
 from .models import (
-    Articulo, Contacto, Deporte, Evento, Lugar, OfertaDeportiva, Servicio, Sexo, TipoCompeticion,
+    Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
+    TipoCompeticion, TipoServicioOferta,
 )
 
 
@@ -1449,3 +1451,124 @@ class FiltrosPorPerfilTests(APITestCase):
                 filas = self.client.get('/api/lugares/', params).json()
                 filas = filas['results'] if isinstance(filas, dict) else filas
                 self.assertEqual([f['id'] for f in filas], [self.femenino_lugar.id])
+
+
+class RegistroDeBusquedasTests(APITestCase):
+    """Cada búsqueda se guarda para las estadísticas (#60), sin datos de quién busca."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+    ESTADISTICAS = '/api/lugares/estadisticas-busqueda/'
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user('personal', password='x', is_staff=True)
+        cls.usuario = User.objects.create_user('usuario', password='x')
+        cls.madrid = Provincia.objects.create(
+            nombre='Madrid', comunidad_autonoma=ComunidadAutonoma.objects.create(nombre='Comunidad de Madrid'))
+        cls.sevilla = Provincia.objects.create(
+            nombre='Sevilla', comunidad_autonoma=ComunidadAutonoma.objects.create(nombre='Andalucía'))
+        cls.futbol = Deporte.objects.create(nombre='Fútbol')
+        cls.tenis = Deporte.objects.create(nombre='Tenis')
+        cls.femenino = Sexo.objects.create(opcion='Femenino')
+        cls.escuela = TipoServicioOferta.objects.create(nombre='Escuela')
+        crear_lugar_publicable('Club Uno', provincia=cls.madrid)
+
+    def _buscar(self, **params):
+        self.assertEqual(self.client.get(self.URL, params).status_code, status.HTTP_200_OK)
+
+    def test_guarda_los_filtros_elegidos(self):
+        self._buscar(provincia_id=self.madrid.id, deporte_id=self.futbol.id, tipo_lugar='piscina',
+                     tipo_servicio_oferta_id=self.escuela.id, sexo_id=self.femenino.id)
+        log = SearchLog.objects.get()
+        self.assertEqual(log.provincia, self.madrid)
+        self.assertEqual(log.deporte, self.futbol)
+        self.assertEqual(log.tipo_lugar, 'piscina')
+        self.assertEqual(log.tipo_servicio_oferta, self.escuela)
+        self.assertEqual(log.sexo, self.femenino)
+        self.assertIsNotNone(log.created_at)
+
+    def test_sin_datos_personales(self):
+        campos = {f.name for f in SearchLog._meta.get_fields()}
+        for prohibido in ('user', 'usuario', 'ip', 'user_agent', 'session'):
+            self.assertNotIn(prohibido, campos)
+        self.client.force_authenticate(self.usuario)
+        self._buscar(provincia_id=self.madrid.id)
+        self.assertEqual(SearchLog.objects.count(), 1)
+
+    def test_cargar_mas_no_cuenta_otra_vez(self):
+        self._buscar(deporte_id=self.futbol.id)
+        self._buscar(deporte_id=self.futbol.id, page=2)
+        self.assertEqual(SearchLog.objects.count(), 1)
+
+    def test_valores_que_no_existen_no_rompen_la_busqueda(self):
+        self._buscar(provincia_id=99999, deporte_id=99999, tipo_lugar='inventado')
+        log = SearchLog.objects.get()
+        self.assertIsNone(log.provincia)
+        self.assertIsNone(log.deporte)
+        self.assertEqual(log.tipo_lugar, '')
+
+    def _crear_logs(self):
+        hoy = timezone.now()
+        filas = [
+            (self.madrid, self.futbol, 'piscina', 3),
+            (self.madrid, self.tenis, 'gimnasio', 1),
+            (self.sevilla, self.futbol, 'piscina', 2),
+            (None, self.futbol, '', 1),
+        ]
+        for provincia, deporte, tipo_lugar, veces in filas:
+            for _ in range(veces):
+                SearchLog.objects.create(provincia=provincia, deporte=deporte, tipo_lugar=tipo_lugar)
+        antiguo = SearchLog.objects.create(provincia=self.madrid, deporte=self.futbol, sexo=self.femenino)
+        SearchLog.objects.filter(pk=antiguo.pk).update(created_at=hoy - datetime.timedelta(days=40))
+
+    def test_agregar_por_cualquier_combinacion(self):
+        self._crear_logs()
+        filas = SearchLog.objects.agrupar('provincia', 'deporte')
+        self.assertEqual(filas[0], {'provincia': self.madrid.id, 'provincia_nombre': 'Madrid',
+                                    'deporte': self.futbol.id, 'deporte_nombre': 'Fútbol', 'total': 4})
+        self.assertEqual(sum(f['total'] for f in filas), 8)
+        self.assertIn({'provincia': None, 'provincia_nombre': None, 'deporte': self.futbol.id,
+                       'deporte_nombre': 'Fútbol', 'total': 1}, filas)
+
+        por_tipo = SearchLog.objects.filtrar(deporte=self.futbol.id).agrupar('tipo_lugar')
+        self.assertEqual(por_tipo[0], {'tipo_lugar': 'piscina', 'tipo_lugar_nombre': 'Piscina', 'total': 5})
+
+        filtrado = SearchLog.objects.filtrar(provincia=self.madrid.id, genero=self.femenino.id)
+        self.assertEqual(filtrado.count(), 1)
+        desde = timezone.localdate() - datetime.timedelta(days=7)
+        self.assertEqual(SearchLog.objects.filtrar(provincia=self.madrid.id, desde=desde).count(), 4)
+        with self.assertRaises(ValueError):
+            SearchLog.objects.agrupar('usuario')
+
+    def test_estadisticas_con_filtros_y_agrupacion(self):
+        self._crear_logs()
+        self.client.force_authenticate(self.staff)
+        datos = self.client.get(self.ESTADISTICAS, {
+            'deporte_id': self.futbol.id, 'agrupar_por': 'provincia,tipo_lugar',
+        }).json()
+        self.assertEqual(datos['total_busquedas'], 7)
+        self.assertEqual(datos['agrupado'][0]['provincia_nombre'], 'Madrid')
+        self.assertEqual(datos['agrupado'][0]['tipo_lugar'], 'piscina')
+        self.assertEqual(datos['agrupado'][0]['total'], 3)
+        self.assertEqual(datos['top_provincias'][0], {'provincia': self.madrid.id, 'provincia_nombre': 'Madrid',
+                                                      'total': 4})
+        self.assertEqual(datos['top_tipos_lugar'][0]['tipo_lugar'], 'piscina')
+        self.assertEqual(datos['top_generos'], [{'genero': self.femenino.id, 'genero_nombre': 'Femenino',
+                                                 'total': 1}])
+
+        sin_agrupar = self.client.get(self.ESTADISTICAS).json()
+        self.assertEqual(sin_agrupar['total_busquedas'], 8)
+        self.assertNotIn('agrupado', sin_agrupar)
+
+    def test_estadisticas_parametros_no_validos(self):
+        self.client.force_authenticate(self.staff)
+        for params in ({'agrupar_por': 'usuario'}, {'desde': 'ayer'}, {'provincia_id': 'x'}):
+            with self.subTest(params=params):
+                self.assertEqual(self.client.get(self.ESTADISTICAS, params).status_code,
+                                 status.HTTP_400_BAD_REQUEST)
+
+    def test_estadisticas_solo_para_el_personal(self):
+        self.assertEqual(self.client.get(self.ESTADISTICAS).status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.usuario)
+        self.assertEqual(self.client.get(self.ESTADISTICAS).status_code, status.HTTP_403_FORBIDDEN)

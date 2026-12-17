@@ -1,7 +1,8 @@
 from django.db import models # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db.models import Case, Q, Value, When
+from django.db.models import Case, Count, Q, Value, When
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.text import slugify
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
@@ -461,8 +462,84 @@ class Lugar(models.Model):
         ordering = ['nombre']
 
 
+class SearchLogQuerySet(models.QuerySet):
+    """Consultas agregadas sobre las búsquedas guardadas (#60), para las estadísticas y el ranking (#55).
+
+    `DIMENSIONES` son los filtros por los que se puede filtrar y agrupar: nombre público → campo
+    del modelo y, para las claves foráneas, el campo con el nombre legible del catálogo.
+    """
+    DIMENSIONES = {
+        'provincia': ('provincia', 'nombre'),
+        'comunidad_autonoma': ('comunidad_autonoma', 'nombre'),
+        'deporte': ('deporte', 'nombre'),
+        'tipo_lugar': ('tipo_lugar', None),
+        'tipo_servicio': ('tipo_servicio_oferta', 'nombre'),
+        'genero': ('sexo', 'opcion'),
+        'categoria_edad': ('categoria_edad', 'nombre'),
+        'tipo_competicion': ('tipo_competicion', 'nombre'),
+    }
+
+    def filtrar(self, desde=None, hasta=None, **valores):
+        """Filtra por cualquier combinación de dimensiones (id del catálogo o clave del tipo de lugar)
+        y por un intervalo de fechas (ambos extremos incluidos). Las dimensiones a None no recortan."""
+        qs = self
+        for dimension, valor in valores.items():
+            if dimension not in self.DIMENSIONES:
+                raise ValueError(f'Dimensión desconocida: {dimension}')
+            if valor in (None, ''):
+                continue
+            campo, nombre = self.DIMENSIONES[dimension]
+            qs = qs.filter(**{f'{campo}_id' if nombre else campo: valor})
+        if desde:
+            qs = qs.filter(created_at__date__gte=desde)
+        if hasta:
+            qs = qs.filter(created_at__date__lte=hasta)
+        return qs
+
+    def agrupar(self, *dimensiones):
+        """Número de búsquedas por cada combinación de valores de `dimensiones` (y `dia`), de más
+        a menos. Cada fila trae `<dimension>` (id o clave), `<dimension>_nombre` y `total`.
+        Las búsquedas sin ese filtro cuentan con valor None («cualquiera»)."""
+        qs = self
+        columnas = []
+        for dimension in dimensiones:
+            if dimension == 'dia':
+                qs = qs.annotate(dia=TruncDate('created_at'))
+                columnas.append('dia')
+                continue
+            if dimension not in self.DIMENSIONES:
+                raise ValueError(f'Dimensión desconocida: {dimension}')
+            campo, nombre = self.DIMENSIONES[dimension]
+            columnas += [f'{campo}_id', f'{campo}__{nombre}'] if nombre else [campo]
+        filas = qs.values(*columnas).annotate(total=Count('id')).order_by('-total', *columnas)
+
+        etiquetas_tipo = dict(TIPO_LUGAR_CHOICES)
+        resultado = []
+        for fila in filas:
+            salida = {}
+            for dimension in dimensiones:
+                if dimension == 'dia':
+                    salida['dia'] = fila['dia'].isoformat() if fila['dia'] else None
+                    continue
+                campo, nombre = self.DIMENSIONES[dimension]
+                if nombre:
+                    salida[dimension] = fila[f'{campo}_id']
+                    salida[f'{dimension}_nombre'] = fila[f'{campo}__{nombre}']
+                else:
+                    valor = fila[campo] or None
+                    salida[dimension] = valor
+                    salida[f'{dimension}_nombre'] = etiquetas_tipo.get(valor) if valor else None
+            salida['total'] = fila['total']
+            resultado.append(salida)
+        return resultado
+
+
 class SearchLog(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    """Una búsqueda del buscador (#60): los filtros elegidos, el número de resultados y la fecha.
+
+    Sin datos personales: no se guarda quién busca (ni usuario, ni IP, ni navegador).
+    Se guarda una fila por búsqueda (la primera página), no por cada «Cargar más».
+    """
     query = models.CharField(max_length=255, blank=True, null=True)
     provincia = models.ForeignKey(Provincia, on_delete=models.SET_NULL, null=True, blank=True)
     comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.SET_NULL, null=True, blank=True)
@@ -471,8 +548,12 @@ class SearchLog(models.Model):
     categoria_edad = models.ForeignKey(CategoriaEdad, on_delete=models.SET_NULL, null=True, blank=True)
     tipo_competicion = models.ForeignKey(TipoCompeticion, on_delete=models.SET_NULL, null=True, blank=True)
     tipo_servicio_oferta = models.ForeignKey(TipoServicioOferta, on_delete=models.SET_NULL, null=True, blank=True)
+    tipo_lugar = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, blank=True, default='',
+                                  verbose_name='Tipo de lugar')
     result_count = models.PositiveIntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = SearchLogQuerySet.as_manager()
 
     class Meta:
         verbose_name = "Registro de Busqueda"

@@ -106,4 +106,9 @@ Tablas pequeñas con los valores de los filtros. Se gestionan en el Django admin
 
 ## Analítica: `SearchLog`
 
-Cada llamada a `busqueda-avanzada` guarda los filtros usados y el número de resultados. Alimenta `GET /api/lugares/estadisticas-busqueda/` (solo administración): provincias y deportes más buscados, etc.
+Cada búsqueda en `busqueda-avanzada` (#60) guarda una fila con los filtros elegidos (`provincia`, `comunidad_autonoma`, `deporte`, `tipo_lugar`, `tipo_servicio_oferta`, `sexo` = género, `categoria_edad`, `tipo_competicion`), el texto buscado (`query`), el número de resultados y la fecha (`created_at`). Solo cuenta la primera página: «Cargar más» no añade filas.
+
+- **Sin datos personales**: no se guarda quién busca (ni usuario, ni IP, ni navegador).
+- Un id que no existe en el catálogo o un `tipo_lugar` desconocido se guardan vacíos.
+- Consultas agregadas en el modelo: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` y `.agrupar('provincia', 'deporte', …)` (también `'dia'`), por cualquier combinación de filtros. Lo usa `GET /api/lugares/estadisticas-busqueda/` (solo personal, ver [API](api.md#estadisticas-busqueda)) y lo usará el ranking (#55).
+- En el admin (*Registros de Busqueda*) se consultan y se pueden borrar, pero no crear ni editar.

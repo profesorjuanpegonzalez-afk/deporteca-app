@@ -237,10 +237,20 @@ class SearchLogAdmin(admin.ModelAdmin):
         'categoria_edad',
         'tipo_competicion',
         'tipo_servicio_oferta',
+        'tipo_lugar',
         'result_count',
     )
-    list_filter = ('created_at', 'provincia', 'deporte', 'sexo', 'categoria_edad', 'tipo_competicion', 'tipo_servicio_oferta')
+    list_filter = ('created_at', 'provincia', 'deporte', 'sexo', 'categoria_edad', 'tipo_competicion',
+                   'tipo_servicio_oferta', 'tipo_lugar')
     search_fields = ('query',)
+    date_hierarchy = 'created_at'
+
+    # Es un registro (#60): se consulta y se puede borrar, pero no se crea ni se edita a mano.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Articulo)

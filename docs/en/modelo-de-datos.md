@@ -109,4 +109,9 @@ Small tables holding the filter values. Managed in the Django admin and loaded w
 
 ## Analytics: `SearchLog`
 
-Every call to `busqueda-avanzada` stores the filters used and the number of results. It feeds `GET /api/lugares/estadisticas-busqueda/` (admin only): most-searched provinces, sports, etc.
+Every search in `busqueda-avanzada` (#60) stores one row with the chosen filters (`provincia`, `comunidad_autonoma`, `deporte`, `tipo_lugar`, `tipo_servicio_oferta`, `sexo` = gender, `categoria_edad`, `tipo_competicion`), the search text (`query`), the number of results and the date (`created_at`). Only the first page counts: «Cargar más» adds no rows.
+
+- **No personal data**: nothing about who searched is stored (no user, no IP, no browser).
+- An id missing from the catalogue or an unknown `tipo_lugar` is stored empty.
+- Aggregated queries on the model: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` and `.agrupar('provincia', 'deporte', …)` (also `'dia'`), by any combination of filters. Used by `GET /api/lugares/estadisticas-busqueda/` (staff only, see [API](api.md#estadisticas-busqueda)) and later by the ranking (#55).
+- In the admin (*Registros de Busqueda*) they can be viewed and deleted, but not created or edited.
