@@ -1,3 +1,4 @@
+import datetime
 import logging
 
 from rest_framework import mixins, viewsets, status # pyright: ignore[reportMissingImports]
@@ -8,7 +9,6 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from django.shortcuts import get_object_or_404
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count
-from django.db.models.functions import TruncDate
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.distance import geodesic # pyright: ignore[reportMissingImports]
 
@@ -17,7 +17,7 @@ from .models import (
     ComunidadAutonoma, Provincia,
     TipoEvento, Evento,
     Servicio, Contacto, Sugerencia,
-    TipoCompeticion, TipoServicioOferta, SearchLog, OfertaDeportiva,
+    TipoCompeticion, TipoServicioOferta, SearchLog, SearchLogQuerySet, OfertaDeportiva,
     Articulo,
 )
 from .serializers import (
@@ -272,18 +272,25 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
             for lugar in paged_qs:
                 lugar.distancia_km = None
 
-        SearchLog.objects.create(
-            user=request.user if request.user and request.user.is_authenticated else None,
-            query=q,
-            provincia_id=provincia_id,
-            comunidad_autonoma_id=comunidad_autonoma_id,
-            deporte_id=deporte_id,
-            sexo_id=sexo_id,
-            categoria_edad_id=categoria_edad_id,
-            tipo_competicion_id=tipo_competicion_id,
-            tipo_servicio_oferta_id=tipo_servicio_oferta_id,
-            result_count=total_count,
-        )
+        # Estadísticas (#60): una fila por búsqueda (solo la primera página; «Cargar más» no vuelve
+        # a contar), sin datos de quién busca. Los ids que no existen en el catálogo se guardan
+        # vacíos (no deben romper la búsqueda).
+        if page == 1:
+            def existente(modelo, pk):
+                return modelo.objects.filter(pk=pk).first() if pk else None
+
+            SearchLog.objects.create(
+                query=q,
+                provincia=existente(Provincia, provincia_id),
+                comunidad_autonoma=existente(ComunidadAutonoma, comunidad_autonoma_id),
+                deporte=existente(Deporte, deporte_id),
+                sexo=existente(Sexo, sexo_id),
+                categoria_edad=existente(CategoriaEdad, categoria_edad_id),
+                tipo_competicion=existente(TipoCompeticion, tipo_competicion_id),
+                tipo_servicio_oferta=existente(TipoServicioOferta, tipo_servicio_oferta_id),
+                tipo_lugar=tipo_lugar if tipo_lugar in dict(Lugar.TIPO_CHOICES) else '',
+                result_count=total_count,
+            )
 
         serializer = self.get_serializer_class()(paged_qs, many=True, context={'request': request})
         return Response({
@@ -298,65 +305,71 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         if not (request.user and request.user.is_authenticated and request.user.is_staff):
             return Response({'detail': 'No tienes permisos para ver estas estadisticas.'}, status=status.HTTP_403_FORBIDDEN)
 
-        top_provincias = list(
-            SearchLog.objects.exclude(provincia=None)
-            .values('provincia__id', 'provincia__nombre')
-            .annotate(total=Count('id'))
-            .order_by('-total')[:10]
-        )
-        top_deportes = list(
-            SearchLog.objects.exclude(deporte=None)
-            .values('deporte__id', 'deporte__nombre')
-            .annotate(total=Count('id'))
-            .order_by('-total')[:10]
-        )
-        top_tipos_servicio = list(
-            SearchLog.objects.exclude(tipo_servicio_oferta=None)
-            .values('tipo_servicio_oferta__id', 'tipo_servicio_oferta__nombre')
-            .annotate(total=Count('id'))
-            .order_by('-total')[:10]
-        )
-        top_categorias = list(
-            SearchLog.objects.exclude(categoria_edad=None)
-            .values('categoria_edad__id', 'categoria_edad__nombre')
-            .annotate(total=Count('id'))
-            .order_by('-total')[:10]
-        )
-        top_sexos = list(
-            SearchLog.objects.exclude(sexo=None)
-            .values('sexo__id', 'sexo__opcion')
-            .annotate(total=Count('id'))
-            .order_by('-total')[:10]
-        )
+        # Filtros (#60): cualquier combinación de dimensiones (mismos nombres de parámetro que en
+        # busqueda-avanzada) y un intervalo de fechas. Recortan todos los totales de la respuesta.
+        parametros = {
+            'provincia': 'provincia_id',
+            'comunidad_autonoma': 'comunidad_autonoma_id',
+            'deporte': 'deporte_id',
+            'tipo_lugar': 'tipo_lugar',
+            'tipo_servicio': 'tipo_servicio_oferta_id',
+            'genero': 'sexo_id',
+            'categoria_edad': 'categoria_edad_id',
+            'tipo_competicion': 'tipo_competicion_id',
+        }
+        valores = {}
+        for dimension, parametro in parametros.items():
+            valor = request.query_params.get(parametro) or None
+            if valor is not None and parametro != 'tipo_lugar' and not valor.isdigit():
+                return Response({'detail': f'{parametro} debe ser un número.'}, status=status.HTTP_400_BAD_REQUEST)
+            valores[dimension] = valor
+        fechas = {}
+        for parametro in ('desde', 'hasta'):
+            valor = request.query_params.get(parametro)
+            if valor:
+                try:
+                    fechas[parametro] = datetime.date.fromisoformat(valor)
+                except ValueError:
+                    return Response({'detail': f'{parametro} debe ser una fecha AAAA-MM-DD.'},
+                                    status=status.HTTP_400_BAD_REQUEST)
+        logs = SearchLog.objects.filtrar(**valores, **fechas)
+
+        # Agrupación libre: ?agrupar_por=provincia,deporte → búsquedas por cada pareja.
+        agrupar_por = [d.strip() for d in request.query_params.get('agrupar_por', '').split(',') if d.strip()]
+        validas = set(SearchLogQuerySet.DIMENSIONES) | {'dia'}
+        desconocidas = [d for d in agrupar_por if d not in validas]
+        if desconocidas:
+            return Response({'detail': f'agrupar_por no admite: {", ".join(desconocidas)}. '
+                                       f'Valores posibles: {", ".join(sorted(validas))}.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        def top(dimension):
+            filas = [f for f in logs.agrupar(dimension) if f[dimension] is not None]
+            return filas[:10]
+
         top_queries = list(
-            SearchLog.objects.exclude(query__isnull=True)
+            logs.exclude(query__isnull=True)
             .exclude(query__exact='')
             .values('query')
             .annotate(total=Count('id'))
             .order_by('-total')[:10]
         )
-        busquedas_por_dia = list(
-            SearchLog.objects.annotate(dia=TruncDate('created_at'))
-            .values('dia')
-            .annotate(total=Count('id'))
-            .order_by('dia')
-        )
+        serie_diaria = sorted(logs.agrupar('dia'), key=lambda f: f['dia'] or '')
 
-        serie_diaria = [
-            {'dia': item['dia'].isoformat() if item['dia'] else None, 'total': item['total']}
-            for item in busquedas_por_dia
-        ]
-
-        return Response({
-            'total_busquedas': SearchLog.objects.count(),
-            'top_provincias': top_provincias,
-            'top_deportes': top_deportes,
-            'top_tipos_servicio': top_tipos_servicio,
-            'top_categorias_edad': top_categorias,
-            'top_sexos': top_sexos,
+        respuesta = {
+            'total_busquedas': logs.count(),
+            'top_provincias': top('provincia'),
+            'top_deportes': top('deporte'),
+            'top_tipos_lugar': top('tipo_lugar'),
+            'top_tipos_servicio': top('tipo_servicio'),
+            'top_categorias_edad': top('categoria_edad'),
+            'top_generos': top('genero'),
             'top_queries': top_queries,
             'serie_diaria': serie_diaria,
-        })
+        }
+        if agrupar_por:
+            respuesta['agrupado'] = logs.agrupar(*agrupar_por)
+        return Response(respuesta)
 
     @action(detail=False, methods=['get'], url_path='tipos-lugar')
     def tipos_lugar(self, request):
