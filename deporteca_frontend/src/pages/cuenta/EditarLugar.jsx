@@ -197,6 +197,7 @@ function EditarLugar({ catalogos }) {
                     <p className="text-sm text-gray-600 text-center">
                         Vista previa: así verá el público tu ficha con los datos de este formulario
                         {lugar.puede_publicar_contenido ? '.' : ', cuando el lugar esté visible.'}
+                        {!lugar.verificado && ' El teléfono, el correo y la web solo se muestran cuando el lugar está verificado (cuota al día).'}
                     </p>
                     <FichaContenido lugar={previa} />
                 </div>

@@ -4,6 +4,7 @@ import MapComponent from '../MapComponent';
 import appLogo from '../assets/logo.png';
 import { backendApiBase } from '../config';
 import { urlComoLlegar } from '../comoLlegar';
+import { SelloVerificado } from '../LugarCard';
 
 const TIPOS_LUGAR = {
     gimnasio: 'Gimnasio',
@@ -157,13 +158,19 @@ export function FichaContenido({ lugar }) {
     const servicios = Array.isArray(lugar.servicios) ? lugar.servicios : [];
     const tieneCoordenadas = lugar.latitud != null && lugar.longitud != null;
     const ubicacion = [lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ');
-    const web = urlExterna(lugar.web);
+    // Borde verde y contacto directo (teléfono, correo, web) solo en verificados (#38).
+    // La API pública ya no manda esos datos si no lo está; aquí se repite para la vista previa del gestor.
+    const verificado = Boolean(lugar.verificado);
+    const telefono = verificado ? lugar.telefono : null;
+    const email = verificado ? lugar.email : null;
+    const web = verificado ? urlExterna(lugar.web) : null;
     const instagram = urlExterna(lugar.instagram_link, 'https://instagram.com/');
     const x = urlExterna(lugar.x_link, 'https://x.com/');
+    const tieneContacto = ubicacion || telefono || email || web || instagram || x;
 
     return (
         <>
-            <section className="bg-white rounded-3xl shadow-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+            <section className={`bg-white rounded-3xl shadow-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start ${verificado ? 'border-2 border-green-600' : ''}`}>
                 <img
                     src={logo}
                     alt=""
@@ -172,6 +179,7 @@ export function FichaContenido({ lugar }) {
                 />
                 <div className="flex flex-col gap-2 text-center sm:text-left">
                     <h1 className="text-2xl md:text-3xl font-bold text-blue-900">{lugar.nombre}</h1>
+                    {verificado && <div><SelloVerificado /></div>}
                     <p className="text-gray-600">
                         {TIPOS_LUGAR[lugar.tipo] || 'Lugar deportivo'}
                         {lugar.accesible && <span> · Accesible</span>}
@@ -180,15 +188,16 @@ export function FichaContenido({ lugar }) {
                 </div>
             </section>
 
+            {tieneContacto && (
             <section className="bg-white rounded-3xl shadow-xl p-6">
                 <h2 className="text-lg font-bold text-blue-900 mb-3">Contacto</h2>
                 <dl className="flex flex-col gap-2">
                     {ubicacion && <Dato etiqueta="Dirección">{ubicacion}</Dato>}
-                    {lugar.telefono && (
-                        <Dato etiqueta="Teléfono"><a className="text-blue-700 hover:underline" href={`tel:${lugar.telefono.replace(/\s+/g, '')}`}>{lugar.telefono}</a></Dato>
+                    {telefono && (
+                        <Dato etiqueta="Teléfono"><a className="text-blue-700 hover:underline" href={`tel:${telefono.replace(/\s+/g, '')}`}>{telefono}</a></Dato>
                     )}
-                    {lugar.email && (
-                        <Dato etiqueta="Correo"><a className="text-blue-700 hover:underline" href={`mailto:${lugar.email}`}>{lugar.email}</a></Dato>
+                    {email && (
+                        <Dato etiqueta="Correo"><a className="text-blue-700 hover:underline" href={`mailto:${email}`}>{email}</a></Dato>
                     )}
                     {web && (
                         <Dato etiqueta="Web"><a className="text-blue-700 hover:underline" href={web} target="_blank" rel="noopener noreferrer">{lugar.web}</a></Dato>
@@ -201,6 +210,7 @@ export function FichaContenido({ lugar }) {
                     )}
                 </dl>
             </section>
+            )}
 
             {tieneCoordenadas && (
                 <section className="bg-white rounded-3xl shadow-xl overflow-hidden">
