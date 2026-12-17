@@ -563,6 +563,15 @@ class Articulo(models.Model):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    def get_absolute_url(self):
+        """Dirección pública del artículo (#30): su página en la web o, si es externo, la otra web.
+
+        El admin la usa para el botón «Ver en el sitio».
+        """
+        if self.es_externo:
+            return self.url_externa
+        return f"{settings.FRONTEND_URL}/articulos/{self.slug}"
+
     def __str__(self):
         return self.titulo
 
