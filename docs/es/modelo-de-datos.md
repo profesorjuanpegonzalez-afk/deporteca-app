@@ -40,7 +40,7 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 | `logo` (archivo) / `logo_url` (enlace externo) | Logo |
 | `servicios` | Servicios del lugar (M2M con `Servicio`) |
 | `accesible` | Accesibilidad |
-| `gestor` | Cuenta (usuario de Django) que edita la ficha y las ofertas desde «Mi espacio». Opcional; una cuenta puede gestionar varios lugares. Se asigna en el admin |
+| `gestor` | Cuenta (usuario de Django) que edita la ficha y las ofertas desde «Mi espacio». Opcional; una cuenta puede gestionar varios lugares. Lo pone el alta con cuenta (`/api/altas/`) o el personal en el admin |
 
 **Propiedades calculadas:**
 
