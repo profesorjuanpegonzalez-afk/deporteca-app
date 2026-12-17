@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import MapComponent from '../MapComponent';
 import appLogo from '../assets/logo.png';
 import { backendApiBase } from '../config';
 import { urlComoLlegar } from '../comoLlegar';
+import { registrarInteraccion } from '../interacciones';
 import { SelloVerificado } from '../LugarCard';
 
 const TIPOS_LUGAR = {
@@ -70,6 +71,15 @@ function FichaLugar() {
         return () => { cancelado = true; };
     }, [id]);
 
+    // Una visita por ficha abierta (#46). El ref evita contarla dos veces si el efecto se repite
+    // (modo estricto de React en desarrollo) o si la ficha se vuelve a pintar.
+    const visitaContada = useRef(null);
+    useEffect(() => {
+        if (!lugar || visitaContada.current === lugar.id) return;
+        visitaContada.current = lugar.id;
+        registrarInteraccion(lugar.id, 'visita');
+    }, [lugar]);
+
     useEffect(() => {
         document.title = lugar ? `${lugar.nombre} · Deporteca` : 'Deporteca';
         return () => { document.title = 'Deporteca'; };
@@ -117,6 +127,7 @@ function FichaLugar() {
     }
 
     const comoLlegar = urlComoLlegar(lugar);
+    const contarClic = (tipo) => registrarInteraccion(lugar.id, tipo);
 
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
@@ -131,6 +142,7 @@ function FichaLugar() {
                             href={comoLlegar}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => contarClic('como_llegar')}
                             className="px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors"
                         >
                             Cómo llegar
@@ -142,7 +154,7 @@ function FichaLugar() {
                 </div>
             </div>
 
-            <FichaContenido lugar={lugar} />
+            <FichaContenido lugar={lugar} onContacto={contarClic} />
             {!lugar.verificado && <InvitacionGestor lugar={lugar} />}
         </main>
     );
@@ -184,8 +196,11 @@ function InvitacionGestor({ lugar }) {
 /**
  * Contenido de la ficha pública de un lugar. Lo usa la ficha (/lugar/:id) y la vista previa
  * de «Mi espacio» (#73), para que el gestor vea lo mismo que verá el público.
+ * onContacto(tipo): se llama al pulsar un contacto, para contar el clic (#46); la vista previa
+ * no lo pasa, así que ahí no se cuenta nada.
  */
-export function FichaContenido({ lugar }) {
+export function FichaContenido({ lugar, onContacto }) {
+    const clic = (tipo) => (onContacto ? () => onContacto(tipo) : undefined);
     const logo = lugar.logo_url || lugar.logo || appLogo;
     const ofertas = Array.isArray(lugar.ofertas_deportivas) ? lugar.ofertas_deportivas : [];
     const eventos = Array.isArray(lugar.eventos) ? lugar.eventos : [];
@@ -228,19 +243,19 @@ export function FichaContenido({ lugar }) {
                 <dl className="flex flex-col gap-2">
                     {ubicacion && <Dato etiqueta="Dirección">{ubicacion}</Dato>}
                     {telefono && (
-                        <Dato etiqueta="Teléfono"><a className="text-blue-700 hover:underline" href={`tel:${telefono.replace(/\s+/g, '')}`}>{telefono}</a></Dato>
+                        <Dato etiqueta="Teléfono"><a className="text-blue-700 hover:underline" href={`tel:${telefono.replace(/\s+/g, '')}`} onClick={clic('telefono')}>{telefono}</a></Dato>
                     )}
                     {email && (
-                        <Dato etiqueta="Correo"><a className="text-blue-700 hover:underline" href={`mailto:${email}`}>{email}</a></Dato>
+                        <Dato etiqueta="Correo"><a className="text-blue-700 hover:underline" href={`mailto:${email}`} onClick={clic('email')}>{email}</a></Dato>
                     )}
                     {web && (
-                        <Dato etiqueta="Web"><a className="text-blue-700 hover:underline" href={web} target="_blank" rel="noopener noreferrer">{lugar.web}</a></Dato>
+                        <Dato etiqueta="Web"><a className="text-blue-700 hover:underline" href={web} target="_blank" rel="noopener noreferrer" onClick={clic('web')}>{lugar.web}</a></Dato>
                     )}
                     {instagram && (
-                        <Dato etiqueta="Instagram"><a className="text-blue-700 hover:underline" href={instagram} target="_blank" rel="noopener noreferrer">{lugar.instagram_link}</a></Dato>
+                        <Dato etiqueta="Instagram"><a className="text-blue-700 hover:underline" href={instagram} target="_blank" rel="noopener noreferrer" onClick={clic('instagram')}>{lugar.instagram_link}</a></Dato>
                     )}
                     {x && (
-                        <Dato etiqueta="X"><a className="text-blue-700 hover:underline" href={x} target="_blank" rel="noopener noreferrer">{lugar.x_link}</a></Dato>
+                        <Dato etiqueta="X"><a className="text-blue-700 hover:underline" href={x} target="_blank" rel="noopener noreferrer" onClick={clic('x')}>{lugar.x_link}</a></Dato>
                     )}
                 </dl>
             </section>

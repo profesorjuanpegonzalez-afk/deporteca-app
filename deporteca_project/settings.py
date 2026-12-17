@@ -201,6 +201,8 @@ REST_FRAMEWORK = {
         'anon': os.getenv('DJANGO_THROTTLE_ANON', '300/min'),
         'formularios': os.getenv('DJANGO_THROTTLE_FORMULARIOS', '10/hour'),
         'direcciones': os.getenv('DJANGO_THROTTLE_DIRECCIONES', '30/min'),
+        # Visitas y clics por lugar (#46): frena a quien intente inflar el ranking a mano.
+        'interacciones': os.getenv('DJANGO_THROTTLE_INTERACCIONES', '60/min'),
     },
     # La IP del visitante sale de X-Forwarded-For: el proxy de delante debe sobrescribirla
     # (ver deporteca_frontend/nginx.conf). 1 = un proxy de confianza delante de Django.

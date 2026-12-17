@@ -5,7 +5,7 @@ from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
     TipoEvento, Evento, TipoCompeticion, TipoServicioOferta, SearchLog, Contacto, Sugerencia,
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
-    Servicio, Articulo
+    Servicio, Articulo, InteraccionLugar
 )
 
 # Inline para OfertaDeportiva en LugarAdmin (sin cambios)
@@ -246,6 +246,23 @@ class SearchLogAdmin(admin.ModelAdmin):
     date_hierarchy = 'created_at'
 
     # Es un registro (#60): se consulta y se puede borrar, pero no se crea ni se edita a mano.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InteraccionLugar)
+class InteraccionLugarAdmin(admin.ModelAdmin):
+    """Contadores de visitas y clics por lugar y día (#46). Base del ranking (#55)."""
+    list_display = ('dia', 'lugar', 'tipo', 'total')
+    list_filter = ('tipo', 'dia')
+    search_fields = ('lugar__nombre',)
+    date_hierarchy = 'dia'
+    list_select_related = ('lugar',)
+
+    # Son contadores que suma la web: se consultan y se pueden borrar, no se crean ni se editan a mano.
     def has_add_permission(self, request):
         return False
 

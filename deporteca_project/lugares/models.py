@@ -1,7 +1,7 @@
-from django.db import models # pyright: ignore[reportMissingModuleSource]
+from django.db import IntegrityError, models, transaction # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db.models import Case, Count, Q, Value, When
+from django.db.models import Case, Count, F, Q, Sum, Value, When
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.text import slugify
@@ -562,6 +562,79 @@ class SearchLog(models.Model):
 
     def __str__(self):
         return f"Busqueda '{self.query or ''}' ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+TIPO_INTERACCION_CHOICES = [
+    ('visita', 'Visita a la ficha'),
+    ('telefono', 'Clic en el teléfono'),
+    ('email', 'Clic en el correo'),
+    ('web', 'Clic en la web'),
+    ('instagram', 'Clic en Instagram'),
+    ('x', 'Clic en X'),
+    ('como_llegar', 'Clic en «Cómo llegar»'),
+]
+TIPOS_CLIC = [clave for clave, _ in TIPO_INTERACCION_CHOICES if clave != 'visita']
+
+
+class InteraccionLugarQuerySet(models.QuerySet):
+    def entre(self, desde=None, hasta=None):
+        """Días entre `desde` y `hasta` (ambos incluidos); None no recorta."""
+        qs = self
+        if desde:
+            qs = qs.filter(dia__gte=desde)
+        if hasta:
+            qs = qs.filter(dia__lte=hasta)
+        return qs
+
+    def por_lugar(self):
+        """Totales por lugar, de más a menos visitas: filas `{lugar, visitas, clics}` (para #55)."""
+        return (
+            self.values('lugar')
+            .annotate(
+                visitas=Sum('total', filter=Q(tipo='visita'), default=0),
+                clics=Sum('total', filter=Q(tipo__in=TIPOS_CLIC), default=0),
+            )
+            .order_by('-visitas', '-clics', 'lugar')
+        )
+
+
+class InteraccionLugar(models.Model):
+    """Contador diario de visitas a la ficha y clics en los contactos de un lugar (#46).
+
+    Sin datos personales: solo lugar, tipo, día y cuántas veces. No se guarda quién, ni IP,
+    ni navegador, ni la hora exacta; una fila por lugar, tipo y día que se va sumando.
+    """
+    lugar = models.ForeignKey(Lugar, on_delete=models.CASCADE, related_name='interacciones')
+    tipo = models.CharField(max_length=20, choices=TIPO_INTERACCION_CHOICES)
+    dia = models.DateField(db_index=True)
+    total = models.PositiveIntegerField(default=0)
+
+    objects = InteraccionLugarQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Visitas y clics"
+        verbose_name_plural = "Visitas y clics"
+        ordering = ['-dia', 'lugar__nombre', 'tipo']
+        constraints = [
+            models.UniqueConstraint(fields=['lugar', 'tipo', 'dia'], name='interaccion_una_fila_por_dia'),
+        ]
+
+    def __str__(self):
+        return f"{self.lugar} · {self.get_tipo_display()} · {self.dia}: {self.total}"
+
+    @classmethod
+    def registrar(cls, lugar, tipo, dia=None):
+        """Suma 1 al contador de hoy (o de `dia`). Seguro con peticiones a la vez."""
+        dia = dia or timezone.localdate()
+        filtro = cls.objects.filter(lugar=lugar, tipo=tipo, dia=dia)
+        if filtro.update(total=F('total') + 1):
+            return
+        try:
+            with transaction.atomic():
+                cls.objects.create(lugar=lugar, tipo=tipo, dia=dia, total=1)
+        except IntegrityError:
+            # Otra petición creó la fila entre medias: se suma a esa.
+            filtro.update(total=F('total') + 1)
 
 
 class ArticuloQuerySet(models.QuerySet):

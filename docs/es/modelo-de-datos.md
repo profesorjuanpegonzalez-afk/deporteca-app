@@ -21,6 +21,7 @@ erDiagram
     Contacto }o--o| Lugar : "lugar_vinculado"
     Usuario |o--o{ Lugar : "gestor"
     Contacto }o--o| Provincia : ""
+    Lugar ||--o{ InteraccionLugar : "visitas y clics"
 ```
 
 ## Entidad principal: `Lugar`
@@ -112,3 +113,14 @@ Cada búsqueda en `busqueda-avanzada` (#60) guarda una fila con los filtros eleg
 - Un id que no existe en el catálogo o un `tipo_lugar` desconocido se guardan vacíos.
 - Consultas agregadas en el modelo: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` y `.agrupar('provincia', 'deporte', …)` (también `'dia'`), por cualquier combinación de filtros. Lo usa `GET /api/lugares/estadisticas-busqueda/` (solo personal, ver [API](api.md#estadisticas-busqueda)) y lo usará el ranking (#55).
 - En el admin (*Registros de Busqueda*) se consultan y se pueden borrar, pero no crear ni editar.
+
+## Analítica: `InteraccionLugar` (visitas y clics)
+
+Cuántas veces se abre la ficha de cada lugar y se pulsa en sus contactos (#46), para el ranking (#55). Es un **contador por día**: una fila por `lugar`, `tipo` y `dia`, con el `total` acumulado (restricción única `interaccion_una_fila_por_dia`).
+
+- `tipo`: `visita` (se abre `/lugar/:id`), `telefono`, `email`, `web`, `instagram`, `x`, `como_llegar` (en la ficha o en el popup del mapa de resultados). Todos menos `visita` cuentan como clic.
+- **Sin datos personales**: no se guarda quién, ni IP, ni navegador, ni la hora; solo lugar, tipo, día y número.
+- No cuentan el personal ni el gestor del propio lugar, ni la vista previa de «Mi espacio».
+- `InteraccionLugar.registrar(lugar, tipo)` suma 1 al día de hoy (seguro con peticiones a la vez). Consultas: `InteraccionLugar.objects.entre(desde=…, hasta=…).por_lugar()` → filas `{lugar, visitas, clics}`, de más a menos visitas.
+- La web lo llama con `POST /api/lugares/{id}/interaccion/` (ver [API](api.md#interaccion)). Se borra con el lugar.
+- En el admin (*Visitas y clics*) se consultan y se pueden borrar, pero no crear ni editar.

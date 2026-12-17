@@ -202,6 +202,7 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes, separados por comas |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos de las cuentas |
 | `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: en el mapa y la búsqueda solo salen los lugares verificados (cuota al día y CIF). `true`: salen todos los activos (aprobados y sin documentación pendiente) y los verificados van primero. Ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado) |
+| `DJANGO_THROTTLE_ANON` / `DJANGO_THROTTLE_FORMULARIOS` / `DJANGO_THROTTLE_DIRECCIONES` / `DJANGO_THROTTLE_INTERACCIONES` | No | `300/min` / `10/hour` / `30/min` / `60/min` | Límites de peticiones por IP: todo lo anónimo, formularios públicos, sugerencias de dirección y visitas/clics por lugar (#46). Ver [Producción](produccion.md) |
 
 ### Frontend (`deporteca_frontend/.env`)
 

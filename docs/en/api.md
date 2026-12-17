@@ -25,6 +25,7 @@ In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **br
 | POST | `/api/lugares/{id}/rechazar/` | Admin | → `rejected` |
 | POST | `/api/lugares/{id}/inactivar/` | Admin | → `inactive` |
 | GET | `/api/lugares/estadisticas-busqueda/` | Admin | `SearchLog` statistics, with filters and grouping (see below) |
+| POST | `/api/lugares/{id}/interaccion/` | Public | Counts a visit to the venue page or a click on a contact (see below) |
 
 ### `busqueda-avanzada`
 
@@ -60,6 +61,21 @@ Staff only. Counts the stored searches (#60). Accepts the same filters as the se
 ```text
 GET /api/lugares/estadisticas-busqueda/?deporte_id=3&desde=2026-12-01&agrupar_por=provincia,genero
 ```
+
+### `interaccion`
+
+Called by the site when a venue page is opened and when one of its contacts is clicked (#46). Adds 1 to the day's counter in [`InteraccionLugar`](modelo-de-datos.md#analytics-interaccionlugar-visits-and-clicks); stores nothing about who did it.
+
+```text
+POST /api/lugares/12/interaccion/
+{"tipo": "visita"}
+```
+
+- `tipo`: `visita`, `telefono`, `email`, `web`, `instagram`, `x` or `como_llegar`. Any other value → 400.
+- Answers **204** with no body. A venue that isn't publishable or doesn't exist → 404.
+- Staff and the venue's own manager get 204 but are **not counted**, so tests and reviews don't inflate the ranking.
+- Per-IP limit: 60 per minute (`DJANGO_THROTTLE_INTERACCIONES`); above it, 429.
+- Without a session no CSRF token is needed; when signed in it is (`X-CSRFToken`), like the rest of the API.
 
 ## Catalogues (read-only)
 

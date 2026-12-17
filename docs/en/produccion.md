@@ -15,7 +15,7 @@
 On top of that, with `DEBUG=false`:
 
 - HTTPS-only cookies, redirect to HTTPS and security headers (HSTS, `nosniff`, `X-Frame-Options`).
-- Per-IP rate limits: public forms (entity sign-up, suggestions) **10 per hour**, address suggestions 30 per minute, everything else 300 per minute. Change them with `DJANGO_THROTTLE_FORMULARIOS`, `DJANGO_THROTTLE_DIRECCIONES` and `DJANGO_THROTTLE_ANON`.
+- Per-IP rate limits: public forms (entity sign-up, suggestions) **10 per hour**, address suggestions 30 per minute, visits and clicks counted per venue (#46) 60 per minute, everything else 300 per minute. Change them with `DJANGO_THROTTLE_FORMULARIOS`, `DJANGO_THROTTLE_DIRECCIONES`, `DJANGO_THROTTLE_INTERACCIONES` and `DJANGO_THROTTLE_ANON`.
 - Errors are logged to `docker logs` and never shown to visitors.
 - Separate networks: the database has no internet access; only the API goes out (for Nominatim).
 

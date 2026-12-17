@@ -18,7 +18,7 @@ from .models import (
     TipoEvento, Evento,
     Servicio, Contacto, Sugerencia,
     TipoCompeticion, TipoServicioOferta, SearchLog, SearchLogQuerySet, OfertaDeportiva,
-    Articulo,
+    Articulo, InteraccionLugar, TIPO_INTERACCION_CHOICES,
 )
 from .serializers import (
     LugarSerializer, LugarPublicoSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
@@ -63,6 +63,7 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = LugarSerializer
     filterset_class = LugarFilter
     permission_classes = [AllowAny]
+    throttle_scope = None  # sin límite propio; la acción «interaccion» pone el suyo (#46)
 
     def get_queryset(self):
         # El público solo ve lugares publicables (#10, regla en LugarQuerySet.publicables);
@@ -147,6 +148,27 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         lugar.estado_aprobacion = 'inactive'
         lugar.save(update_fields=['estado_aprobacion'])
         return Response({'ok': True, 'estado_aprobacion': lugar.estado_aprobacion})
+
+    @action(detail=True, methods=['post'], url_path='interaccion', permission_classes=[AllowAny],
+            throttle_scope='interacciones')
+    def interaccion(self, request, pk=None):
+        """Cuenta una visita a la ficha o un clic en un contacto (#46). Cuerpo: {"tipo": "visita"}.
+
+        No guarda nada de quien la hace. No cuentan el personal ni el gestor del propio lugar,
+        para que las pruebas y las revisiones no inflen el ranking. Responde 204 siempre que
+        el tipo sea válido; un lugar no publicado da 404 (el público no lo ve).
+        """
+        tipo = request.data.get('tipo') if hasattr(request.data, 'get') else None
+        if tipo not in dict(TIPO_INTERACCION_CHOICES):
+            return Response(
+                {'tipo': [f'Tipo no válido. Opciones: {", ".join(dict(TIPO_INTERACCION_CHOICES))}.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        lugar = self.get_object()
+        usuario = request.user
+        if not (usuario.is_authenticated and (usuario.is_staff or lugar.gestor_id == usuario.id)):
+            InteraccionLugar.registrar(lugar, tipo)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=['get'], url_path='busqueda-avanzada')
     def busqueda_avanzada(self, request):

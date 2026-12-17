@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import appLogo from './assets/logo.png';
 import { urlComoLlegar } from './comoLlegar';
 import { formatearDistancia } from './distancia';
+import { registrarInteraccion } from './interacciones';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -135,7 +136,7 @@ function MapComponent({
                     }
                     const comoLlegar = urlComoLlegar(lugar);
                     const enlaceComoLlegar = comoLlegar
-                        ? `<br><a href="${escaparHtml(comoLlegar)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>`
+                        ? `<br><a href="${escaparHtml(comoLlegar)}" target="_blank" rel="noopener noreferrer" data-como-llegar>Cómo llegar</a>`
                         : '';
                     const distancia = formatearDistancia(lugar.distancia_km);
                     const lineaDistancia = distancia ? `<br>${escaparHtml(distancia)}` : '';
@@ -150,6 +151,12 @@ function MapComponent({
                         e.preventDefault();
                         try { openPlaceDetail(lugar); } catch (err) { console.error(err); }
                     });
+                    // Clic en «Cómo llegar» desde el mapa de resultados (#46). El mapa de la ficha y de
+                    // la vista previa de «Mi espacio» no tiene openPlaceDetail: ahí no se cuenta.
+                    const enlaceRuta = contenido.querySelector('[data-como-llegar]');
+                    if (enlaceRuta && typeof openPlaceDetail === 'function') {
+                        enlaceRuta.addEventListener('click', () => registrarInteraccion(lugar.id, 'como_llegar'));
+                    }
                     popupRef.current = L.popup({ closeOnClick: false, autoClose: false })
                         .setLatLng([lugar.latitud, lugar.longitud])
                         .setContent(contenido)
