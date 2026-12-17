@@ -30,9 +30,10 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 | Campo | Para qué |
 |---|---|
 | `nombre`, `descripcion`, `tipo` | Datos básicos. `tipo`: `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `cif` | Identificador fiscal. Obligatorio para publicar |
+| `cif` | Identificador fiscal. Obligatorio para publicar (con la configuración por defecto) |
 | `estado_aprobacion` | `pending` / `approved` / `rejected` / `inactive` |
-| `suscripcion_activa` | Cuota activa. Obligatoria para publicar |
+| `suscripcion_activa` | Cuota pagada. Con `suscripcion_hasta`, decide si el lugar está **verificado** |
+| `suscripcion_hasta` | Último día cubierto por la cuota (opcional; vacío = sin fecha de fin). Pasada la fecha, el lugar deja de estar verificado |
 | `requiere_documentacion`, `motivo_documentacion` | Se calculan solos al guardar (nombre o CIF duplicado) |
 | `direccion`, `latitud`, `longitud` | Ubicación. Si hay dirección sin coordenadas, se geocodifica al guardar |
 | `comunidad_autonoma`, `provincia` | Ubicación administrativa |
@@ -44,8 +45,12 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 
 **Propiedades calculadas:**
 
-- `puede_publicar_contenido`: `True` solo si está aprobado, tiene CIF, tiene la suscripción activa y no requiere documentación. Es la regla que decide si un lugar sale en la búsqueda pública.
+- `activo`: aprobado y sin documentación pendiente.
+- `verificado`: `suscripcion_activa` y `suscripcion_hasta` vacía o no vencida. Los verificados salen primero en el listado y la búsqueda.
+- `puede_publicar_contenido`: la regla que decide si un lugar sale en la búsqueda pública. Por defecto, activo + CIF + verificado; con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, basta con activo (ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado)).
 - `avisos_publicacion`: lista de mensajes que explican qué le falta a la entidad para poder publicar.
+
+`Lugar.objects` tiene las mismas reglas como filtros: `activos()`, `verificados()`, `publicables()` y `con_verificado()` (anota `es_verificado` para ordenar).
 
 Para el Django admin existen *modelos proxy* por tipo (`LugarGimnasio`, `LugarPiscina`, `LugarClubAsociacion`, `LugarCentroDeportivo`, `LugarOtro`). Son la misma tabla filtrada por `tipo`.
 

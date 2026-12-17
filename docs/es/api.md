@@ -11,11 +11,11 @@ En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **
 
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
-| GET | `/api/lugares/` | Público | Listado con filtros (`LugarFilter`). El público solo recibe lugares **publicables** y sin datos internos (CIF, estado de aprobación, cuota, documentación); el personal lo ve todo |
+| GET | `/api/lugares/` | Público | Listado con filtros (`LugarFilter`), los verificados primero. El público solo recibe lugares **publicables** y sin datos internos (CIF, estado de aprobación, cuota y su fecha, documentación), pero sí `verificado` (`true`/`false`); el personal lo ve todo |
 | GET | `/api/lugares/{id}/` | Público | Detalle de un lugar (404 si no es publicable, salvo para el personal) |
 | GET | `/api/lugares/busqueda-avanzada/` | Público | **Búsqueda principal** (ver abajo) |
 | GET | `/api/lugares/tipos-lugar/` | Público | Valores posibles de `tipo` |
-| GET | `/api/lugares/{id}/estado-publicacion/` | Admin | Si el lugar es publicable y qué le falta |
+| GET | `/api/lugares/{id}/estado-publicacion/` | Admin | Si el lugar es publicable, activo y verificado, y qué le falta |
 | GET | `/api/lugares/panel-estado/` | Admin | Estado de publicación de todos los lugares |
 | GET | `/api/lugares/pendientes-aprobacion/` | Admin | Lugares en `pending` |
 | POST | `/api/lugares/{id}/aprobar/` | Admin | → `approved` |
@@ -25,7 +25,7 @@ En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **
 
 ### `busqueda-avanzada`
 
-Solo devuelve lugares **publicables**. Respuesta paginada:
+Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado)). Los **verificados van primero**; dentro de cada grupo, por relevancia (con `q`) y nombre. Respuesta paginada:
 
 ```json
 { "count": 3, "page": 1, "page_size": 20, "results": [ { "id": 1, "nombre": "…", "ofertas_deportivas": [ … ] } ] }
@@ -117,7 +117,7 @@ El gestor de un lugar (campo `gestor`: lo pone el alta con cuenta o el personal 
 | GET, PATCH, DELETE | `/api/mi-lugar/{id}/ofertas/{oferta}/` | Una oferta: ver, editar y borrar |
 
 - **Editables**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (imagen de hasta 2 MB, con `multipart/form-data`; sustituye a `logo_url`), `servicios` (lista de ids) y `accesible`.
-- **Solo lectura** (se ignoran si llegan en un `PATCH`): `nombre`, `cif`, `tipo`, ubicación, `estado_aprobacion`, `suscripcion_activa`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Los cambia el personal en el admin.
+- **Solo lectura** (se ignoran si llegan en un `PATCH`): `nombre`, `cif`, `tipo`, ubicación, `estado_aprobacion`, `suscripcion_activa`, `suscripcion_hasta`, `verificado`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Los cambia el personal en el admin.
 - **Ofertas**: `deporte` (obligatorio), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) y `activa`. El lugar lo pone el servidor. La respuesta añade los nombres (`deporte_nombre`, etc.). Una combinación repetida da 400.
 - Los cambios se publican al momento, sin nueva revisión.
 - **Permisos**: sin sesión, 403. Un lugar de otra cuenta responde **404** (tampoco se dice si existe). El personal solo ve aquí los lugares de los que es gestor.

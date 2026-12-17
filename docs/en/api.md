@@ -14,11 +14,11 @@ In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **br
 
 | Method | Path | Permission | Description |
 |---|---|---|---|
-| GET | `/api/lugares/` | Public | List with filters (`LugarFilter`). The public only gets **publishable** venues, without internal data (CIF, approval state, subscription, documentation); staff see everything |
+| GET | `/api/lugares/` | Public | List with filters (`LugarFilter`), verified venues first. The public only gets **publishable** venues, without internal data (CIF, approval state, fee and its date, documentation), but with `verificado` (`true`/`false`); staff see everything |
 | GET | `/api/lugares/{id}/` | Public | Venue detail (404 if not publishable, except for staff) |
 | GET | `/api/lugares/busqueda-avanzada/` | Public | **Main search** (see below) |
 | GET | `/api/lugares/tipos-lugar/` | Public | Possible `tipo` values |
-| GET | `/api/lugares/{id}/estado-publicacion/` | Admin | Whether the venue is publishable and what it's missing |
+| GET | `/api/lugares/{id}/estado-publicacion/` | Admin | Whether the venue is publishable, active and verified, and what it's missing |
 | GET | `/api/lugares/panel-estado/` | Admin | Publication status of every venue |
 | GET | `/api/lugares/pendientes-aprobacion/` | Admin | Venues in `pending` |
 | POST | `/api/lugares/{id}/aprobar/` | Admin | → `approved` |
@@ -28,7 +28,7 @@ In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **br
 
 ### `busqueda-avanzada`
 
-Returns **publishable** venues only. Paginated response:
+Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, see [Entity lifecycle](ciclo-de-vida-entidad.md#active-and-verified)). **Verified venues come first**; within each group, by relevance (with `q`) and name. Paginated response:
 
 ```json
 { "count": 3, "page": 1, "page_size": 20, "results": [ { "id": 1, "nombre": "…", "ofertas_deportivas": [ … ] } ] }
@@ -120,7 +120,7 @@ A venue's manager (the `gestor` field: set by the account sign-up or by staff in
 | GET, PATCH, DELETE | `/api/mi-lugar/{id}/ofertas/{offer}/` | One offer: read, edit, delete |
 
 - **Editable**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (image up to 2 MB, sent as `multipart/form-data`; replaces `logo_url`), `servicios` (list of ids) and `accesible`.
-- **Read-only** (ignored if sent in a `PATCH`): `nombre`, `cif`, `tipo`, location, `estado_aprobacion`, `suscripcion_activa`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Staff change them in the admin.
+- **Read-only** (ignored if sent in a `PATCH`): `nombre`, `cif`, `tipo`, location, `estado_aprobacion`, `suscripcion_activa`, `suscripcion_hasta`, `verificado`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Staff change them in the admin.
 - **Offers**: `deporte` (required), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) and `activa`. The server sets the venue. The response adds the names (`deporte_nombre`, etc.). A repeated combination returns 400.
 - Changes go live immediately, with no new review.
 - **Permissions**: without a session, 403. Another account's venue returns **404** (it doesn't reveal whether it exists). Staff only see the venues they manage here.
