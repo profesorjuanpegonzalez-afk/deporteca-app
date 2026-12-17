@@ -45,6 +45,8 @@ These are two separate ideas (#36):
 - **Active** (`Lugar.activo`): the administrators have approved it (`estado_aprobacion = approved`) and it has no documentation pending.
 - **Verified** (`Lugar.verificado`): it has also paid the fee, i.e. `suscripcion_activa` is ticked and `suscripcion_hasta` is empty or today or later. After that date it stops being verified without anyone having to change anything. Verified venues come **first** in the list and in the search; the public API returns the `verificado` field so the site can show the green border and direct contact.
 
+On the site, a verified venue has a **green border** and a «Verificado» label on its results card and its profile page, and its profile shows **direct contact**: phone, email and website (#38). For an unverified venue the public API returns those three fields empty (`null`), so they can't be seen on the site or through the API; the address and social links are still shown. Staff (in the API) and the manager (in «Mi espacio») still see and edit that data; the «Mi espacio» preview notes that it isn't published until the venue is verified.
+
 Which venues appear on the map and in the search is decided by the `DEPORTECA_MOSTRAR_NO_VERIFICADOS` environment variable:
 
 | Value | Shown on the map | For users |

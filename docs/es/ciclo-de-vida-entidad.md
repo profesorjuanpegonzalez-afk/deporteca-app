@@ -42,6 +42,8 @@ Son dos ideas distintas (#36):
 - **Activo** (`Lugar.activo`): la administración lo ha aprobado (`estado_aprobacion = approved`) y no tiene documentación pendiente.
 - **Verificado** (`Lugar.verificado`): además tiene la cuota pagada, es decir `suscripcion_activa` marcada y `suscripcion_hasta` vacía o igual o posterior a hoy. Pasada esa fecha deja de estar verificado sin que nadie tenga que tocar nada. Los verificados salen **primero** en el listado y en la búsqueda; la API pública devuelve el campo `verificado` para que la web muestre el borde verde y el contacto directo.
 
+En la web, un lugar verificado lleva **borde verde** y la etiqueta «Verificado» en la tarjeta de resultados y en su ficha, y su ficha muestra el **contacto directo**: teléfono, correo y web (#38). En uno no verificado la API pública devuelve esos tres campos vacíos (`null`), así que no se ven ni en la web ni consultando la API; la dirección y las redes sociales sí se muestran. El personal (en la API) y el gestor (en «Mi espacio») siguen viendo y editando esos datos; la vista previa de «Mi espacio» avisa de que no se publican hasta que el lugar esté verificado.
+
 Qué lugares salen en el mapa y la búsqueda lo decide la variable de entorno `DEPORTECA_MOSTRAR_NO_VERIFICADOS`:
 
 | Valor | Salen en el mapa | Para el usuario |
