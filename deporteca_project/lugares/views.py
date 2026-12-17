@@ -1,10 +1,11 @@
 import logging
 
-from rest_framework import viewsets, status # pyright: ignore[reportMissingImports]
+from rest_framework import mixins, viewsets, status # pyright: ignore[reportMissingImports]
 from rest_framework.response import Response # pyright: ignore[reportMissingImports]
 from rest_framework.decorators import action # pyright: ignore[reportMissingImports]
 from rest_framework.views import APIView # pyright: ignore[reportMissingImports]
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from django.shortcuts import get_object_or_404
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count
 from django.db.models.functions import TruncDate
@@ -16,14 +17,15 @@ from .models import (
     ComunidadAutonoma, Provincia,
     TipoEvento, Evento,
     Servicio, Contacto, Sugerencia,
-    TipoCompeticion, TipoServicioOferta, SearchLog
+    TipoCompeticion, TipoServicioOferta, SearchLog, OfertaDeportiva
 )
 from .serializers import (
     LugarSerializer, LugarPublicoSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
     ComunidadAutonomaSerializer, ProvinciaSerializer,
     TipoEventoSerializer, EventoSerializer,
     ServicioSerializer, ContactoSerializer, SugerenciaSerializer,
-    TipoCompeticionSerializer, TipoServicioOfertaSerializer
+    TipoCompeticionSerializer, TipoServicioOfertaSerializer,
+    MiLugarSerializer, MiOfertaSerializer
 )
 from .filters import LugarFilter
 
@@ -485,3 +487,35 @@ class SaludView(APIView):
     def get(self, request):
         Lugar.objects.exists()
         return Response({'estado': 'ok'})
+
+
+class MiLugarViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
+                     viewsets.GenericViewSet):
+    """«Mi espacio» (#72): el gestor con sesión ve y edita solo sus lugares.
+
+    Un lugar de otra persona responde 404 (no se dice si existe); sin sesión, 403.
+    """
+    serializer_class = MiLugarSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        return Lugar.objects.filter(gestor=self.request.user).order_by('nombre')
+
+
+class MiOfertaViewSet(viewsets.ModelViewSet):
+    """Ofertas deportivas de un lugar del gestor: listar, crear, editar y borrar (#72)."""
+    serializer_class = MiOfertaSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_lugar(self):
+        return get_object_or_404(Lugar, pk=self.kwargs['lugar_pk'], gestor=self.request.user)
+
+    def get_queryset(self):
+        return OfertaDeportiva.objects.filter(lugar=self.get_lugar()).select_related(
+            'deporte', 'sexo_permitido', 'categoria_edad', 'tipo_competicion', 'tipo_servicio'
+        ).order_by('deporte__nombre', 'id')
+
+    def perform_create(self, serializer):
+        serializer.save(lugar=self.get_lugar())

@@ -651,3 +651,164 @@ class ContenidoAntesDePublicarTests(APITestCase):
         datos = respuesta.json()
         self.assertEqual([o['id'] for o in datos['ofertas_deportivas']], [self.oferta_preparada.id])
         self.assertEqual([e['id'] for e in datos['eventos']], [self.evento_preparado.id])
+
+
+class MiLugarTests(APITestCase):
+    """«Mi espacio»: el gestor solo ve y edita sus lugares y solo los campos seguros (#72)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .models import CategoriaEdad, Servicio, Sexo, TipoCompeticion, TipoServicioOferta
+        User = get_user_model()
+        cls.catalogos = {
+            'categoria_edad': CategoriaEdad.objects.create(nombre='Adultos').id,
+            'tipo_competicion': TipoCompeticion.objects.create(nombre='Federada').id,
+            'tipo_servicio': TipoServicioOferta.objects.create(nombre='Entrenamiento').id,
+        }
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.otra = User.objects.create_user('otra', 'otra@example.org', 'x')
+        cls.lugar = Lugar.objects.create(nombre='Club de la gestora', cif='B11111111', gestor=cls.gestora)
+        cls.ajeno = Lugar.objects.create(nombre='Club ajeno', cif='B22222222', gestor=cls.otra)
+        cls.sin_gestor = Lugar.objects.create(nombre='Club sin gestor')
+        cls.deporte = Deporte.objects.create(nombre='Pádel')
+        cls.sexo = Sexo.objects.create(opcion='Mixto')
+        cls.servicio = Servicio.objects.create(nombre='Vestuarios')
+        cls.oferta_ajena = OfertaDeportiva.objects.create(lugar=cls.ajeno, deporte=cls.deporte)
+
+    def test_anonimo_recibe_403(self):
+        for metodo, url in [
+            ('get', '/api/mi-lugar/'),
+            ('get', f'/api/mi-lugar/{self.lugar.id}/'),
+            ('patch', f'/api/mi-lugar/{self.lugar.id}/'),
+            ('get', f'/api/mi-lugar/{self.lugar.id}/ofertas/'),
+            ('post', f'/api/mi-lugar/{self.lugar.id}/ofertas/'),
+        ]:
+            with self.subTest(metodo=metodo, url=url):
+                self.assertEqual(getattr(self.client, metodo)(url, {}, format='json').status_code, 403)
+
+    def test_lista_solo_mis_lugares(self):
+        self.client.force_authenticate(self.gestora)
+        datos = self.client.get('/api/mi-lugar/').json()
+        self.assertEqual([lugar['id'] for lugar in datos], [self.lugar.id])
+        self.assertNotIn('gestor', datos[0])
+        self.assertNotIn('logo_url', datos[0])
+        self.assertEqual(datos[0]['estado_aprobacion'], 'pending')
+
+    def test_lugar_de_otro_da_404(self):
+        self.client.force_authenticate(self.gestora)
+        for metodo in ('get', 'patch'):
+            for lugar in (self.ajeno, self.sin_gestor):
+                with self.subTest(metodo=metodo, lugar=lugar.nombre):
+                    respuesta = getattr(self.client, metodo)(f'/api/mi-lugar/{lugar.id}/', {'telefono': '1'}, format='json')
+                    self.assertEqual(respuesta.status_code, 404)
+        self.ajeno.refresh_from_db()
+        self.assertIsNone(self.ajeno.telefono)
+
+    def test_personal_sin_lugares_no_ve_los_de_otros(self):
+        staff = get_user_model().objects.create_user('personal', password='x', is_staff=True)
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.get('/api/mi-lugar/').json(), [])
+        self.assertEqual(self.client.get(f'/api/mi-lugar/{self.lugar.id}/').status_code, 404)
+
+    def test_gestor_edita_campos_permitidos(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(f'/api/mi-lugar/{self.lugar.id}/', {
+            'descripcion': 'Club de barrio', 'telefono': '600000000', 'web': 'https://club.example.org',
+            'instagram_link': 'https://instagram.com/club', 'servicios': [self.servicio.id], 'accesible': True,
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.lugar.refresh_from_db()
+        self.assertEqual(self.lugar.descripcion, 'Club de barrio')
+        self.assertEqual(self.lugar.telefono, '600000000')
+        self.assertTrue(self.lugar.accesible)
+        self.assertEqual(list(self.lugar.servicios.all()), [self.servicio])
+
+    def test_campos_bloqueados_se_ignoran(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(f'/api/mi-lugar/{self.lugar.id}/', {
+            'estado_aprobacion': 'approved', 'suscripcion_activa': True, 'requiere_documentacion': False,
+            'cif': 'X0000000', 'nombre': 'Otro nombre', 'gestor': self.otra.id, 'logo_url': 'https://x.example/l.png',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.lugar.refresh_from_db()
+        self.assertEqual(self.lugar.estado_aprobacion, 'pending')
+        self.assertFalse(self.lugar.suscripcion_activa)
+        self.assertEqual(self.lugar.cif, 'B11111111')
+        self.assertEqual(self.lugar.nombre, 'Club de la gestora')
+        self.assertEqual(self.lugar.gestor, self.gestora)
+        self.assertIsNone(self.lugar.logo_url)
+
+    def test_otro_usuario_no_puede_borrar_ni_crear(self):
+        self.client.force_authenticate(self.gestora)
+        self.assertEqual(self.client.delete(f'/api/mi-lugar/{self.lugar.id}/').status_code, 405)
+        self.assertEqual(self.client.post('/api/mi-lugar/', {'nombre': 'Nuevo'}, format='json').status_code, 405)
+
+    def test_logo_imagen_y_no_imagen(self):
+        import io
+        import shutil
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media)
+        self.client.force_authenticate(self.gestora)
+        url = f'/api/mi-lugar/{self.lugar.id}/'
+        with self.settings(MEDIA_ROOT=media):
+            texto = SimpleUploadedFile('logo.png', b'esto no es una imagen', content_type='image/png')
+            self.assertEqual(self.client.patch(url, {'logo': texto}, format='multipart').status_code, 400)
+
+            imagen = io.BytesIO()
+            Image.new('RGB', (10, 10), 'red').save(imagen, 'PNG')
+            png = SimpleUploadedFile('logo.png', imagen.getvalue(), content_type='image/png')
+            Lugar.objects.filter(pk=self.lugar.pk).update(logo_url='https://x.example/l.png')
+            respuesta = self.client.patch(url, {'logo': png}, format='multipart')
+            self.assertEqual(respuesta.status_code, 200, respuesta.content)
+            self.lugar.refresh_from_db()
+            self.assertTrue(self.lugar.logo.name.startswith('images/logos/'))
+            self.assertIsNone(self.lugar.logo_url)  # el archivo sustituye a la URL externa
+
+    def test_logo_demasiado_grande(self):
+        from unittest import mock as _mock
+        from . import serializers as s
+        self.client.force_authenticate(self.gestora)
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        imagen = io.BytesIO()
+        Image.new('RGB', (10, 10), 'red').save(imagen, 'PNG')
+        png = SimpleUploadedFile('logo.png', imagen.getvalue(), content_type='image/png')
+        with _mock.patch.object(s, 'LOGO_MAX_BYTES', 10):
+            respuesta = self.client.patch(f'/api/mi-lugar/{self.lugar.id}/', {'logo': png}, format='multipart')
+        self.assertEqual(respuesta.status_code, 400)
+
+    def test_ofertas_propias(self):
+        self.client.force_authenticate(self.gestora)
+        base = f'/api/mi-lugar/{self.lugar.id}/ofertas/'
+        datos = {'deporte': self.deporte.id, 'sexo_permitido': self.sexo.id, **self.catalogos}
+        creada = self.client.post(base, {**datos, 'lugar': self.ajeno.id}, format='json')
+        self.assertEqual(creada.status_code, 201, creada.content)
+        oferta = OfertaDeportiva.objects.get(pk=creada.json()['id'])
+        self.assertEqual(oferta.lugar, self.lugar)  # el lugar lo pone el servidor
+        self.assertEqual(creada.json()['deporte_nombre'], 'Pádel')
+
+        repetida = self.client.post(base, datos, format='json')
+        self.assertEqual(repetida.status_code, 400)  # misma combinación: error claro, no un 500
+
+        self.assertEqual([o['id'] for o in self.client.get(base).json()], [oferta.id])
+        self.assertEqual(self.client.patch(f'{base}{oferta.id}/', {'activa': False}, format='json').status_code, 200)
+        oferta.refresh_from_db()
+        self.assertFalse(oferta.activa)
+        self.assertEqual(self.client.delete(f'{base}{oferta.id}/').status_code, 204)
+        self.assertFalse(OfertaDeportiva.objects.filter(pk=oferta.id).exists())
+
+    def test_ofertas_de_otro_lugar(self):
+        self.client.force_authenticate(self.gestora)
+        base = f'/api/mi-lugar/{self.ajeno.id}/ofertas/'
+        self.assertEqual(self.client.get(base).status_code, 404)
+        self.assertEqual(self.client.post(base, {'deporte': self.deporte.id}, format='json').status_code, 404)
+        # La oferta ajena tampoco se alcanza a través de mi lugar
+        mia = f'/api/mi-lugar/{self.lugar.id}/ofertas/{self.oferta_ajena.id}/'
+        self.assertEqual(self.client.patch(mia, {'activa': False}, format='json').status_code, 404)
+        self.assertEqual(self.client.delete(mia).status_code, 404)
+        self.assertEqual(self.client.delete(f'{base}{self.oferta_ajena.id}/').status_code, 404)
+        self.assertTrue(OfertaDeportiva.objects.filter(pk=self.oferta_ajena.id, activa=True).exists())
