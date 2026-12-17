@@ -241,11 +241,27 @@ CAMPOS_INTERNOS_LUGAR = {
 }
 
 
+# Contacto directo: solo se publica en lugares verificados (#38).
+CAMPOS_CONTACTO_DIRECTO = ('telefono', 'email', 'web')
+
+
 class LugarPublicoSerializer(LugarSerializer):
-    """Lo que ve cualquier visitante: la ficha del lugar sin los datos internos."""
+    """Lo que ve cualquier visitante: la ficha del lugar sin los datos internos.
+
+    Teléfono, correo y web solo salen si el lugar está verificado (cuota al día). Con
+    DEPORTECA_MOSTRAR_NO_VERIFICADOS=False todos los lugares públicos lo están; con True,
+    los no verificados salen con la ficha básica, sin esos datos.
+    """
 
     class Meta(LugarSerializer.Meta):
         fields = [campo for campo in LugarSerializer.Meta.fields if campo not in CAMPOS_INTERNOS_LUGAR]
+
+    def to_representation(self, instance):
+        datos = super().to_representation(instance)
+        if not datos.get('verificado'):
+            for campo in CAMPOS_CONTACTO_DIRECTO:
+                datos[campo] = None
+        return datos
 
 
 # --- «Mi espacio»: lo que el gestor ve y edita de sus lugares (#72) ---

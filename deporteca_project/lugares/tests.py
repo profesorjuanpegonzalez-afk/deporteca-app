@@ -491,6 +491,49 @@ class ActivoVerificadoTests(APITestCase):
         self.client.logout()
         self.assertEqual(self.client.get(f'/api/lugares/{lugar.id}/').status_code, 200)
 
+    # --- Contacto directo solo en verificados (#38) ---
+
+    CONTACTO = {'telefono': '600111222', 'email': 'hola@example.org', 'web': 'https://example.org',
+                'instagram_link': 'club_demo'}
+
+    def _poner_contacto(self, *lugares):
+        Lugar.objects.filter(pk__in=[lugar.pk for lugar in lugares]).update(**self.CONTACTO)
+
+    def test_contacto_directo_en_verificados_con_los_dos_valores(self):
+        self._poner_contacto(self.verificado)
+        for valor in (False, True):
+            with self.subTest(mostrar_no_verificados=valor), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=valor):
+                fila = self.client.get(f'/api/lugares/{self.verificado.id}/').json()
+                for campo in ('telefono', 'email', 'web'):
+                    self.assertEqual(fila[campo], self.CONTACTO[campo])
+                busqueda = self.client.get('/api/lugares/busqueda-avanzada/').json()['results']
+                self.assertEqual(next(f for f in busqueda if f['id'] == self.verificado.id)['telefono'], '600111222')
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_no_verificado_sin_contacto_directo(self):
+        self._poner_contacto(self.sin_cuota, self.vencido)
+        for lugar in (self.sin_cuota, self.vencido):
+            with self.subTest(lugar=lugar.nombre):
+                fila = self.client.get(f'/api/lugares/{lugar.id}/').json()
+                self.assertEqual((fila['telefono'], fila['email'], fila['web']), (None, None, None))
+                self.assertEqual(fila['instagram_link'], 'club_demo')  # las redes sí se ven
+                for lista in (self.client.get('/api/lugares/').json(),
+                              self.client.get('/api/lugares/busqueda-avanzada/').json()['results']):
+                    fila = next(f for f in lista if f['id'] == lugar.id)
+                    self.assertIsNone(fila['telefono'])
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_personal_y_gestor_ven_su_contacto_aunque_no_este_verificado(self):
+        self._poner_contacto(self.sin_cuota)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.get(f'/api/lugares/{self.sin_cuota.id}/').json()['telefono'], '600111222')
+        gestor = get_user_model().objects.create_user('gestora', password='x')
+        Lugar.objects.filter(pk=self.sin_cuota.pk).update(gestor=gestor)
+        self.client.force_authenticate(gestor)
+        fila = self.client.get(f'/api/mi-lugar/{self.sin_cuota.id}/').json()
+        self.assertEqual(fila['telefono'], '600111222')
+        self.assertIs(fila['verificado'], False)
+
     def test_admin_muestra_columnas_y_campo(self):
         admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
         self.client.force_login(admin)
