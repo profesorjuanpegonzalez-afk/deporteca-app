@@ -208,7 +208,8 @@ function MapComponent({
     const lugaresConCoordenadas = lugares.filter(l => l.latitud && l.longitud);
     return (
         // En móvil la columna no tiene alto propio (el mapa quedaba a 0 px): alto fijo de 70vh.
-        <div className="relative w-full h-[70vh] lg:h-full lg:min-h-[70vh]">
+        // `isolate`: las capas de Leaflet (z-index 400-1000) no tapan el menú fijo ni el botón de vista.
+        <div className="relative isolate w-full h-[70vh] lg:h-full lg:min-h-[70vh]">
             <div id="map-container" style={{ height: '100%', width: '100%' }}></div>
             {origen && (
                 <button
