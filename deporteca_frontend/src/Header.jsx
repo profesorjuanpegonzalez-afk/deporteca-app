@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import appLogo from './assets/logo.png';
+import { useSesion } from './cuenta/sesion';
 
 // Entradas del menú superior (#24). Las páginas se añaden en src/pages/ y en las rutas de App.js.
 const ENTRADAS = [
@@ -19,6 +20,7 @@ function claseEntrada({ isActive }) {
 
 function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
     const [abierto, setAbierto] = useState(false);
+    const { usuario } = useSesion();
     const cerrar = () => setAbierto(false);
 
     const botonAlta = (
@@ -29,6 +31,13 @@ function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
         >
             Registrar entidad
         </button>
+    );
+
+    // Acceso de los gestores a «Mi espacio» (#73).
+    const enlaceCuenta = (
+        <NavLink to={usuario ? '/cuenta' : '/cuenta/entrar'} className={claseEntrada} onClick={cerrar}>
+            {usuario ? 'Mi espacio' : 'Entrar'}
+        </NavLink>
     );
 
     const entradas = ENTRADAS.map(({ to, label }) => (
@@ -55,6 +64,7 @@ function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
                 {/* Escritorio */}
                 <nav className="hidden md:flex items-center gap-2" aria-label="Menú principal">
                     <ul className="flex items-center gap-1">{entradas}</ul>
+                    {enlaceCuenta}
                     {botonAlta}
                 </nav>
 
@@ -79,6 +89,7 @@ function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
                 <nav id="menu-movil" className="md:hidden border-t border-gray-100 px-4 pb-4" aria-label="Menú principal">
                     <ul className="flex flex-col gap-1 py-2">{entradas}</ul>
                     <div className="flex flex-col gap-2">
+                        {enlaceCuenta}
                         {botonAlta}
                     </div>
                 </nav>

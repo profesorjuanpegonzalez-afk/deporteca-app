@@ -115,15 +115,6 @@ function FichaLugar() {
         );
     }
 
-    const logo = lugar.logo_url || lugar.logo || appLogo;
-    const ofertas = Array.isArray(lugar.ofertas_deportivas) ? lugar.ofertas_deportivas : [];
-    const eventos = Array.isArray(lugar.eventos) ? lugar.eventos : [];
-    const servicios = Array.isArray(lugar.servicios) ? lugar.servicios : [];
-    const tieneCoordenadas = lugar.latitud != null && lugar.longitud != null;
-    const ubicacion = [lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ');
-    const web = urlExterna(lugar.web);
-    const instagram = urlExterna(lugar.instagram_link, 'https://instagram.com/');
-    const x = urlExterna(lugar.x_link, 'https://x.com/');
     const comoLlegar = urlComoLlegar(lugar);
 
     return (
@@ -150,6 +141,28 @@ function FichaLugar() {
                 </div>
             </div>
 
+            <FichaContenido lugar={lugar} />
+        </main>
+    );
+}
+
+/**
+ * Contenido de la ficha pública de un lugar. Lo usa la ficha (/lugar/:id) y la vista previa
+ * de «Mi espacio» (#73), para que el gestor vea lo mismo que verá el público.
+ */
+export function FichaContenido({ lugar }) {
+    const logo = lugar.logo_url || lugar.logo || appLogo;
+    const ofertas = Array.isArray(lugar.ofertas_deportivas) ? lugar.ofertas_deportivas : [];
+    const eventos = Array.isArray(lugar.eventos) ? lugar.eventos : [];
+    const servicios = Array.isArray(lugar.servicios) ? lugar.servicios : [];
+    const tieneCoordenadas = lugar.latitud != null && lugar.longitud != null;
+    const ubicacion = [lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ');
+    const web = urlExterna(lugar.web);
+    const instagram = urlExterna(lugar.instagram_link, 'https://instagram.com/');
+    const x = urlExterna(lugar.x_link, 'https://x.com/');
+
+    return (
+        <>
             <section className="bg-white rounded-3xl shadow-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
                 <img
                     src={logo}
@@ -246,7 +259,7 @@ function FichaLugar() {
                     </ul>
                 </section>
             )}
-        </main>
+        </>
     );
 }
 
