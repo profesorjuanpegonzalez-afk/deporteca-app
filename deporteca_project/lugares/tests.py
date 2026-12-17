@@ -11,7 +11,9 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
-from .models import Articulo, Contacto, Deporte, Evento, Lugar, OfertaDeportiva
+from .models import (
+    Articulo, Contacto, Deporte, Evento, Lugar, OfertaDeportiva, Servicio, Sexo, TipoCompeticion,
+)
 
 
 def crear_lugar_publicable(nombre, **campos):
@@ -1385,3 +1387,65 @@ class ArticuloAdminTests(TestCase):
         self.assertContains(
             self.client.get(f'/admin/lugares/articulo/{propio.pk}/change/'), 'Ver en el sitio',
         )
+
+
+class FiltrosPorPerfilTests(APITestCase):
+    """Filtros por perfil (#43): una misma oferta cumple todos los filtros; accesible y servicios."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.futbol = Deporte.objects.create(nombre='Fútbol')
+        cls.baloncesto = Deporte.objects.create(nombre='Baloncesto')
+        cls.masculino = Sexo.objects.create(opcion='Masculino')
+        cls.femenino = Sexo.objects.create(opcion='Femenino')
+        cls.federada = TipoCompeticion.objects.create(nombre='Federada')
+        cls.municipal = TipoCompeticion.objects.create(nombre='Municipal')
+        cls.parking = Servicio.objects.create(nombre='Parking')
+
+        # «A Mezcla»: fútbol masculino federado + baloncesto femenino municipal.
+        cls.mezcla = crear_lugar_publicable('A Mezcla')
+        OfertaDeportiva.objects.create(lugar=cls.mezcla, deporte=cls.futbol, sexo_permitido=cls.masculino,
+                                       tipo_competicion=cls.federada)
+        OfertaDeportiva.objects.create(lugar=cls.mezcla, deporte=cls.baloncesto, sexo_permitido=cls.femenino,
+                                       tipo_competicion=cls.municipal)
+        # «B Femenino»: fútbol femenino municipal, accesible y con parking.
+        cls.femenino_lugar = crear_lugar_publicable('B Femenino', accesible=True)
+        cls.femenino_lugar.servicios.add(cls.parking)
+        OfertaDeportiva.objects.create(lugar=cls.femenino_lugar, deporte=cls.futbol, sexo_permitido=cls.femenino,
+                                       tipo_competicion=cls.municipal)
+
+    def _ids(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        return [f['id'] for f in respuesta.json()['results']]
+
+    def test_una_misma_oferta_cumple_todos_los_filtros(self):
+        # Antes salía «A Mezcla»: tiene fútbol (masculino) y algo femenino (baloncesto).
+        self.assertEqual(self._ids(deporte_id=self.futbol.id, sexo_id=self.femenino.id), [self.femenino_lugar.id])
+        self.assertEqual(self._ids(deporte_id=self.futbol.id, tipo_competicion_id=self.municipal.id),
+                         [self.femenino_lugar.id])
+        self.assertEqual(self._ids(sexo_id=self.masculino.id, tipo_competicion_id=self.federada.id),
+                         [self.mezcla.id])
+        self.assertEqual(self._ids(sexo_id=self.femenino.id, tipo_competicion_id=self.municipal.id),
+                         [self.mezcla.id, self.femenino_lugar.id])
+        self.assertEqual(self._ids(deporte_id=self.baloncesto.id, sexo_id=self.masculino.id), [])
+
+    def test_un_solo_filtro_sigue_igual(self):
+        self.assertEqual(self._ids(sexo_id=self.femenino.id), [self.mezcla.id, self.femenino_lugar.id])
+        self.assertEqual(self._ids(tipo_competicion_id=self.federada.id), [self.mezcla.id])
+
+    def test_accesible_y_servicio(self):
+        self.assertEqual(self._ids(accesible='true'), [self.femenino_lugar.id])
+        self.assertEqual(self._ids(servicio_id=self.parking.id), [self.femenino_lugar.id])
+        # Sin marcar (o con un valor no válido) no recorta.
+        self.assertEqual(self._ids(accesible='false'), [self.mezcla.id, self.femenino_lugar.id])
+        self.assertEqual(self._ids(servicio_id='x'), [self.mezcla.id, self.femenino_lugar.id])
+
+    def test_api_de_lugares_tambien_filtra_por_perfil(self):
+        for params in ({'accesible': 'true'}, {'servicio_id': self.parking.id}):
+            with self.subTest(params=params):
+                filas = self.client.get('/api/lugares/', params).json()
+                filas = filas['results'] if isinstance(filas, dict) else filas
+                self.assertEqual([f['id'] for f in filas], [self.femenino_lugar.id])
