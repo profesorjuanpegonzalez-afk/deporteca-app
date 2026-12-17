@@ -32,14 +32,6 @@ from .filters import LugarFilter
 logger = logging.getLogger(__name__)
 
 
-def lugares_publicables(queryset):
-    """Misma regla que Lugar.puede_publicar_contenido, pero como filtro de base de datos."""
-    return (
-        queryset.filter(estado_aprobacion='approved', requiere_documentacion=False, suscripcion_activa=True)
-        .exclude(cif__isnull=True)
-        .exclude(cif='')
-    )
-
 class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Lugares: lectura pública, acciones de administración solo para el personal.
@@ -51,11 +43,12 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
 
     def get_queryset(self):
-        # El público solo ve lugares publicables; el personal los ve todos (#10).
-        qs = super().get_queryset()
+        # El público solo ve lugares publicables (#10, regla en LugarQuerySet.publicables);
+        # el personal los ve todos. Los verificados van primero (#39).
+        qs = super().get_queryset().con_verificado().order_by('-es_verificado', 'nombre')
         if self.request.user and self.request.user.is_staff:
             return qs
-        return lugares_publicables(qs)
+        return qs.publicables()
 
     def get_serializer_class(self):
         # El público no ve CIF, estado de aprobación, cuota ni documentación; el personal sí.
@@ -72,6 +65,9 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
             'estado_aprobacion': lugar.estado_aprobacion,
             'cif': lugar.cif,
             'suscripcion_activa': lugar.suscripcion_activa,
+            'suscripcion_hasta': lugar.suscripcion_hasta,
+            'activo': lugar.activo,
+            'verificado': lugar.verificado,
             'requiere_documentacion': lugar.requiere_documentacion,
             'motivo_documentacion': lugar.motivo_documentacion,
             'puede_publicar_contenido': lugar.puede_publicar_contenido,
@@ -88,6 +84,9 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
                 'estado_aprobacion': lugar.estado_aprobacion,
                 'cif': lugar.cif,
                 'suscripcion_activa': lugar.suscripcion_activa,
+                'suscripcion_hasta': lugar.suscripcion_hasta,
+                'activo': lugar.activo,
+                'verificado': lugar.verificado,
                 'requiere_documentacion': lugar.requiere_documentacion,
                 'motivo_documentacion': lugar.motivo_documentacion,
                 'puede_publicar_contenido': lugar.puede_publicar_contenido,
@@ -202,7 +201,9 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         if tipo_servicio_oferta_id:
             qs = qs.filter(ofertas_deportivas__tipo_servicio_id=tipo_servicio_oferta_id)
 
-        qs = qs.distinct().order_by('-relevance', 'nombre') if q else qs.distinct().order_by('nombre')
+        # Los verificados primero (#39); dentro de cada grupo, relevancia del texto y nombre.
+        qs = qs.con_verificado().distinct()
+        qs = qs.order_by('-es_verificado', '-relevance', 'nombre') if q else qs.order_by('-es_verificado', 'nombre')
 
         if latitud and longitud and radio_km:
             try:
@@ -426,7 +427,7 @@ class EventoViewSet(viewsets.ReadOnlyModelViewSet):
         qs = super().get_queryset()
         if self.request.user and self.request.user.is_staff:
             return qs
-        return qs.filter(lugar__in=lugares_publicables(Lugar.objects.all()))
+        return qs.filter(lugar__in=Lugar.objects.publicables())
 
 class ServicioViewSet(viewsets.ModelViewSet):
     """

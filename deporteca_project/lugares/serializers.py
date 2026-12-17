@@ -153,6 +153,8 @@ class LugarSerializer(serializers.ModelSerializer):
     servicios = ServicioSerializer(many=True, read_only=True)
     puede_publicar_contenido = serializers.SerializerMethodField()
     avisos_publicacion = serializers.SerializerMethodField()
+    # Cuota pagada y sin vencer (#36): la web lo usa para el borde verde y el contacto directo.
+    verificado = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Lugar
@@ -170,7 +172,9 @@ class LugarSerializer(serializers.ModelSerializer):
             'servicios', # Añadir el nuevo campo aquí
             'tipo',       # Añadir el campo 'tipo'
             'accesible',   # Añadir el campo 'accesible'
+            'verificado',
             'suscripcion_activa',
+            'suscripcion_hasta',
             'requiere_documentacion',
             'motivo_documentacion',
             'puede_publicar_contenido',
@@ -232,7 +236,7 @@ class LugarSerializer(serializers.ModelSerializer):
 
 # Campos que solo ve el personal: estado interno de aprobación, cuota y documentación.
 CAMPOS_INTERNOS_LUGAR = {
-    'cif', 'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion',
+    'cif', 'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion',
     'motivo_documentacion', 'puede_publicar_contenido', 'avisos_publicacion',
 }
 
@@ -267,6 +271,7 @@ class MiLugarSerializer(serializers.ModelSerializer):
     logo = serializers.ImageField(required=False, allow_null=True)
     puede_publicar_contenido = serializers.BooleanField(read_only=True)
     avisos_publicacion = serializers.ListField(child=serializers.CharField(), read_only=True)
+    verificado = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Lugar
@@ -277,12 +282,14 @@ class MiLugarSerializer(serializers.ModelSerializer):
             'servicios', 'accesible',
             # Solo lectura
             'nombre', 'cif', 'tipo', 'direccion', 'provincia', 'comunidad_autonoma', 'latitud', 'longitud',
-            'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion',
+            'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta', 'verificado',
+            'requiere_documentacion', 'motivo_documentacion',
             'puede_publicar_contenido', 'avisos_publicacion',
         ]
         read_only_fields = [
             'nombre', 'cif', 'tipo', 'direccion', 'latitud', 'longitud',
-            'estado_aprobacion', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion',
+            'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion',
+            'motivo_documentacion',
         ]
 
     def validate_logo(self, logo):
