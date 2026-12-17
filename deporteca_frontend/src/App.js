@@ -7,6 +7,7 @@ import Portada from './pages/Portada.jsx';
 import Proximamente from './pages/Proximamente.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
+import Articulos from './pages/Articulos.jsx';
 import useCatalogos from './hooks/useCatalogos';
 import useBusquedaLugares from './hooks/useBusquedaLugares';
 import { SesionProvider } from './cuenta/sesion';
@@ -22,6 +23,7 @@ import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
  * - Filtros y resultados de búsqueda: hooks/useBusquedaLugares.js
  * - Portada (buscador inicial): pages/Portada.jsx · Resultados (lista y mapa): MainContent.jsx
  * - Ficha de un lugar: pages/FichaLugar.jsx
+ * - Listado de artículos: pages/Articulos.jsx
  */
 function App() {
     const navigate = useNavigate();
@@ -85,7 +87,8 @@ function App() {
                 <Route path="/" element={inicio} />
                 <Route path="/lugar/:id" element={<FichaLugar />} />
                 <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
-                <Route path="/articulos" element={<Proximamente titulo="Artículos" />} />
+                <Route path="/articulos" element={<Articulos />} />
+                <Route path="/articulos/:slug" element={<Proximamente titulo="Artículo" />} />
                 <Route path="/contacto" element={<Contacto />} />
                 {/* «Mi espacio» de los gestores (#73). Las rutas de acceso coinciden con
                     HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}

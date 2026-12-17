@@ -99,6 +99,8 @@ The list goes from newest to oldest (`fecha`, then `creado`).
 
 **In the admin** (*Lugares → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status and date and searched by title, summary or content.
 
+**On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, date, title and summary.
+
 ## Catalogues
 
 Small tables holding the filter values. Managed in the Django admin and loaded with `python manage.py seed_catalogos`:
