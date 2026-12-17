@@ -1,5 +1,7 @@
 from django.db import models # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
+from django.db.models import Case, Q, Value, When
+from django.utils import timezone
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # pyright: ignore[reportMissingImports]
 
@@ -238,6 +240,41 @@ class Sugerencia(models.Model):
     def __str__(self):
         return f"Sugerencia: {self.name} ({self.address})"
 
+def mostrar_no_verificados():
+    """Interruptor DEPORTECA_MOSTRAR_NO_VERIFICADOS (#36): ¿salen en el mapa los lugares sin cuota?"""
+    return getattr(settings, 'DEPORTECA_MOSTRAR_NO_VERIFICADOS', False)
+
+
+class LugarQuerySet(models.QuerySet):
+    """Reglas de visibilidad como filtros de base de datos (las mismas que las propiedades de Lugar)."""
+
+    def _q_verificado(self):
+        return Q(suscripcion_activa=True) & (
+            Q(suscripcion_hasta__isnull=True) | Q(suscripcion_hasta__gte=timezone.localdate())
+        )
+
+    def activos(self):
+        return self.filter(estado_aprobacion='approved', requiere_documentacion=False)
+
+    def verificados(self):
+        return self.filter(self._q_verificado())
+
+    def publicables(self):
+        """Lo que ve el público. Misma regla que Lugar.puede_publicar_contenido."""
+        qs = self.activos()
+        if mostrar_no_verificados():
+            return qs
+        return qs.verificados().exclude(cif__isnull=True).exclude(cif='')
+
+    def con_verificado(self):
+        """Añade `es_verificado` (1/0) para ordenar: los verificados primero (#39)."""
+        return self.annotate(es_verificado=Case(
+            When(self._q_verificado(), then=Value(1)),
+            default=Value(0),
+            output_field=models.IntegerField(),
+        ))
+
+
 class Lugar(models.Model):
     ESTADO_APROBACION_CHOICES = [
         ('pending', 'Pendiente de revision'),
@@ -298,14 +335,43 @@ class Lugar(models.Model):
         help_text="Usuario que puede editar la ficha y las ofertas desde «Mi espacio».",
     )
 
+    suscripcion_hasta = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name="Cuota pagada hasta",
+        help_text="Último día cubierto por la cuota. Vacío = sin fecha de fin. "
+                  "Pasada la fecha, el lugar deja de estar verificado aunque «Suscripción activa» siga marcada.",
+    )
+
+    objects = LugarQuerySet.as_manager()
+
+    @property
+    def activo(self):
+        """Aprobado por administración y sin documentación pendiente (#36)."""
+        return self.estado_aprobacion == 'approved' and not self.requiere_documentacion
+
+    @property
+    def cuota_vencida(self):
+        return self.suscripcion_hasta is not None and self.suscripcion_hasta < timezone.localdate()
+
+    @property
+    def verificado(self):
+        """Cuota pagada y sin vencer (#37): borde verde, contacto directo y primero en los resultados."""
+        return self.suscripcion_activa and not self.cuota_vencida
+
     @property
     def puede_publicar_contenido(self):
-        return (
-            self.estado_aprobacion == 'approved'
-            and bool(self.cif)
-            and not self.requiere_documentacion
-            and self.suscripcion_activa
-        )
+        """Sale en el mapa y la búsqueda. Misma regla que LugarQuerySet.publicables()."""
+        if mostrar_no_verificados():
+            return self.activo
+        return self.activo and bool(self.cif) and self.verificado
+
+    def _motivo_cuota(self):
+        if not self.suscripcion_activa:
+            return "falta la cuota (suscripción activa)"
+        if self.cuota_vencida:
+            return f"la cuota venció el {self.suscripcion_hasta:%d/%m/%Y}"
+        return None
 
     @property
     def motivos_no_visible(self):
@@ -316,10 +382,12 @@ class Lugar(models.Model):
         motivos = []
         if self.estado_aprobacion != 'approved':
             motivos.append(f"estado: {self.get_estado_aprobacion_display().lower()}")
-        if not self.cif:
-            motivos.append("falta el CIF")
-        if not self.suscripcion_activa:
-            motivos.append("falta la cuota (suscripción activa)")
+        if not mostrar_no_verificados():
+            if not self.cif:
+                motivos.append("falta el CIF")
+            motivo_cuota = self._motivo_cuota()
+            if motivo_cuota:
+                motivos.append(motivo_cuota)
         if self.requiere_documentacion:
             motivos.append(f"documentación pendiente ({self.motivo_documentacion or 'sin motivo'})")
         return motivos
@@ -333,10 +401,13 @@ class Lugar(models.Model):
             avisos.append("Tu entidad ha sido rechazada. Contacta con administración para regularizarla.")
         elif self.estado_aprobacion == 'inactive':
             avisos.append("Tu entidad está inactiva y no puede publicar contenido.")
-        if not self.cif:
-            avisos.append("Debes completar el CIF para poder publicar ofertas y eventos.")
-        if not self.suscripcion_activa:
-            avisos.append("Debes activar la cuota para publicar ofertas y eventos.")
+        if not mostrar_no_verificados():
+            if not self.cif:
+                avisos.append("Debes completar el CIF para poder publicar ofertas y eventos.")
+            if not self.suscripcion_activa:
+                avisos.append("Debes activar la cuota para publicar ofertas y eventos.")
+            elif self.cuota_vencida:
+                avisos.append(f"Tu cuota venció el {self.suscripcion_hasta:%d/%m/%Y}: renuévala para volver a publicar.")
         if self.requiere_documentacion:
             avisos.append(self.motivo_documentacion or "Se requiere verificación documental por concurrencia.")
         return avisos

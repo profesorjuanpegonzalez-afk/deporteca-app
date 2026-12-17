@@ -33,9 +33,10 @@ A venue is a sports organisation that appears in the search.
 | Field | Purpose |
 |---|---|
 | `nombre`, `descripcion`, `tipo` | Basic data. `tipo`: `gimnasio` (gym), `piscina` (pool), `centro` (sports centre), `club_asociacion` (club/association), `otro` (other) |
-| `cif` | Spanish tax ID. Required to publish |
+| `cif` | Spanish tax ID. Required to publish (with the default settings) |
 | `estado_aprobacion` | `pending` / `approved` / `rejected` / `inactive` |
-| `suscripcion_activa` | Active subscription fee. Required to publish |
+| `suscripcion_activa` | Fee paid. Together with `suscripcion_hasta`, decides whether the venue is **verified** |
+| `suscripcion_hasta` | Last day covered by the fee (optional; empty = no end date). After that date the venue is no longer verified |
 | `requiere_documentacion`, `motivo_documentacion` | Computed automatically on save (duplicate name or CIF) |
 | `direccion`, `latitud`, `longitud` | Location. An address without coordinates is geocoded on save |
 | `comunidad_autonoma`, `provincia` | Administrative location |
@@ -47,8 +48,12 @@ A venue is a sports organisation that appears in the search.
 
 **Computed properties:**
 
-- `puede_publicar_contenido`: `True` only if the venue is approved, has a CIF, has an active subscription and doesn't require documentation. This is the rule that decides whether a venue shows up in the public search.
+- `activo` (active): approved and no documentation pending.
+- `verificado` (verified): `suscripcion_activa` and `suscripcion_hasta` empty or not expired. Verified venues come first in the list and the search.
+- `puede_publicar_contenido`: the rule that decides whether a venue shows up in the public search. By default, active + CIF + verified; with `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, active is enough (see [Entity lifecycle](ciclo-de-vida-entidad.md#active-and-verified)).
 - `avisos_publicacion`: a list of messages explaining what the organisation is missing in order to publish.
+
+`Lugar.objects` has the same rules as filters: `activos()`, `verificados()`, `publicables()` and `con_verificado()` (annotates `es_verificado` for ordering).
 
 The Django admin has *proxy models* per type (`LugarGimnasio`, `LugarPiscina`, `LugarClubAsociacion`, `LugarCentroDeportivo`, `LugarOtro`). They are the same table filtered by `tipo`.
 

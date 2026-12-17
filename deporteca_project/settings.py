@@ -249,6 +249,12 @@ EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
 EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL')
 ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAILS')
 
+# Activo frente a verificado (#36). Activo = aprobado por administración y sin documentación
+# pendiente; verificado = además tiene la cuota pagada (y sin vencer). Con False (por defecto)
+# solo salen en el mapa y la búsqueda los lugares verificados (con CIF); con True salen todos
+# los activos y los verificados van primero.
+DEPORTECA_MOSTRAR_NO_VERIFICADOS = env_bool('DEPORTECA_MOSTRAR_NO_VERIFICADOS')
+
 
 # Cuentas (#71): django-allauth en modo API («headless»), en /api/auth/.
 # El personal sigue entrando en /admin/ con su usuario; los gestores usan su correo.

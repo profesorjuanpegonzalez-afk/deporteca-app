@@ -16,7 +16,7 @@ flowchart TD
     B -->|Admin: action<br/>'crear lugar pendiente'| C[Lugar<br/>status: pending<br/>no subscription]
     B -.->|estado_solicitud = converted| B
     C -->|Admin: action<br/>'activar lugar vinculado'| D[Lugar<br/>status: approved]
-    D -->|Admin: tick<br/>active subscription + CIF| E{Requires<br/>documentation?}
+    D -->|Admin: tick<br/>fee + CIF = verified<br/>not needed with<br/>MOSTRAR_NO_VERIFICADOS| E{Requires<br/>documentation?}
     E -->|No| F[✅ Publishable<br/>shows in search]
     E -->|Yes: duplicate name or CIF| G[⏸ Hidden until<br/>admin reviews it]
     C -->|Admin: reject| R[Venue rejected]
@@ -30,7 +30,7 @@ flowchart TD
 3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
     **Sign-up with an account (#33).** If the organisation signs up with a manager account (`/api/auth/`, code by email) and sends `POST /api/altas/`, the venue is created at this point already: `pending`, no subscription, with that account as `gestor` and linked to its request (a `Contacto` `alta`, which still sends the email notice). No conversion is needed; go straight to step 4. The manager already sees the venue in «Mi espacio» (`/api/mi-lugar/`).
 4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`. Approving or rejecting the venue from its own page also closes its sign-up request (`activated` or `rejected`), so it no longer counts in the «Solicitudes pendientes» (pending requests) notice.
-5. **Subscription and CIF.** To make the venue visible, an administrator must also tick `suscripcion_activa` (once the payment arrives) and check that it has a `cif`. Step 4 does **not** activate the subscription: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «falta el CIF», «documentación pendiente»). The venue list has the columns *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map).
+5. **Fee and CIF (verification).** With the default settings, to make the venue visible an administrator must also tick `suscripcion_activa` (once the payment arrives), optionally set the end date in `suscripcion_hasta` («Cuota pagada hasta», fee paid until) and check that it has a `cif`. Step 4 does **not** activate the fee: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «la cuota venció el…» (the fee expired on…), «falta el CIF», «documentación pendiente»). The venue list has the columns *Verificado*, *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map). With `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` this step isn't needed to appear on the map (see [Active and verified](#active-and-verified)).
 6. **Publication.** Once `puede_publicar_contenido` is `True`, the venue appears in `busqueda-avanzada` together with its sports offers and events. Offers and events can be prepared earlier, at any step: while the venue isn't publishable, the public API doesn't show them (neither inside the venue nor in `/api/eventos/`).
 
 ## Automatic rules when saving a `Lugar`
@@ -38,22 +38,42 @@ flowchart TD
 - **Geocoding:** if it has a `direccion` but no coordinates, Nominatim is queried. If that fails, the venue is still saved without coordinates.
 - **Duplicate check:** if another organisation has the same name or the same CIF, `requiere_documentacion = True` is set with the reason. This prevents someone impersonating another organisation. The venue stays hidden until an administrator resolves it.
 
+## Active and verified
+
+These are two separate ideas (#36):
+
+- **Active** (`Lugar.activo`): the administrators have approved it (`estado_aprobacion = approved`) and it has no documentation pending.
+- **Verified** (`Lugar.verificado`): it has also paid the fee, i.e. `suscripcion_activa` is ticked and `suscripcion_hasta` is empty or today or later. After that date it stops being verified without anyone having to change anything. Verified venues come **first** in the list and in the search; the public API returns the `verificado` field so the site can show the green border and direct contact.
+
+Which venues appear on the map and in the search is decided by the `DEPORTECA_MOSTRAR_NO_VERIFICADOS` environment variable:
+
+| Value | Shown on the map | For users |
+|---|---|---|
+| `false` (default) | Only active **and** verified venues, with a CIF | A venue that doesn't pay doesn't appear |
+| `true` | All active venues | Venues that don't pay appear with their basic profile, after the verified ones |
+
+To change it, set the variable in `deporteca_project/.env` and restart the API.
+
 ## Publication rule
 
 ```python
-puede_publicar_contenido = (
-    estado_aprobacion == 'approved'
-    and cif
-    and not requiere_documentacion
-    and suscripcion_activa
-)
+activo = estado_aprobacion == 'approved' and not requiere_documentacion
+verificado = suscripcion_activa and (suscripcion_hasta is None or suscripcion_hasta >= today)
+
+if DEPORTECA_MOSTRAR_NO_VERIFICADOS:
+    puede_publicar_contenido = activo
+else:
+    puede_publicar_contenido = activo and cif and verificado
 ```
+
+The same rule exists as a database filter in `Lugar.objects.publicables()` (`LugarQuerySet` in `lugares/models.py`), which is what the list, the search and the events use.
 
 | Missing… | Message the organisation sees (`avisos_publicacion`) |
 |---|---|
-| Approval | "Tu entidad esta pendiente de revision por administracion." (pending admin review) |
-| CIF | "Debes completar el CIF para poder publicar ofertas y eventos." (fill in the CIF) |
-| Subscription | "Debes activar la cuota para publicar ofertas y eventos." (activate the fee) |
+| Approval | "Tu entidad está pendiente de revisión por administración." (pending admin review) |
+| CIF (only with `false`) | "Debes completar el CIF para poder publicar ofertas y eventos." (fill in the CIF) |
+| Fee (only with `false`) | "Debes activar la cuota para publicar ofertas y eventos." (activate the fee) |
+| Expired fee (only with `false`) | "Tu cuota venció el dd/mm/aaaa: renuévala para volver a publicar." (renew the fee) |
 | Documentation | The computed reason (duplicate name/CIF) |
 
-The `GET /api/lugares/{id}/estado-publicacion/` endpoint returns this status for a specific venue.
+The `GET /api/lugares/{id}/estado-publicacion/` endpoint returns this status for a specific venue (also `activo`, `verificado` and `suscripcion_hasta`).

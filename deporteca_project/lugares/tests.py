@@ -371,6 +371,135 @@ class MotivosNoVisibleTests(APITestCase):
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
 
 
+class ActivoVerificadoTests(APITestCase):
+    """Activo (aprobado) frente a verificado (cuota al día), con los dos valores del interruptor (#36)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        hoy = timezone.localdate()
+        cls.hoy = hoy
+        cls.staff = get_user_model().objects.create_user('personal', password='x', is_staff=True)
+        # Nombres elegidos para que el orden alfabético NO ponga primero a los verificados.
+        cls.sin_cuota = crear_lugar_publicable('A sin cuota', suscripcion_activa=False)
+        cls.vencido = crear_lugar_publicable('B cuota vencida', suscripcion_hasta=hoy - timedelta(days=1))
+        cls.verificado = crear_lugar_publicable('C verificado', suscripcion_hasta=hoy)
+        cls.sin_fecha = crear_lugar_publicable('D verificado sin fecha')
+        cls.sin_cif_sin_cuota = crear_lugar_publicable('E sin CIF ni cuota', cif='', suscripcion_activa=False)
+        cls.pendiente = crear_lugar_publicable('F pendiente', estado_aprobacion='pending')
+        cls.con_documentacion = crear_lugar_publicable('G con documentación')
+        Lugar.objects.filter(pk=cls.con_documentacion.pk).update(requiere_documentacion=True)
+        cls.evento = Evento.objects.create(lugar=cls.sin_cuota, titulo='Jornada sin cuota')
+
+    def _lista(self, url='/api/lugares/', **params):
+        datos = self.client.get(url, params).json()
+        filas = datos['results'] if isinstance(datos, dict) else datos
+        return [fila['id'] for fila in filas]
+
+    def _busqueda(self, **params):
+        return self._lista('/api/lugares/busqueda-avanzada/', **params)
+
+    def test_verificado_segun_cuota_y_fecha(self):
+        self.assertFalse(self.sin_cuota.verificado)
+        self.assertFalse(self.vencido.verificado)
+        self.assertTrue(self.vencido.cuota_vencida)
+        self.assertTrue(self.verificado.verificado)  # el último día cubierto aún cuenta
+        self.assertTrue(self.sin_fecha.verificado)
+        self.assertTrue(self.sin_cuota.activo)
+        self.assertFalse(self.pendiente.activo)
+
+    def test_queryset_igual_que_las_propiedades(self):
+        for valor in (False, True):
+            with self.subTest(mostrar_no_verificados=valor), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=valor):
+                publicables = set(Lugar.objects.publicables().values_list('id', flat=True))
+                verificados = set(Lugar.objects.verificados().values_list('id', flat=True))
+                for lugar in Lugar.objects.all():
+                    self.assertEqual(lugar.id in publicables, lugar.puede_publicar_contenido, lugar.nombre)
+                    self.assertEqual(lugar.id in verificados, lugar.verificado, lugar.nombre)
+
+    # --- Por defecto (False): solo salen los verificados ---
+
+    def test_por_defecto_solo_salen_verificados(self):
+        esperados = [self.verificado.id, self.sin_fecha.id]
+        self.assertEqual(self._lista(), esperados)
+        self.assertEqual(self._busqueda(), esperados)
+        self.assertEqual(self.client.get(f'/api/lugares/{self.vencido.id}/').status_code, 404)
+        self.assertEqual(self.client.get('/api/eventos/').json(), [])
+
+    def test_por_defecto_motivo_de_cuota_vencida(self):
+        self.assertEqual(self.vencido.motivos_no_visible,
+                         [f"la cuota venció el {self.vencido.suscripcion_hasta:%d/%m/%Y}"])
+        self.assertIn('renuévala', ' '.join(self.vencido.avisos_publicacion))
+
+    def test_personal_ve_verificados_primero(self):
+        self.client.force_authenticate(self.staff)
+        ids = self._lista()
+        self.assertEqual(ids[:2], [self.verificado.id, self.sin_fecha.id])
+        self.assertEqual(len(ids), Lugar.objects.count())
+
+    def test_publico_ve_verificado_pero_no_fecha_de_cuota(self):
+        fila = self.client.get(f'/api/lugares/{self.verificado.id}/').json()
+        self.assertIs(fila['verificado'], True)
+        self.assertNotIn('suscripcion_hasta', fila)
+        self.assertNotIn('suscripcion_activa', fila)
+
+    # --- Con DEPORTECA_MOSTRAR_NO_VERIFICADOS=True: salen todos los activos, verificados primero ---
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_muestra_activos_sin_cuota(self):
+        esperados = [self.verificado.id, self.sin_fecha.id,
+                     self.sin_cuota.id, self.vencido.id, self.sin_cif_sin_cuota.id]
+        self.assertEqual(self._lista(), esperados)
+        self.assertEqual(self._busqueda(), esperados)
+        fila = self.client.get(f'/api/lugares/{self.sin_cuota.id}/').json()
+        self.assertIs(fila['verificado'], False)
+        self.assertEqual([e['titulo'] for e in self.client.get('/api/eventos/').json()], ['Jornada sin cuota'])
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_no_muestra_pendientes_ni_documentacion(self):
+        for lugar in (self.pendiente, self.con_documentacion):
+            with self.subTest(lugar=lugar.nombre):
+                self.assertEqual(self.client.get(f'/api/lugares/{lugar.id}/').status_code, 404)
+                self.assertNotIn(lugar.id, self._busqueda())
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_busqueda_por_texto_verificados_primero(self):
+        # «sin» está en el nombre de los dos no verificados y del verificado sin fecha.
+        self.assertEqual(self._busqueda(q='sin'),
+                         [self.sin_fecha.id, self.sin_cuota.id, self.sin_cif_sin_cuota.id])
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_motivos_sin_cuota_ni_cif(self):
+        self.assertEqual(self.sin_cif_sin_cuota.motivos_no_visible, [])
+        self.assertEqual(self.sin_cif_sin_cuota.avisos_publicacion, [])
+        self.assertEqual(self.pendiente.motivos_no_visible, ['estado: pendiente de revision'])
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_interruptor_activar_lo_hace_visible(self):
+        admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        lugar = Lugar.objects.create(nombre='Club recién dado de alta', cif='B44444444', estado_aprobacion='pending')
+        contacto = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
+                                           lugar_vinculado=lugar, estado_solicitud='converted')
+        self.client.force_login(admin)
+        respuesta = self.client.post('/admin/lugares/contacto/', {
+            'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
+        }, follow=True)
+        self.assertIn('1 lugar(es) activados y visibles en el mapa.', [str(m) for m in respuesta.context['messages']])
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/api/lugares/{lugar.id}/').status_code, 200)
+
+    def test_admin_muestra_columnas_y_campo(self):
+        admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        self.client.force_login(admin)
+        self.assertContains(self.client.get('/admin/lugares/lugar/'), 'Verificado (cuota al día)')
+        self.assertContains(self.client.get(f'/admin/lugares/lugar/{self.vencido.id}/change/'),
+                            'name="suscripcion_hasta"')
+        self.assertContains(self.client.get('/admin/lugares/lugar/'), 'la cuota venció el')
+
+
 class CuentasTests(TestCase):
     """Cuentas de gestores con allauth en /api/auth/ (#71)."""
 

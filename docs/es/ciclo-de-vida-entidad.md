@@ -13,7 +13,7 @@ flowchart TD
     B -->|Admin: acción<br/>'crear lugar pendiente'| C[Lugar<br/>estado: pending<br/>sin suscripción]
     B -.->|estado_solicitud = converted| B
     C -->|Admin: acción<br/>'activar lugar vinculado'| D[Lugar<br/>estado: approved]
-    D -->|Admin: marcar<br/>suscripción activa + CIF| E{¿Requiere<br/>documentación?}
+    D -->|Admin: marcar<br/>cuota + CIF = verificado<br/>no hace falta si<br/>MOSTRAR_NO_VERIFICADOS| E{¿Requiere<br/>documentación?}
     E -->|No| F[✅ Publicable<br/>sale en la búsqueda]
     E -->|Sí: nombre o CIF duplicado| G[⏸ Oculto hasta<br/>que admin lo revise]
     C -->|Admin: rechazar| R[Lugar rechazado]
@@ -27,7 +27,7 @@ flowchart TD
 3. **Conversión.** En el Django admin → *Contactos*, la acción **"crear lugar pendiente"** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
     **Alta con cuenta (#33).** Si la entidad se registra con cuenta de gestor (`/api/auth/`, código por correo) y envía `POST /api/altas/`, el lugar se crea ya en este paso: `pending`, sin suscripción, con esa cuenta como `gestor` y enlazado a su solicitud (`Contacto` `alta`, que sigue avisando por correo). No hace falta la conversión; se pasa directamente al paso 4. El gestor ya ve su lugar en «Mi espacio» (`/api/mi-lugar/`).
 4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`. Aprobar o rechazar el lugar desde su propia ficha también cierra su solicitud de alta (`activated` o `rejected`), para que no siga contando en el aviso de «Solicitudes pendientes».
-5. **Suscripción y CIF.** Para que el lugar sea visible, la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago) y comprobar que tiene `cif`. El paso 4 **no** activa la suscripción: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Visible* y *Qué falta para salir en el mapa*.
+5. **Cuota y CIF (verificación).** Con la configuración por defecto, para que el lugar sea visible la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago), poner si quiere la fecha de fin en `suscripcion_hasta` («Cuota pagada hasta») y comprobar que tiene `cif`. El paso 4 **no** activa la cuota: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «la cuota venció el…», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Verificado*, *Visible* y *Qué falta para salir en el mapa*. Con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` este paso no hace falta para salir en el mapa (ver [Activo y verificado](#activo-y-verificado)).
 6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` junto con sus ofertas deportivas y eventos. Las ofertas y los eventos se pueden preparar antes, en cualquier paso: mientras el lugar no es publicable, la API pública no los muestra (ni dentro del lugar ni en `/api/eventos/`).
 
 ## Reglas automáticas al guardar un `Lugar`
@@ -35,22 +35,42 @@ flowchart TD
 - **Geocodificación:** si tiene `direccion` pero no coordenadas, se consultan a Nominatim. Si falla, se guarda igualmente sin coordenadas.
 - **Control de duplicados:** si otra entidad tiene el mismo nombre o el mismo CIF, se marca `requiere_documentacion = True` con el motivo. Así se evita que alguien suplante a otra entidad. El lugar queda oculto hasta que la administración lo resuelva.
 
+## Activo y verificado
+
+Son dos ideas distintas (#36):
+
+- **Activo** (`Lugar.activo`): la administración lo ha aprobado (`estado_aprobacion = approved`) y no tiene documentación pendiente.
+- **Verificado** (`Lugar.verificado`): además tiene la cuota pagada, es decir `suscripcion_activa` marcada y `suscripcion_hasta` vacía o igual o posterior a hoy. Pasada esa fecha deja de estar verificado sin que nadie tenga que tocar nada. Los verificados salen **primero** en el listado y en la búsqueda; la API pública devuelve el campo `verificado` para que la web muestre el borde verde y el contacto directo.
+
+Qué lugares salen en el mapa y la búsqueda lo decide la variable de entorno `DEPORTECA_MOSTRAR_NO_VERIFICADOS`:
+
+| Valor | Salen en el mapa | Para el usuario |
+|---|---|---|
+| `false` (por defecto) | Solo los activos **y** verificados, con CIF | Un lugar que no paga no aparece |
+| `true` | Todos los activos | Los que no pagan aparecen con su ficha básica, detrás de los verificados |
+
+Para cambiarlo, pon la variable en `deporteca_project/.env` y reinicia la API.
+
 ## Regla de publicación
 
 ```python
-puede_publicar_contenido = (
-    estado_aprobacion == 'approved'
-    and cif
-    and not requiere_documentacion
-    and suscripcion_activa
-)
+activo = estado_aprobacion == 'approved' and not requiere_documentacion
+verificado = suscripcion_activa and (suscripcion_hasta is None or suscripcion_hasta >= hoy)
+
+if DEPORTECA_MOSTRAR_NO_VERIFICADOS:
+    puede_publicar_contenido = activo
+else:
+    puede_publicar_contenido = activo and cif and verificado
 ```
+
+La misma regla existe como filtro de base de datos en `Lugar.objects.publicables()` (`LugarQuerySet` en `lugares/models.py`), que es lo que usan el listado, la búsqueda y los eventos.
 
 | Falta… | Mensaje que ve la entidad (`avisos_publicacion`) |
 |---|---|
-| Aprobación | "Tu entidad esta pendiente de revision por administracion." |
-| CIF | "Debes completar el CIF para poder publicar ofertas y eventos." |
-| Suscripción | "Debes activar la cuota para publicar ofertas y eventos." |
+| Aprobación | "Tu entidad está pendiente de revisión por administración." |
+| CIF (solo con `false`) | "Debes completar el CIF para poder publicar ofertas y eventos." |
+| Cuota (solo con `false`) | "Debes activar la cuota para publicar ofertas y eventos." |
+| Cuota vencida (solo con `false`) | "Tu cuota venció el dd/mm/aaaa: renuévala para volver a publicar." |
 | Documentación | El motivo calculado (nombre/CIF duplicado) |
 
-El endpoint `GET /api/lugares/{id}/estado-publicacion/` devuelve este estado para un lugar concreto.
+El endpoint `GET /api/lugares/{id}/estado-publicacion/` devuelve este estado para un lugar concreto (también `activo`, `verificado` y `suscripcion_hasta`).

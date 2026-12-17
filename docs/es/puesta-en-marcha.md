@@ -201,6 +201,7 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP para los avisos |
 | `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes, separados por comas |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos de las cuentas |
+| `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: en el mapa y la búsqueda solo salen los lugares verificados (cuota al día y CIF). `true`: salen todos los activos (aprobados y sin documentación pendiente) y los verificados van primero. Ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado) |
 
 ### Frontend (`deporteca_frontend/.env`)
 
@@ -236,5 +237,5 @@ En Windows, `deporteca_project/scripts/verify.ps1` ejecuta las comprobaciones de
 | `connection to server at "localhost" … failed` | PostgreSQL no está en marcha (`docker start deporteca-pg`) o la contraseña de `.env` no coincide |
 | 404 en `http://127.0.0.1:8000/` | Normal: usa `/api/` o `/admin/` |
 | "No se ha podido conectar con el backend de búsqueda" | El navegador no llega a `REACT_APP_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. El mensaje muestra la URL a la que intenta conectar |
-| La búsqueda no devuelve nada | No hay lugares publicables: aprobados, con CIF y con suscripción activa |
+| La búsqueda no devuelve nada | No hay lugares publicables: aprobados, con CIF y con la cuota al día (o, con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, solo aprobados) |
 | He cambiado `.env` del frontend y no pasa nada | Reinicia `npm start` |

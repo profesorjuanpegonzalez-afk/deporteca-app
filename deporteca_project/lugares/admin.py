@@ -52,7 +52,8 @@ def avisar_no_visible(model_admin, request, lugar, prefijo="guardado"):
 class LugarAdmin(admin.ModelAdmin):
     form = LugarAdminForm
     list_display = (
-        'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'visible', 'que_falta', 'requiere_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
+        'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'verificado',
+        'visible', 'que_falta', 'requiere_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
         'web_link', 'instagram_link_display', 'x_link_display', 
         'display_logo_source'
     )
@@ -77,7 +78,7 @@ class LugarAdmin(admin.ModelAdmin):
     
     fieldsets = (
         (None, {
-            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
+            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
         }),
         ('Gestor', {
             'fields': ('gestor',),
@@ -115,6 +116,10 @@ class LugarAdmin(admin.ModelAdmin):
             return "URL Externa"
         return "No hay logo"
     display_logo_source.short_description = "Origen del Logo"
+
+    @admin.display(boolean=True, description="Verificado (cuota al día)")
+    def verificado(self, obj):
+        return obj.verificado
 
     @admin.display(boolean=True, description="Visible")
     def visible(self, obj):

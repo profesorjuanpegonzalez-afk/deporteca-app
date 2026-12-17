@@ -204,6 +204,7 @@ Each folder has a `.env.example` listing every variable. `.env` files are in `.g
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP for the notices |
 | `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | empty | Who receives new-request notices, comma-separated |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Address of the React site, for the links in account emails |
+| `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: only verified venues (fee up to date and CIF) appear on the map and in the search. `true`: all active venues (approved, no documentation pending) appear, verified ones first. See [Entity lifecycle](ciclo-de-vida-entidad.md#active-and-verified) |
 
 ### Frontend (`deporteca_frontend/.env`)
 
@@ -239,5 +240,5 @@ On Windows, `deporteca_project/scripts/verify.ps1` runs the backend checks.
 | `connection to server at "localhost" … failed` | PostgreSQL isn't running (`docker start deporteca-pg`) or the password in `.env` doesn't match |
 | 404 at `http://127.0.0.1:8000/` | Normal: use `/api/` or `/admin/` |
 | "No se ha podido conectar con el backend de búsqueda" | The browser can't reach `REACT_APP_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. The message shows the URL it's trying to reach |
-| The search returns nothing | No publishable venues: approved, with a CIF and an active subscription |
+| The search returns nothing | No publishable venues: approved, with a CIF and the fee up to date (or, with `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, just approved) |
 | I changed the frontend `.env` and nothing happens | Restart `npm start` |
