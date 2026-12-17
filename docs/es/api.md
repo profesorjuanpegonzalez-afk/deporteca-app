@@ -5,7 +5,7 @@ La API REST está hecha con Django REST Framework y vive bajo `/api/`. Las rutas
 En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **API navegable** de DRF.
 
 !!! note "Permisos"
-    La API está **cerrada por defecto**: solo el personal (`is_staff`) con sesión de Django puede usarla, salvo las rutas marcadas como *Público*. La API **no crea, edita ni borra lugares**: eso se hace en el admin de Django (`/admin/`).
+    La API está **cerrada por defecto**: solo el personal (`is_staff`) con sesión de Django puede usarla, salvo las rutas marcadas como *Público*. La API pública **no crea, edita ni borra lugares**: eso se hace en el admin de Django (`/admin/`). El gestor de un lugar edita los campos seguros de su ficha en [`/api/mi-lugar/`](#mi-espacio-del-gestor-apimi-lugar).
 
 ## Lugares
 
@@ -85,6 +85,23 @@ Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 - **Límites**: tras 5 inicios de sesión fallidos con el mismo correo en 5 minutos (o 10 por minuto desde la misma IP), la respuesta es `too_many_login_attempts`. También hay límites para registros y para pedir códigos.
 - **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
 - Los correos salen con `DJANGO_EMAIL_BACKEND` (por defecto, en la consola) y enlazan a `DJANGO_FRONTEND_URL`.
+
+## «Mi espacio» del gestor (`/api/mi-lugar/`)
+
+El gestor de un lugar (campo `gestor`, se asigna en el admin) mantiene su ficha y sus ofertas (#72). Hace falta sesión (ver [Cuentas de gestores](#cuentas-de-gestores-apiauth)) y CSRF en cada `PATCH`/`POST`/`DELETE`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/mi-lugar/` | Mis lugares (lista, sin paginar) |
+| GET, PATCH | `/api/mi-lugar/{id}/` | Un lugar mío: ver y editar |
+| GET, POST | `/api/mi-lugar/{id}/ofertas/` | Ofertas del lugar: listar y crear |
+| GET, PATCH, DELETE | `/api/mi-lugar/{id}/ofertas/{oferta}/` | Una oferta: ver, editar y borrar |
+
+- **Editables**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (imagen de hasta 2 MB, con `multipart/form-data`; sustituye a `logo_url`), `servicios` (lista de ids) y `accesible`.
+- **Solo lectura** (se ignoran si llegan en un `PATCH`): `nombre`, `cif`, `tipo`, ubicación, `estado_aprobacion`, `suscripcion_activa`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Los cambia el personal en el admin.
+- **Ofertas**: `deporte` (obligatorio), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) y `activa`. El lugar lo pone el servidor. La respuesta añade los nombres (`deporte_nombre`, etc.). Una combinación repetida da 400.
+- Los cambios se publican al momento, sin nueva revisión.
+- **Permisos**: sin sesión, 403. Un lugar de otra cuenta responde **404** (tampoco se dice si existe). El personal solo ve aquí los lugares de los que es gestor.
 
 ## Utilidades
 

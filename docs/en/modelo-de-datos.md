@@ -22,6 +22,7 @@ erDiagram
     TipoServicioOferta ||--o{ OfertaDeportiva : ""
     TipoEvento ||--o{ Evento : ""
     Contacto }o--o| Lugar : "lugar_vinculado"
+    Usuario |o--o{ Lugar : "gestor"
     Contacto }o--o| Provincia : ""
 ```
 
@@ -42,6 +43,7 @@ A venue is a sports organisation that appears in the search.
 | `logo` (file) / `logo_url` (external link) | Logo |
 | `servicios` | Venue services (M2M with `Servicio`) |
 | `accesible` | Accessibility |
+| `gestor` | Account (Django user) that edits the venue profile and offers from «Mi espacio». Optional; one account may manage several venues. Set in the admin |
 
 **Computed properties:**
 
@@ -54,7 +56,8 @@ The Django admin has *proxy models* per type (`LugarGimnasio`, `LugarPiscina`, `
 
 What a venue offers: **a combination of sport × sex × age category × competition type × service type**. For example: *Basketball · Female · Under-14 · Federated · School*. The combination is unique per venue.
 
-- Offers can only be created on **publishable** venues. `clean()` validates this and raises an error otherwise.
+- Offers can be prepared before the venue is publishable; the public API only shows them once it is.
+- The venue's manager creates, edits and deletes its offers through `/api/mi-lugar/{id}/ofertas/`.
 - When the frontend saves a venue with several ages and sexes for the same sport, the backend creates one offer per combination (Cartesian product).
 - `activa`: only active offers are returned by the API.
 

@@ -19,6 +19,7 @@ erDiagram
     TipoServicioOferta ||--o{ OfertaDeportiva : ""
     TipoEvento ||--o{ Evento : ""
     Contacto }o--o| Lugar : "lugar_vinculado"
+    Usuario |o--o{ Lugar : "gestor"
     Contacto }o--o| Provincia : ""
 ```
 
@@ -39,6 +40,7 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 | `logo` (archivo) / `logo_url` (enlace externo) | Logo |
 | `servicios` | Servicios del lugar (M2M con `Servicio`) |
 | `accesible` | Accesibilidad |
+| `gestor` | Cuenta (usuario de Django) que edita la ficha y las ofertas desde «Mi espacio». Opcional; una cuenta puede gestionar varios lugares. Se asigna en el admin |
 
 **Propiedades calculadas:**
 
@@ -51,7 +53,8 @@ Para el Django admin existen *modelos proxy* por tipo (`LugarGimnasio`, `LugarPi
 
 Qué ofrece un lugar: **una combinación de deporte × sexo × categoría de edad × tipo de competición × tipo de servicio**. Por ejemplo: *Baloncesto · Femenino · Infantil · Federada · Escuela*. La combinación es única por lugar.
 
-- Solo se pueden crear ofertas en lugares **publicables**. `clean()` lo valida y lanza un error si no.
+- Se pueden preparar ofertas aunque el lugar aún no sea publicable; la API pública solo las muestra cuando lo es.
+- El gestor del lugar crea, edita y borra sus ofertas desde `/api/mi-lugar/{id}/ofertas/`.
 - Cuando el frontend guarda un lugar con varias edades y sexos para un mismo deporte, el backend crea una oferta por cada combinación (producto cartesiano).
 - `activa`: solo las ofertas activas se devuelven en la API.
 
