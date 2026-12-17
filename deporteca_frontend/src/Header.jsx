@@ -18,19 +18,20 @@ function claseEntrada({ isActive }) {
     ].join(' ');
 }
 
-function Header({ onInicio = () => {}, onShowEntityRegistration = () => {} }) {
+function Header({ onInicio = () => {} }) {
     const [abierto, setAbierto] = useState(false);
     const { usuario } = useSesion();
     const cerrar = () => setAbierto(false);
 
+    // Alta guiada en 3 pasos (#32).
     const botonAlta = (
-        <button
-            type="button"
-            onClick={() => { cerrar(); onShowEntityRegistration(); }}
-            className="px-4 py-2 rounded-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors"
+        <Link
+            to="/cuenta/alta"
+            onClick={cerrar}
+            className="text-center px-4 py-2 rounded-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors"
         >
             Registrar entidad
-        </button>
+        </Link>
     );
 
     // Acceso de los gestores a «Mi espacio» (#73).

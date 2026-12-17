@@ -4,7 +4,7 @@ import appLogo from '../../assets/logo.png';
 import { api } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
 import { EtiquetaEstado, EtiquetaVisible } from '../../cuenta/EstadoLugar';
-import { claseBotonSecundario, claseEnlace, useTitulo } from '../../cuenta/ui';
+import { Mensaje, claseBoton, claseBotonSecundario, claseEnlace, useTitulo } from '../../cuenta/ui';
 
 /** Las pantallas de «Mi espacio» piden sesión: sin ella, a /cuenta/entrar y vuelta aquí después. */
 export function RequiereSesion({ children }) {
@@ -46,6 +46,8 @@ const TIPOS_LUGAR = {
 /** /cuenta: los lugares que gestiona la cuenta (#73), con su estado. */
 export function MisLugares() {
     useTitulo('Mi espacio');
+    const location = useLocation();
+    const aviso = location.state?.aviso; // p. ej. al terminar el alta (#32)
     const [lugares, setLugares] = useState(null);
     const [error, setError] = useState(false);
 
@@ -63,8 +65,11 @@ export function MisLugares() {
 
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
-            <CabeceraMiEspacio />
+            <CabeceraMiEspacio>
+                <Link to="/cuenta/alta" className={claseBotonSecundario}>Registrar otro lugar</Link>
+            </CabeceraMiEspacio>
 
+            {aviso && <Mensaje mensaje={{ tipo: 'ok', texto: aviso }} />}
             {error && <p role="alert" className="rounded-lg p-3 bg-red-50 text-red-800">No se han podido cargar tus lugares. Inténtalo de nuevo en unos minutos.</p>}
             {!error && lugares === null && <p className="text-gray-600">Cargando…</p>}
 
@@ -73,8 +78,9 @@ export function MisLugares() {
                     <h2 className="text-lg font-bold text-blue-900">Todavía no gestionas ningún lugar</h2>
                     <p className="text-gray-700">
                         Si tu lugar ya está en Deporteca, escríbenos desde <Link to="/contacto" className={claseEnlace}>Contacto</Link> con
-                        el correo de esta cuenta y te lo asignamos. Si es nuevo, usa «Registrar entidad» en el menú.
+                        el correo de esta cuenta y te lo asignamos. Si es nuevo, regístralo:
                     </p>
+                    <Link to="/cuenta/alta" className={`${claseBoton} self-start`}>Registrar un lugar</Link>
                 </section>
             )}
 

@@ -9,8 +9,8 @@ How a sports organisation goes from "I want to be listed" to "I show up in the s
 
 ```mermaid
 flowchart TD
-    A[Organisation fills in<br/>the sign-up form] -->|POST /api/contactos/| B[Contacto<br/>status: pending]
-    X[Organisation creates its account<br/>and confirms the email] -->|POST /api/altas/| C
+    A[Request without an account<br/>API only] -->|POST /api/contactos/| B[Contacto<br/>status: pending]
+    X[Sign-up wizard on the site:<br/>account, sports, location] -->|POST /api/altas/| C
     X -.->|"also creates the request<br/>(linked to the venue)"| B
     B -->|post_save signal| M[Email to administrators]
     B -->|Admin: action<br/>'crear lugar pendiente'| C[Lugar<br/>status: pending<br/>no subscription]
@@ -25,7 +25,7 @@ flowchart TD
 
 ## Step by step
 
-1. **Request.** The organisation fills in the sign-up form on the site (`EntityRegistrationModal.jsx`), which sends `POST /api/contactos/`. A `Contacto` is created with `tipo = alta` and `estado_solicitud = pending`. Messages from the contact page (`tipo = consulta`) don't follow this lifecycle.
+1. **Request.** On the site, «Registrar entidad» opens the 3-step sign-up wizard (`/cuenta/alta`, `pages/cuenta/AsistenteAlta.jsx`, #32): (1) the manager account, with the code by email, or the session already open; (2) the sports information (name, CIF, type, contact, sports, social links, presentation); (3) the location: searching the address and picking a suggestion (`/api/address-suggestions/search/`, Nominatim) fills in the coordinates and, when it matches, the province. At the end it sends `POST /api/altas/` (see the box in step 3) and the manager lands in «Mi espacio» with the venue «En revisión» (under review). `POST /api/contactos/` with `tipo = alta` still exists in the API for requests without an account: it creates a `Contacto` with `estado_solicitud = pending` that the administrators convert in step 3. Messages from the contact page (`tipo = consulta`) don't follow this lifecycle.
 2. **Notice.** A signal (`lugares/signals.py`) emails the addresses in `ENTITY_REQUEST_NOTIFICATION_EMAILS`, or `ADMINS` if that variable is empty. In development the email is printed to the console.
 3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
     **Sign-up with an account (#33).** If the organisation signs up with a manager account (`/api/auth/`, code by email) and sends `POST /api/altas/`, the venue is created at this point already: `pending`, no subscription, with that account as `gestor` and linked to its request (a `Contacto` `alta`, which still sends the email notice). No conversion is needed; go straight to step 4. The manager already sees the venue in «Mi espacio» (`/api/mi-lugar/`).
