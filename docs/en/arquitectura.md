@@ -47,7 +47,7 @@ sequenceDiagram
 2. A search calls `busqueda-avanzada`. Django:
     - searches the text in name, description and address, ranking names that **start** with the text highest;
     - filters by province, community, venue type and by **sports offers** (sport, sex, age, competition, service, all exact matches);
-    - if it receives `latitud`, `longitud` and `radio_km`, keeps only the venues inside that radius;
+    - if it receives a starting point (`latitud`, `longitud`), computes the distance to each venue and sorts by it; with `radio_km`, it also keeps only the venues inside that radius;
     - **returns only publishable venues** (see [Entity lifecycle](ciclo-de-vida-entidad.md));
     - records the search in `SearchLog` for the statistics.
 3. The frontend renders the results as cards and as markers on the Leaflet map.

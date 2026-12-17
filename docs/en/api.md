@@ -41,7 +41,8 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `tipo_lugar` | text | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
 | `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters |
-| `latitud`, `longitud`, `radio_km` | number | Only venues inside the radius |
+| `latitud`, `longitud` | number | Starting point: sorts by distance (verified venues still come first; venues without coordinates last) and fills `distance_from_query_point` (km) on each venue |
+| `radio_km` | number | With `latitud` and `longitud`: only venues inside the radius. Ignored without a starting point, or if 0 or negative |
 | `page`, `page_size` | number | Pagination (`page_size` max. 100, default 20) |
 | `include_not_publishable` | `true` | Include non-publishable venues (only takes effect for admins) |
 

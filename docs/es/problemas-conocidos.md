@@ -16,3 +16,4 @@ La app ya no usa Firebase, pero el proyecto de Firebase sigue existiendo con dat
 
 - **Teselas de OpenStreetMap en producción.** El mapa usa por defecto los servidores de OpenStreetMap, cuya [política de uso](https://operations.osmfoundation.org/policies/tiles/) no permite un uso intensivo. Para el piloto basta; con más tráfico hay que configurar otro proveedor con `REACT_APP_MAP_TILE_URL`.
 - **Nominatim** se usa para autocompletado y geocodificación. Su política de uso no permite autocompletado ni uso intensivo; en producción hace falta otro proveedor o una instancia propia.
+- **«Usar mi ubicación» necesita HTTPS.** El navegador solo da la ubicación en páginas seguras (o en `localhost`). En el entorno de desarrollo por http el botón explica que hay que escribir una dirección.
