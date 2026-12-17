@@ -111,7 +111,7 @@ Cada búsqueda en `busqueda-avanzada` (#60) guarda una fila con los filtros eleg
 
 - **Sin datos personales**: no se guarda quién busca (ni usuario, ni IP, ni navegador).
 - Un id que no existe en el catálogo o un `tipo_lugar` desconocido se guardan vacíos.
-- Consultas agregadas en el modelo: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` y `.agrupar('provincia', 'deporte', …)` (también `'dia'`), por cualquier combinación de filtros. Lo usa `GET /api/lugares/estadisticas-busqueda/` (solo personal, ver [API](api.md#estadisticas-busqueda)) y lo usará el ranking (#55).
+- Consultas agregadas en el modelo: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` y `.agrupar('provincia', 'deporte', …)` (también `'dia'`), por cualquier combinación de filtros. Lo usa `GET /api/lugares/estadisticas-busqueda/` (solo personal, ver [API](api.md#estadisticas-busqueda)) y el ranking público `GET /api/ranking/` (#55, ver [API](api.md#ranking-apiranking)).
 - En el admin (*Registros de Busqueda*) se consultan y se pueden borrar, pero no crear ni editar.
 
 ## Analítica: `InteraccionLugar` (visitas y clics)
@@ -123,4 +123,5 @@ Cuántas veces se abre la ficha de cada lugar y se pulsa en sus contactos (#46),
 - No cuentan el personal ni el gestor del propio lugar, ni la vista previa de «Mi espacio».
 - `InteraccionLugar.registrar(lugar, tipo)` suma 1 al día de hoy (seguro con peticiones a la vez). Consultas: `InteraccionLugar.objects.entre(desde=…, hasta=…).por_lugar()` → filas `{lugar, visitas, clics}`, de más a menos visitas.
 - La web lo llama con `POST /api/lugares/{id}/interaccion/` (ver [API](api.md#interaccion)). Se borra con el lugar.
+- El ranking público (`GET /api/ranking/`, #55) ordena los lugares publicables por visitas en el periodo y, a igualdad, por clics.
 - En el admin (*Visitas y clics*) se consultan y se pueden borrar, pero no crear ni editar.

@@ -77,6 +77,25 @@ POST /api/lugares/12/interaccion/
 - Per-IP limit: 60 per minute (`DJANGO_THROTTLE_INTERACCIONES`); above it, 429.
 - Without a session no CSRF token is needed; when signed in it is (`X-CSRFToken`), like the rest of the API.
 
+## Ranking (`/api/ranking/`)
+
+`GET`, public and read-only (#55). Used by the site's `/ranking` page. Combines the stored searches ([`SearchLog`](modelo-de-datos.md#analytics-searchlog), #60) with the visits and clicks ([`InteraccionLugar`](modelo-de-datos.md#analytics-interaccionlugar-visits-and-clicks), #46).
+
+Filters, all optional, with the same names as the search: `provincia_id`, `deporte_id`, `tipo_lugar`, `tipo_servicio_oferta_id` and `sexo_id` (**gender = the venue's audience**: male, female, mixed; never data about the person searching). `dias` = last N days (1–3660, default 30) or `todo` (all time). An invalid value → 400.
+
+```text
+GET /api/ranking/?provincia_id=2&deporte_id=5&dias=90
+```
+
+Response:
+
+- `periodo`: `dias` (`null` with `todo`), `desde`, `hasta`.
+- `total_busquedas`: searches in the period that used those filters.
+- `deportes_mas_buscados` and `tipos_lugar_mas_buscados`: the top 10, with id (or key), `…_nombre` and `total`. Searches without a sport (or type) count in the total but not here.
+- `lugares_mas_vistos`: the 10 **publishable** venues with the most page visits in the period (ties: more clicks) that match the filters: the venue's province and type; sport, service type and gender in **one and the same offer** (as in the search, #43). Each row: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` and `clics` (phone, email, web, social and «Cómo llegar» added up).
+
+Returns nothing about who searches or visits. Venues that aren't publishable never appear, not even for staff.
+
 ## Catalogues (read-only)
 
 | Path | Content |

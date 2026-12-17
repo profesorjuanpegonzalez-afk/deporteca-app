@@ -114,7 +114,7 @@ Every search in `busqueda-avanzada` (#60) stores one row with the chosen filters
 
 - **No personal data**: nothing about who searched is stored (no user, no IP, no browser).
 - An id missing from the catalogue or an unknown `tipo_lugar` is stored empty.
-- Aggregated queries on the model: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` and `.agrupar('provincia', 'deporte', …)` (also `'dia'`), by any combination of filters. Used by `GET /api/lugares/estadisticas-busqueda/` (staff only, see [API](api.md#estadisticas-busqueda)) and later by the ranking (#55).
+- Aggregated queries on the model: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` and `.agrupar('provincia', 'deporte', …)` (also `'dia'`), by any combination of filters. Used by `GET /api/lugares/estadisticas-busqueda/` (staff only, see [API](api.md#estadisticas-busqueda)) and by the public ranking `GET /api/ranking/` (#55, see [API](api.md#ranking-apiranking)).
 - In the admin (*Registros de Busqueda*) they can be viewed and deleted, but not created or edited.
 
 ## Analytics: `InteraccionLugar` (visits and clicks)
@@ -126,4 +126,5 @@ How many times each venue's page is opened and its contacts are clicked (#46), f
 - Staff, the venue's own manager and the «Mi espacio» preview aren't counted.
 - `InteraccionLugar.registrar(lugar, tipo)` adds 1 to today (safe with concurrent requests). Queries: `InteraccionLugar.objects.entre(desde=…, hasta=…).por_lugar()` → rows `{lugar, visitas, clics}`, most visits first.
 - The site calls it with `POST /api/lugares/{id}/interaccion/` (see [API](api.md#interaccion)). Deleted along with the venue.
+- The public ranking (`GET /api/ranking/`, #55) orders publishable venues by visits in the period and, on a tie, by clicks.
 - In the admin (*Visitas y clics*) they can be viewed and deleted, but not created or edited.
