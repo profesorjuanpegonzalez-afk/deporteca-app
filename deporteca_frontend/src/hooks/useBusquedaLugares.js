@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { backendApiBase, backendApiBaseVisible } from '../config';
+import { geocodificarDireccion } from '../distancia';
 const TAMANO_PAGINA = 20;
 
 const toIdString = (value) => {
@@ -38,6 +39,8 @@ const normalizeLugarFromBackend = (rawLugar = {}) => {
         instagram: rawLugar.instagram_link || rawLugar.instagram || '',
         twitter: rawLugar.x_link || rawLugar.twitter || '',
         mail: rawLugar.email || rawLugar.mail || '',
+        // Kilómetros desde el punto de partida (#42); null sin punto de partida.
+        distancia_km: rawLugar.distance_from_query_point ?? null,
         ofertas,
     };
 };
@@ -64,9 +67,11 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     const [selectedTipoLugar, setSelectedTipoLugar] = useState('');
     const [selectedTipoServicio, setSelectedTipoServicio] = useState('');
 
+    // Punto de partida (#42): coordenadas, texto de la dirección y si es la ubicación del navegador.
     const [locationCoordinates, setLocationCoordinates] = useState(null);
     const [selectedDistance, setSelectedDistance] = useState('');
     const [selectedLocation, setSelectedLocation] = useState('');
+    const [origenEsMiUbicacion, setOrigenEsMiUbicacion] = useState(false);
 
     const filteredProvinciasByComunidad = useMemo(() => {
         if (!selectedComunidad) {
@@ -127,10 +132,11 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             if (filters.tipoCompeticion) params.set('tipo_competicion_id', String(filters.tipoCompeticion));
             if (filters.tipoServicio) params.set('tipo_servicio_oferta_id', String(filters.tipoServicio));
             if (filters.tipoLugar) params.set('tipo_lugar', String(filters.tipoLugar));
-            if (selectedDistance && locationCoordinates) {
-                params.set('radio_km', String(selectedDistance));
+            // Con punto de partida, el backend ordena por distancia; el radio, si lo hay, recorta.
+            if (locationCoordinates) {
                 params.set('latitud', String(locationCoordinates.latitude));
                 params.set('longitud', String(locationCoordinates.longitude));
+                if (selectedDistance) params.set('radio_km', String(selectedDistance));
             }
 
             const response = await fetch(`${backendApiBase}/api/lugares/busqueda-avanzada/?${params.toString()}`);
@@ -195,7 +201,15 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         setSelectedDistance('');
         setSelectedLocation('');
         setLocationCoordinates(null);
+        setOrigenEsMiUbicacion(false);
         setCurrentSearchPage(1);
+    }, []);
+
+    // Fija (o quita, con coords = null) el punto de partida de la búsqueda.
+    const setOrigen = useCallback(({ coords, texto = '', esMiUbicacion = false }) => {
+        setLocationCoordinates(coords || null);
+        setSelectedLocation(texto);
+        setOrigenEsMiUbicacion(Boolean(coords) && esMiUbicacion);
     }, []);
 
     const handleFilterChange = useCallback((e) => {
@@ -240,22 +254,21 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         }
     }, []);
 
-    // Búsqueda desde la portada: tipo de lugar, deporte y, si hay, ubicación (se geocodifica con Nominatim).
+    // Búsqueda desde la portada: tipo de lugar, deporte y, si hay, ubicación (el backend la
+    // geocodifica con Nominatim; los resultados salen ordenados por distancia).
     const buscarDesdePortada = useCallback(({ tipoLugar, deporte, ubicacion }) => {
         setSelectedTipoLugar(tipoLugar);
         setSelectedDeportes(deporte ? [deporte] : []);
         setSelectedLocation(ubicacion);
+        setOrigenEsMiUbicacion(false);
         if (ubicacion) {
-            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(ubicacion)}&limit=1`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data && data[0]) {
-                        setLocationCoordinates({
-                            latitude: parseFloat(data[0].lat),
-                            longitude: parseFloat(data[0].lon),
-                        });
+            geocodificarDireccion(ubicacion)
+                .then(coords => {
+                    if (coords) {
+                        setLocationCoordinates({ latitude: coords.latitude, longitude: coords.longitude });
                     }
-                });
+                })
+                .catch(e => console.error('No se ha podido geocodificar la ubicación de la portada:', e));
         }
     }, []);
 
@@ -277,7 +290,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         selectedTipoServicio, setSelectedTipoServicio,
         selectedDistance, setSelectedDistance,
         selectedLocation, setSelectedLocation,
-        setLocationCoordinates,
+        locationCoordinates, setLocationCoordinates,
+        origenEsMiUbicacion, setOrigen,
         filteredProvinciasByComunidad,
         resetFilters,
         handleFilterChange,

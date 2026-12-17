@@ -34,6 +34,26 @@ from .filters import LugarFilter
 logger = logging.getLogger(__name__)
 
 
+def _punto(latitud, longitud):
+    """(lat, lon) si los dos valores son coordenadas válidas; si no, None."""
+    try:
+        lat, lon = float(latitud), float(longitud)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):  # también descarta nan
+        return None
+    return lat, lon
+
+
+def _numero_positivo(valor):
+    """El número si es mayor que 0; si no (vacío, texto, 0, negativo, nan), None."""
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return numero if numero > 0 else None
+
+
 class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Lugares: lectura pública, acciones de administración solo para el personal.
@@ -207,17 +227,25 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         qs = qs.con_verificado().distinct()
         qs = qs.order_by('-es_verificado', '-relevance', 'nombre') if q else qs.order_by('-es_verificado', 'nombre')
 
-        if latitud and longitud and radio_km:
-            try:
-                origin = (float(latitud), float(longitud))
-                max_km = float(radio_km)
-                qs = [
-                    l for l in qs
-                    if l.latitud is not None and l.longitud is not None
-                    and geodesic(origin, (float(l.latitud), float(l.longitud))).km <= max_km
-                ]
-            except (TypeError, ValueError):
-                pass
+        # Cercanía (#42): con un punto de partida (latitud + longitud) se calcula la distancia a
+        # cada lugar y se ordena por ella (los verificados siguen primero, #39; los que no tienen
+        # coordenadas, al final). Con radio_km, además, solo quedan los que están dentro.
+        origen = _punto(latitud, longitud)
+        if origen:
+            max_km = _numero_positivo(radio_km)
+            con_distancia = []
+            for lugar in qs:
+                lugar.distancia_km = None
+                if lugar.latitud is not None and lugar.longitud is not None:
+                    lugar.distancia_km = geodesic(origen, (float(lugar.latitud), float(lugar.longitud))).km
+                if max_km is not None and (lugar.distancia_km is None or lugar.distancia_km > max_km):
+                    continue
+                con_distancia.append(lugar)
+            qs = sorted(con_distancia, key=lambda lugar: (
+                not lugar.es_verificado,
+                lugar.distancia_km is None,
+                lugar.distancia_km or 0,
+            ))
 
         if not include_not_publishable:
             qs = [l for l in qs if l.puede_publicar_contenido]
@@ -229,6 +257,10 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         start = (page - 1) * page_size
         end = start + page_size
         paged_qs = qs[start:end]
+        if not origen:
+            # Sin punto de partida válido no hay distancia (el serializador no vuelve a leer la URL).
+            for lugar in paged_qs:
+                lugar.distancia_km = None
 
         SearchLog.objects.create(
             user=request.user if request.user and request.user.is_authenticated else None,

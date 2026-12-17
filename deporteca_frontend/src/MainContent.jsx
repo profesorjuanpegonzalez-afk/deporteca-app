@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import LugarCard from './LugarCard';
 import MapComponent from './MapComponent';
-import PlaceAutocomplete from './PlaceAutocomplete';
+import OrigenBusqueda from './OrigenBusqueda';
 
 function MainContent(props) {
     const {
@@ -40,8 +40,9 @@ function MainContent(props) {
         selectedTipoCompeticion = '',
         setSelectedTipoCompeticion = () => {},
         selectedLocation = '',
-        setSelectedLocation = () => {},
-        setLocationCoordinates = () => {},
+        locationCoordinates = null,
+        origenEsMiUbicacion = false,
+        setOrigen = () => {},
         selectedDistance = '',
         setSelectedDistance = () => {},
         resetFilters = () => {},
@@ -51,6 +52,14 @@ function MainContent(props) {
         hasMoreLugares = false,
         onLoadMore = () => {},
     } = props;
+
+    // Mismo array mientras no cambien los resultados: así el mapa no se reencuadra
+    // cada vez que se escribe en un filtro.
+    const lugaresMapa = useMemo(() => filteredLugares.map(lugar => ({
+        ...lugar,
+        latitud: lugar.latitud ?? (lugar.coordenadas && lugar.coordenadas.latitude),
+        longitud: lugar.longitud ?? (lugar.coordenadas && lugar.coordenadas.longitude)
+    })), [filteredLugares]);
 
     return (
         <>
@@ -196,28 +205,14 @@ function MainContent(props) {
                                 ))}
                             </select>
                         </div>
-                        <div className="mb-4">
-                            <PlaceAutocomplete
-                                value={selectedLocation}
-                                placeholder="Dirección de origen"
-                                onChange={(address, coords) => {
-                                    setSelectedLocation(address || '');
-                                    setLocationCoordinates(coords || null);
-                                }}
-                            />
-                        </div>
-                        <div className="mb-4">
-                            <select
-                                className="w-full px-4 py-2 border border-gray-300 rounded-xl"
-                                value={selectedDistance}
-                                onChange={e => setSelectedDistance(e.target.value)}
-                            >
-                                <option value="">Sin filtro de distancia</option>
-                                {[5, 10, 15, 20, 25, 30, 35, 40, 45, 50].map(km => (
-                                    <option key={km} value={String(km)}>{`${km} km`}</option>
-                                ))}
-                            </select>
-                        </div>
+                        <OrigenBusqueda
+                            selectedLocation={selectedLocation}
+                            locationCoordinates={locationCoordinates}
+                            origenEsMiUbicacion={origenEsMiUbicacion}
+                            setOrigen={setOrigen}
+                            selectedDistance={selectedDistance}
+                            setSelectedDistance={setSelectedDistance}
+                        />
                         <div className="mb-4 flex justify-center">
                             <button onClick={resetFilters} className="bg-gray-200 text-gray-800 px-4 py-2 rounded-xl hover:bg-gray-300 transition-colors">Limpiar filtros</button>
                         </div>
@@ -246,12 +241,12 @@ function MainContent(props) {
                             </div>
                         ) : (
                             <MapComponent
-                                lugares={filteredLugares.map(lugar => ({
-                                    ...lugar,
-                                    latitud: lugar.latitud ?? (lugar.coordenadas && lugar.coordenadas.latitude),
-                                    longitud: lugar.longitud ?? (lugar.coordenadas && lugar.coordenadas.longitude)
-                                }))}
+                                lugares={lugaresMapa}
                                 openPlaceDetail={handlePlaceClick}
+                                origen={locationCoordinates}
+                                origenEsMiUbicacion={origenEsMiUbicacion}
+                                origenTexto={selectedLocation}
+                                radioKm={selectedDistance}
                             />
                         )}
                         {/* La búsqueda trae los lugares de 20 en 20 (lista y mapa) */}

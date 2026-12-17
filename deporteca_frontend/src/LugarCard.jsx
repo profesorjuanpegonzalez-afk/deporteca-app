@@ -1,5 +1,6 @@
 import React from 'react';
 import appLogo from './assets/logo.png';
+import { formatearDistancia } from './distancia';
 
 /**
  * Tarjeta de un lugar en los resultados: logo y nombre. Al pulsarla se abre su ficha.
@@ -11,6 +12,7 @@ import appLogo from './assets/logo.png';
 const LugarCard = ({ lugar, onPlaceClick }) => {
     const logo = lugar.logo_url || lugar.logoUrl || lugar.logo || appLogo;
     const verificado = Boolean(lugar.verificado);
+    const distancia = formatearDistancia(lugar.distancia_km);  // con punto de partida (#42)
     const abrir = () => onPlaceClick && onPlaceClick(lugar);
 
     return (
@@ -25,7 +27,7 @@ const LugarCard = ({ lugar, onPlaceClick }) => {
                 }
             }}
             role="button"
-            aria-label={`Ver detalles de ${lugar.nombre}${verificado ? ' (verificado)' : ''}`}
+            aria-label={`Ver detalles de ${lugar.nombre}${verificado ? ' (verificado)' : ''}${distancia ? `, ${distancia}` : ''}`}
         >
             <div className="w-20 h-20 mb-3 rounded-full overflow-hidden border border-gray-200 flex items-center justify-center bg-white">
                 <img
@@ -36,6 +38,7 @@ const LugarCard = ({ lugar, onPlaceClick }) => {
                 />
             </div>
             <h3 className="text-lg font-bold text-blue-900 text-center mb-2">{lugar.nombre}</h3>
+            {distancia && <p className="text-sm text-gray-700 mb-2">{distancia}</p>}
             {verificado && <SelloVerificado />}
         </div>
     );

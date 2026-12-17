@@ -44,7 +44,7 @@ sequenceDiagram
 2. Al buscar, llama a `busqueda-avanzada`. Django:
     - busca el texto en nombre, descripción y dirección, y da más relevancia a los nombres que **empiezan** por el texto;
     - filtra por provincia, comunidad, tipo de lugar y por las **ofertas deportivas** (deporte, sexo, edad, competición, servicio, todas con coincidencia exacta);
-    - si recibe `latitud`, `longitud` y `radio_km`, se queda solo con los lugares dentro de ese radio;
+    - si recibe un punto de partida (`latitud`, `longitud`), calcula la distancia a cada lugar y ordena por ella; con `radio_km`, además, se queda solo con los lugares dentro de ese radio;
     - **devuelve solo lugares publicables** (ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md));
     - registra la búsqueda en `SearchLog` para las estadísticas.
 3. El frontend pinta los resultados como tarjetas y como marcadores en el mapa Leaflet.

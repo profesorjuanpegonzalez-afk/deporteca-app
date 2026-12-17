@@ -1138,6 +1138,88 @@ class AltaDePrincipioAFinTests(TestCase):
         self.assertEqual(Contacto.objects.get().lugar_vinculado, lugar)
 
 
+class BusquedaPorCercaniaTests(APITestCase):
+    """Deporte + cercanía: distancia a cada lugar, radio y orden por distancia (#42)."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+    # Puerta del Sol (Madrid) como punto de partida.
+    ORIGEN = {'latitud': '40.4168', 'longitud': '-3.7038'}
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.rugby = Deporte.objects.create(nombre='Rugby')
+        cls.futbol = Deporte.objects.create(nombre='Fútbol')
+        # Nombres al revés de la distancia, para que el orden alfabético no coincida.
+        cls.lejos = crear_lugar_publicable('A Toledo', latitud=39.8628, longitud=-4.0273)        # ~67 km
+        cls.medio = crear_lugar_publicable('B Alcalá', latitud=40.4818, longitud=-3.3640)        # ~30 km
+        cls.cerca = crear_lugar_publicable('C Retiro', latitud=40.4153, longitud=-3.6845)        # ~1,6 km
+        cls.sin_coordenadas = crear_lugar_publicable('D Sin coordenadas')
+        cls.otro_deporte = crear_lugar_publicable('E Fútbol cerca', latitud=40.4170, longitud=-3.7000)
+        for lugar in (cls.lejos, cls.medio, cls.cerca, cls.sin_coordenadas):
+            OfertaDeportiva.objects.create(lugar=lugar, deporte=cls.rugby)
+        OfertaDeportiva.objects.create(lugar=cls.otro_deporte, deporte=cls.futbol)
+
+    def _buscar(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        return respuesta.json()['results']
+
+    def test_sin_origen_orden_alfabetico_y_sin_distancia(self):
+        filas = self._buscar(deporte_id=self.rugby.id)
+        self.assertEqual([f['id'] for f in filas],
+                         [self.lejos.id, self.medio.id, self.cerca.id, self.sin_coordenadas.id])
+        self.assertTrue(all(f['distance_from_query_point'] is None for f in filas))
+
+    def test_con_origen_ordena_por_distancia(self):
+        filas = self._buscar(deporte_id=self.rugby.id, **self.ORIGEN)
+        self.assertEqual([f['id'] for f in filas],
+                         [self.cerca.id, self.medio.id, self.lejos.id, self.sin_coordenadas.id])
+        distancias = [f['distance_from_query_point'] for f in filas]
+        self.assertLess(distancias[0], 2)
+        self.assertTrue(25 < distancias[1] < 35)
+        self.assertTrue(60 < distancias[2] < 75)
+        self.assertIsNone(distancias[3])
+
+    def test_radio_deja_solo_los_cercanos(self):
+        filas = self._buscar(deporte_id=self.rugby.id, radio_km='40', **self.ORIGEN)
+        self.assertEqual([f['id'] for f in filas], [self.cerca.id, self.medio.id])
+        filas = self._buscar(deporte_id=self.rugby.id, radio_km='5', **self.ORIGEN)
+        self.assertEqual([f['id'] for f in filas], [self.cerca.id])
+
+    def test_el_deporte_sigue_filtrando(self):
+        filas = self._buscar(deporte_id=self.futbol.id, radio_km='5', **self.ORIGEN)
+        self.assertEqual([f['id'] for f in filas], [self.otro_deporte.id])
+
+    def test_cuenta_y_paginas_respetan_el_orden(self):
+        datos = self.client.get(self.URL, {'deporte_id': self.rugby.id, 'page_size': 2, 'page': 2,
+                                           **self.ORIGEN}).json()
+        self.assertEqual(datos['count'], 4)
+        self.assertEqual([f['id'] for f in datos['results']], [self.lejos.id, self.sin_coordenadas.id])
+
+    def test_valores_no_validos_se_ignoran(self):
+        alfabetico = [self.lejos.id, self.medio.id, self.cerca.id, self.sin_coordenadas.id]
+        for params in (
+            {'latitud': 'x', 'longitud': 'y', 'radio_km': '5'},
+            {'latitud': '95', 'longitud': '-3.7', 'radio_km': '5'},
+            {'latitud': 'nan', 'longitud': 'nan'},
+        ):
+            with self.subTest(params=params):
+                self.assertEqual([f['id'] for f in self._buscar(deporte_id=self.rugby.id, **params)], alfabetico)
+        # Radio no válido con un origen válido: se ordena por distancia, sin recortar.
+        for radio in ('abc', '0', '-3'):
+            with self.subTest(radio=radio):
+                filas = self._buscar(deporte_id=self.rugby.id, radio_km=radio, **self.ORIGEN)
+                self.assertEqual(len(filas), 4)
+                self.assertEqual(filas[0]['id'], self.cerca.id)
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_verificados_siguen_primero(self):
+        Lugar.objects.filter(pk=self.cerca.pk).update(suscripcion_activa=False)
+        filas = self._buscar(deporte_id=self.rugby.id, **self.ORIGEN)
+        self.assertEqual([f['id'] for f in filas],
+                         [self.medio.id, self.lejos.id, self.sin_coordenadas.id, self.cerca.id])
+
+
 class ArticuloModeloTests(TestCase):
     """Un artículo es propio (contenido) o un enlace externo, nunca las dos cosas ni ninguna (#27)."""
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import appLogo from './assets/logo.png';
 import { urlComoLlegar } from './comoLlegar';
+import { formatearDistancia } from './distancia';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -29,9 +30,29 @@ const escaparHtml = (valor) => String(valor ?? '')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
-    // DEBUG: Mostrar lugares y coordenadas en consola
-    console.log('Lugares recibidos en el mapa:', lugares.map(l => ({ nombre: l.nombre, latitud: l.latitud, longitud: l.longitud })));
+// Marcador del punto de partida (#42): un punto azul con halo, distinto de los logos de los lugares.
+const iconoOrigen = L.divIcon({
+    className: 'marcador-origen',
+    html: '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid white;box-shadow:0 0 0 4px rgba(37,99,235,0.35),0 1px 4px rgba(0,0,0,0.4);"></span>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -10],
+});
+
+/**
+ * Mapa de resultados (Leaflet).
+ * Con punto de partida (origen = { latitude, longitude }) muestra el marcador «Estás aquí»
+ * (o «Punto de partida» si es una dirección), el círculo del radio y un botón para centrar el mapa.
+ */
+function MapComponent({
+    lugares,
+    openPlaceDetail,
+    selectedPlace,
+    origen = null,
+    origenEsMiUbicacion = false,
+    origenTexto = '',
+    radioKm = '',
+}) {
 
     // Función para obtener el logo igual que en la vista lista
     const getLogoSrc = lugar => {
@@ -45,6 +66,8 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
     const tileLayerRef = useRef(null);
     const markersRef = useRef([]);
     const popupRef = useRef(null);
+    const origenCapaRef = useRef(null);
+    const etiquetaOrigen = origenEsMiUbicacion ? 'Estás aquí' : 'Punto de partida';
 
     // Inicialización del mapa (se ejecuta solo una vez)
     useEffect(() => {
@@ -100,7 +123,11 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
                     popupAnchor: [0, -60]
                 });
 
-                const marker = L.marker([lugar.latitud, lugar.longitud], { icon: customIcon }).addTo(mapRef.current);
+                const marker = L.marker([lugar.latitud, lugar.longitud], {
+                    icon: customIcon,
+                    title: lugar.nombre,  // Leaflet lo pone como atributo, sin interpretar HTML
+                    alt: lugar.nombre,
+                }).addTo(mapRef.current);
                 marker.on('click', () => {
                     if (popupRef.current) {
                         try { popupRef.current.remove(); } catch (e) {}
@@ -110,31 +137,90 @@ function MapComponent({ lugares, openPlaceDetail, selectedPlace }) {
                     const enlaceComoLlegar = comoLlegar
                         ? `<br><a href="${escaparHtml(comoLlegar)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>`
                         : '';
+                    const distancia = formatearDistancia(lugar.distancia_km);
+                    const lineaDistancia = distancia ? `<br>${escaparHtml(distancia)}` : '';
+                    // El popup se queda abierto (nombre, distancia, enlaces); la ficha se abre con
+                    // «Ver ficha», no al pulsar el marcador, para que se pueda leer la distancia (#42).
+                    const contenido = document.createElement('div');
+                    contenido.innerHTML = `<b>${escaparHtml(lugar.nombre)}</b>${lineaDistancia}`
+                        + `<br><a href="/lugar/${encodeURIComponent(lugar.id)}" data-ver-ficha>Ver ficha</a>`
+                        + enlaceComoLlegar;
+                    contenido.querySelector('[data-ver-ficha]').addEventListener('click', (e) => {
+                        if (typeof openPlaceDetail !== 'function') return;
+                        e.preventDefault();
+                        try { openPlaceDetail(lugar); } catch (err) { console.error(err); }
+                    });
                     popupRef.current = L.popup({ closeOnClick: false, autoClose: false })
                         .setLatLng([lugar.latitud, lugar.longitud])
-                        .setContent(`<b>${escaparHtml(lugar.nombre)}</b>${enlaceComoLlegar}`)
+                        .setContent(contenido)
                         .openOn(mapRef.current);
-                    try { if (typeof openPlaceDetail === 'function') openPlaceDetail(lugar); } catch (e) { console.error(e); }
                 });
 
                 markersRef.current.push(marker);
             }
         });
 
+        // El encuadre incluye el punto de partida, para ver dónde está uno respecto a los lugares.
         const latLngs = lugares.filter(l => l.latitud && l.longitud).map(l => [l.latitud, l.longitud]);
-        if (latLngs.length > 0) {
-            try { const bounds = L.latLngBounds(latLngs); mapRef.current.fitBounds(bounds, { padding: [50, 50] }); } catch (e) {}
+        if (origen) latLngs.push([origen.latitude, origen.longitude]);
+        if (latLngs.length > 1) {
+            try { const bounds = L.latLngBounds(latLngs); mapRef.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 }); } catch (e) {}
+        } else if (latLngs.length === 1) {
+            try { mapRef.current.setView(latLngs[0], 14); } catch (e) {}
         }
 
         if (selectedPlace && selectedPlace.latitud && selectedPlace.longitud) {
             try { mapRef.current.setView([selectedPlace.latitud, selectedPlace.longitud], 14, { animate: true }); } catch (e) {}
         }
-    }, [lugares, openPlaceDetail, selectedPlace]);
+    }, [lugares, openPlaceDetail, selectedPlace, origen]);
+
+    // Punto de partida y círculo del radio (#42).
+    useEffect(() => {
+        if (!mapRef.current) return;
+        if (origenCapaRef.current) {
+            try { mapRef.current.removeLayer(origenCapaRef.current); } catch (e) {}
+            origenCapaRef.current = null;
+        }
+        if (!origen) return;
+        const centro = [origen.latitude, origen.longitude];
+        const capa = L.layerGroup();
+        const radio = Number(radioKm);
+        if (radio > 0) {
+            L.circle(centro, {
+                radius: radio * 1000,
+                color: '#2563eb', weight: 1, fillColor: '#2563eb', fillOpacity: 0.06, interactive: false,
+            }).addTo(capa);
+        }
+        const detalle = !origenEsMiUbicacion && origenTexto ? `<br>${escaparHtml(origenTexto)}` : '';
+        L.marker(centro, { icon: iconoOrigen, title: etiquetaOrigen, zIndexOffset: 1000, keyboard: true })
+            .bindTooltip(etiquetaOrigen, { direction: 'top', offset: [0, -10] })
+            .bindPopup(`<b>${escaparHtml(etiquetaOrigen)}</b>${detalle}`)
+            .addTo(capa);
+        capa.addTo(mapRef.current);
+        origenCapaRef.current = capa;
+    }, [origen, origenEsMiUbicacion, origenTexto, radioKm, etiquetaOrigen]);
+
+    const centrarEnOrigen = () => {
+        if (!mapRef.current || !origen) return;
+        try { mapRef.current.setView([origen.latitude, origen.longitude], 14, { animate: true }); } catch (e) {}
+    };
 
     const lugaresConCoordenadas = lugares.filter(l => l.latitud && l.longitud);
     return (
-        <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+        // En móvil la columna no tiene alto propio (el mapa quedaba a 0 px): alto fijo de 70vh.
+        <div className="relative w-full h-[70vh] lg:h-full lg:min-h-[70vh]">
             <div id="map-container" style={{ height: '100%', width: '100%' }}></div>
+            {origen && (
+                <button
+                    type="button"
+                    onClick={centrarEnOrigen}
+                    className="absolute top-3 right-3 bg-white text-blue-700 font-semibold text-sm px-3 py-2 rounded-xl shadow-md border border-blue-600 hover:bg-blue-50"
+                    style={{ zIndex: 1000 }}
+                >
+                    <span aria-hidden="true">◎ </span>
+                    {origenEsMiUbicacion ? 'Centrar en mi ubicación' : 'Centrar en el punto de partida'}
+                </button>
+            )}
             {lugaresConCoordenadas.length === 0 && (
                 <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(255,255,255,0.9)', padding: '2rem', borderRadius: '1rem', boxShadow: '0 2px 8px #0002', zIndex: 10, textAlign: 'center' }}>
                     <span className="text-gray-700 text-lg font-semibold">No hay lugares con coordenadas para mostrar en el mapa.</span>

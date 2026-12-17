@@ -38,7 +38,8 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 | `tipo_lugar` | texto | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
 | `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Filtros de eventos |
-| `latitud`, `longitud`, `radio_km` | número | Solo lugares dentro del radio |
+| `latitud`, `longitud` | número | Punto de partida: ordena por distancia (los verificados siguen primero; los lugares sin coordenadas, al final) y rellena `distance_from_query_point` (km) en cada lugar |
+| `radio_km` | número | Con `latitud` y `longitud`: solo lugares dentro del radio. Sin punto de partida, o si es 0 o negativo, se ignora |
 | `page`, `page_size` | número | Paginación (`page_size` máx. 100, por defecto 20) |
 | `include_not_publishable` | `true` | Incluir no publicables (solo tiene efecto para admin) |
 
