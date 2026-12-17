@@ -1665,3 +1665,127 @@ class VisitasYClicsTests(APITestCase):
         peticion = mock.Mock(user=self.staff)
         self.assertFalse(modelo_admin.has_add_permission(peticion))
         self.assertFalse(modelo_admin.has_change_permission(peticion))
+
+
+class RankingTests(APITestCase):
+    """Ranking público (#55): lo más buscado (#60) y los lugares más vistos (#46), con filtros."""
+
+    URL = '/api/ranking/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.madrid = Provincia.objects.create(
+            nombre='Madrid', comunidad_autonoma=ComunidadAutonoma.objects.create(nombre='Comunidad de Madrid'))
+        cls.sevilla = Provincia.objects.create(
+            nombre='Sevilla', comunidad_autonoma=ComunidadAutonoma.objects.create(nombre='Andalucía'))
+        cls.futbol = Deporte.objects.create(nombre='Fútbol')
+        cls.tenis = Deporte.objects.create(nombre='Tenis')
+        cls.masculino = Sexo.objects.create(opcion='Masculino')
+        cls.femenino = Sexo.objects.create(opcion='Femenino')
+        cls.clases = TipoServicioOferta.objects.create(nombre='Clases')
+
+        # «Club Fútbol» (Madrid): fútbol masculino + tenis femenino con clases.
+        cls.club = crear_lugar_publicable('Club Fútbol', provincia=cls.madrid, tipo='club_asociacion')
+        OfertaDeportiva.objects.create(lugar=cls.club, deporte=cls.futbol, sexo_permitido=cls.masculino)
+        OfertaDeportiva.objects.create(lugar=cls.club, deporte=cls.tenis, sexo_permitido=cls.femenino,
+                                       tipo_servicio=cls.clases)
+        # «Piscina Sur» (Sevilla): fútbol femenino.
+        cls.piscina = crear_lugar_publicable('Piscina Sur', provincia=cls.sevilla, tipo='piscina')
+        OfertaDeportiva.objects.create(lugar=cls.piscina, deporte=cls.futbol, sexo_permitido=cls.femenino)
+        # Oculto: no publicable, aunque tenga visitas no sale.
+        cls.oculto = Lugar.objects.create(nombre='Club Oculto', estado_aprobacion='pending', provincia=cls.madrid)
+
+        hoy = timezone.localdate()
+        hace_60 = hoy - datetime.timedelta(days=60)
+        for lugar, tipo, total, dia in (
+            (cls.club, 'visita', 5, hoy),
+            (cls.club, 'telefono', 2, hoy),
+            (cls.piscina, 'visita', 8, hoy),
+            (cls.piscina, 'web', 1, hoy),
+            (cls.club, 'visita', 20, hace_60),  # fuera de los últimos 30 días
+            (cls.oculto, 'visita', 99, hoy),
+        ):
+            InteraccionLugar.objects.create(lugar=lugar, tipo=tipo, total=total, dia=dia)
+
+        for datos in (
+            {'deporte': cls.futbol, 'provincia': cls.madrid},
+            {'deporte': cls.futbol, 'provincia': cls.sevilla, 'sexo': cls.femenino},
+            {'deporte': cls.tenis, 'provincia': cls.madrid, 'tipo_lugar': 'piscina'},
+            {'provincia': cls.madrid},  # sin deporte: cuenta en el total, no en el top de deportes
+        ):
+            SearchLog.objects.create(**datos)
+        viejo = SearchLog.objects.create(deporte=cls.tenis)
+        SearchLog.objects.filter(pk=viejo.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=60))
+
+    def _get(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK, respuesta.content)
+        return respuesta.json()
+
+    def _lugares(self, **params):
+        return [(f['nombre'], f['visitas'], f['clics']) for f in self._get(**params)['lugares_mas_vistos']]
+
+    def test_anonimo_ve_el_ranking_de_los_ultimos_30_dias(self):
+        datos = self._get()
+        self.assertEqual(datos['periodo']['dias'], 30)
+        self.assertEqual(datos['total_busquedas'], 4)
+        self.assertEqual([(f['deporte_nombre'], f['total']) for f in datos['deportes_mas_buscados']],
+                         [('Fútbol', 2), ('Tenis', 1)])
+        self.assertEqual([(f['tipo_lugar'], f['total']) for f in datos['tipos_lugar_mas_buscados']],
+                         [('piscina', 1)])
+        # Más visitas primero; el lugar oculto no sale aunque tenga más.
+        self.assertEqual(self._lugares(), [('Piscina Sur', 8, 1), ('Club Fútbol', 5, 2)])
+        primero = datos['lugares_mas_vistos'][0]
+        self.assertEqual(primero['posicion'], 1)
+        self.assertEqual(primero['provincia_nombre'], 'Sevilla')
+        self.assertEqual(primero['tipo_nombre'], 'Piscina')
+        self.assertTrue(primero['verificado'])
+
+    def test_periodo(self):
+        self.assertEqual(self._get(dias='todo')['total_busquedas'], 5)
+        self.assertEqual(self._lugares(dias='todo'), [('Club Fútbol', 25, 2), ('Piscina Sur', 8, 1)])
+        self.assertEqual(self._get(dias='todo')['deportes_mas_buscados'][1]['total'], 2)  # tenis
+
+    def test_filtro_por_provincia_y_tipo_de_lugar(self):
+        datos = self._get(provincia_id=self.madrid.id)
+        self.assertEqual(datos['total_busquedas'], 3)
+        self.assertEqual(self._lugares(provincia_id=self.madrid.id), [('Club Fútbol', 5, 2)])
+        self.assertEqual(self._lugares(tipo_lugar='piscina'), [('Piscina Sur', 8, 1)])
+        self.assertEqual(self._get(tipo_lugar='piscina')['total_busquedas'], 1)
+
+    def test_filtro_por_deporte_y_genero_en_una_misma_oferta(self):
+        self.assertEqual(self._lugares(deporte_id=self.futbol.id), [('Piscina Sur', 8, 1), ('Club Fútbol', 5, 2)])
+        # «Género» = público del lugar: fútbol femenino solo lo ofrece la piscina; el club tiene
+        # fútbol (masculino) y algo femenino (tenis), pero no en la misma oferta.
+        self.assertEqual(self._lugares(deporte_id=self.futbol.id, sexo_id=self.femenino.id),
+                         [('Piscina Sur', 8, 1)])
+        self.assertEqual(self._get(deporte_id=self.futbol.id, sexo_id=self.femenino.id)['total_busquedas'], 1)
+        self.assertEqual(self._lugares(tipo_servicio_oferta_id=self.clases.id), [('Club Fútbol', 5, 2)])
+
+    def test_sin_resultados(self):
+        datos = self._get(provincia_id=self.sevilla.id, tipo_lugar='gimnasio')
+        self.assertEqual(datos['total_busquedas'], 0)
+        self.assertEqual(datos['lugares_mas_vistos'], [])
+        self.assertEqual(datos['deportes_mas_buscados'], [])
+
+    def test_parametros_no_validos_dan_400(self):
+        for params in ({'provincia_id': 'x'}, {'tipo_lugar': 'castillo'}, {'dias': '0'}, {'dias': 'mucho'}):
+            with self.subTest(params=params):
+                self.assertEqual(self.client.get(self.URL, params).status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_no_publicables_no_salen_ni_para_el_personal(self):
+        User = get_user_model()
+        self.client.force_authenticate(User.objects.create_user('personal', password='x', is_staff=True))
+        nombres = [f[0] for f in self._lugares()]
+        self.assertNotIn('Club Oculto', nombres)
+
+    def test_sin_datos_de_quien_busca_o_visita(self):
+        datos = self._get()
+        self.assertEqual(set(datos), {'periodo', 'total_busquedas', 'deportes_mas_buscados',
+                                      'tipos_lugar_mas_buscados', 'lugares_mas_vistos'})
+        self.assertEqual(set(datos['lugares_mas_vistos'][0]), {
+            'posicion', 'id', 'nombre', 'tipo', 'tipo_nombre', 'provincia_nombre', 'verificado', 'visitas', 'clics'})
+
+    def test_solo_lectura(self):
+        self.assertEqual(self.client.post(self.URL, {}).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
