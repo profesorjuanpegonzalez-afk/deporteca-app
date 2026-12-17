@@ -39,6 +39,11 @@ function MainContent(props) {
         tipoCompeticionOptions = [],
         selectedTipoCompeticion = '',
         setSelectedTipoCompeticion = () => {},
+        serviciosLugar = [],
+        selectedServicioLugar = '',
+        setSelectedServicioLugar = () => {},
+        soloAccesibles = false,
+        setSoloAccesibles = () => {},
         selectedLocation = '',
         locationCoordinates = null,
         origenEsMiUbicacion = false,
@@ -179,6 +184,38 @@ function MainContent(props) {
                                     <option key={tc.id} value={tc.id}>{tc.nombre}</option>
                                 ))}
                             </select>
+                            {/* #43: el backend exige que una misma oferta cumpla todos estos filtros */}
+                            <p className="mt-1 text-xs text-gray-500">
+                                Deporte, servicio, sexo, edad y competición se buscan en una misma oferta.
+                            </p>
+                        </div>
+                        {serviciosLugar.length > 0 && (
+                            <div className="mb-4">
+                                <select
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-xl"
+                                    value={selectedServicioLugar}
+                                    name="servicioLugar"
+                                    aria-label="Servicios de la instalación"
+                                    onChange={handleFilterChange ? handleFilterChange : e => setSelectedServicioLugar(e.target.value)}
+                                >
+                                    <option value="">Servicios de la instalación: todos</option>
+                                    {serviciosLugar.map(s => (
+                                        <option key={s.id} value={s.id}>{s.nombre}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+                        <div className="mb-4">
+                            <label className="flex items-center gap-2 text-gray-700 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="accesible"
+                                    checked={soloAccesibles}
+                                    onChange={handleFilterChange ? handleFilterChange : e => setSoloAccesibles(e.target.checked)}
+                                    className="h-4 w-4"
+                                />
+                                Solo lugares accesibles
+                            </label>
                         </div>
                         <div className="mb-4">
                             <select

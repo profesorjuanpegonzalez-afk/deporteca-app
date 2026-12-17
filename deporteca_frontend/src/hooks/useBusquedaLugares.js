@@ -66,6 +66,9 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     const [selectedTipoCompeticion, setSelectedTipoCompeticion] = useState('');
     const [selectedTipoLugar, setSelectedTipoLugar] = useState('');
     const [selectedTipoServicio, setSelectedTipoServicio] = useState('');
+    // Perfil del lugar (#43): servicio de la instalación y «solo accesibles».
+    const [selectedServicioLugar, setSelectedServicioLugar] = useState('');
+    const [soloAccesibles, setSoloAccesibles] = useState(false);
 
     // Punto de partida (#42): coordenadas, texto de la dirección y si es la ubicación del navegador.
     const [locationCoordinates, setLocationCoordinates] = useState(null);
@@ -95,6 +98,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         tipoCompeticion: selectedTipoCompeticion || '',
         tipoLugar: selectedTipoLugar || '',
         tipoServicio: selectedTipoServicio || '',
+        servicioLugar: selectedServicioLugar || '',
+        accesible: soloAccesibles,
     }), [
         selectedDeportes,
         selectedProvincia,
@@ -106,6 +111,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         selectedTipoCompeticion,
         selectedTipoLugar,
         selectedTipoServicio,
+        selectedServicioLugar,
+        soloAccesibles,
     ]);
 
     // reset = true: primera página (filtros nuevos); false: siguiente página («Cargar más lugares»).
@@ -132,6 +139,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             if (filters.tipoCompeticion) params.set('tipo_competicion_id', String(filters.tipoCompeticion));
             if (filters.tipoServicio) params.set('tipo_servicio_oferta_id', String(filters.tipoServicio));
             if (filters.tipoLugar) params.set('tipo_lugar', String(filters.tipoLugar));
+            if (filters.servicioLugar) params.set('servicio_id', String(filters.servicioLugar));
+            if (filters.accesible) params.set('accesible', 'true');
             // Con punto de partida, el backend ordena por distancia; el radio, si lo hay, recorta.
             if (locationCoordinates) {
                 params.set('latitud', String(locationCoordinates.latitude));
@@ -198,6 +207,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         setSelectedTipoCompeticion('');
         setSelectedTipoLugar('');
         setSelectedTipoServicio('');
+        setSelectedServicioLugar('');
+        setSoloAccesibles(false);
         setSelectedDistance('');
         setSelectedLocation('');
         setLocationCoordinates(null);
@@ -249,6 +260,12 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             case 'tipoServicio':
                 setSelectedTipoServicio(value);
                 break;
+            case 'servicioLugar':
+                setSelectedServicioLugar(value);
+                break;
+            case 'accesible':
+                setSoloAccesibles(e.target.checked);
+                break;
             default:
                 break;
         }
@@ -288,6 +305,8 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         selectedTipoCompeticion, setSelectedTipoCompeticion,
         selectedTipoLugar, setSelectedTipoLugar,
         selectedTipoServicio, setSelectedTipoServicio,
+        selectedServicioLugar, setSelectedServicioLugar,
+        soloAccesibles, setSoloAccesibles,
         selectedDistance, setSelectedDistance,
         selectedLocation, setSelectedLocation,
         locationCoordinates, setLocationCoordinates,
