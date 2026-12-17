@@ -13,7 +13,7 @@ from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
 from .models import (
-    Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
+    Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, InteraccionLugar, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
     TipoCompeticion, TipoServicioOferta,
 )
 
@@ -1572,3 +1572,96 @@ class RegistroDeBusquedasTests(APITestCase):
         self.assertEqual(self.client.get(self.ESTADISTICAS).status_code, status.HTTP_403_FORBIDDEN)
         self.client.force_authenticate(self.usuario)
         self.assertEqual(self.client.get(self.ESTADISTICAS).status_code, status.HTTP_403_FORBIDDEN)
+
+
+class VisitasYClicsTests(APITestCase):
+    """Visitas a la ficha y clics en los contactos, contados por lugar y día sin datos personales (#46)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user('personal', password='x', is_staff=True)
+        cls.usuario = User.objects.create_user('usuario', password='x')
+        cls.gestora = User.objects.create_user('gestora', password='x')
+        cls.lugar = crear_lugar_publicable('Club Visitado', gestor=cls.gestora)
+        cls.otro = crear_lugar_publicable('Club Otro')
+        cls.oculto = Lugar.objects.create(nombre='Club Oculto', estado_aprobacion='pending')
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # los límites por IP se guardan en la caché
+
+    def _contar(self, lugar, tipo):
+        return self.client.post(f'/api/lugares/{lugar.id}/interaccion/', {'tipo': tipo}, format='json')
+
+    def test_anonimo_suma_visitas_y_clics_en_una_fila_por_dia(self):
+        for tipo in ('visita', 'visita', 'telefono', 'como_llegar'):
+            self.assertEqual(self._contar(self.lugar, tipo).status_code, status.HTTP_204_NO_CONTENT)
+        self._contar(self.otro, 'visita')
+        hoy = timezone.localdate()
+        self.assertEqual(InteraccionLugar.objects.get(lugar=self.lugar, tipo='visita', dia=hoy).total, 2)
+        self.assertEqual(InteraccionLugar.objects.filter(lugar=self.lugar).count(), 3)
+        self.assertEqual(list(InteraccionLugar.objects.por_lugar()), [
+            {'lugar': self.lugar.id, 'visitas': 2, 'clics': 2},
+            {'lugar': self.otro.id, 'visitas': 1, 'clics': 0},
+        ])
+
+    def test_usuario_con_sesion_cuenta(self):
+        self.client.force_authenticate(self.usuario)
+        self._contar(self.lugar, 'web')
+        self.assertEqual(InteraccionLugar.objects.get().total, 1)
+
+    def test_sin_datos_personales(self):
+        campos = {f.name for f in InteraccionLugar._meta.get_fields()}
+        self.assertEqual(campos, {'id', 'lugar', 'tipo', 'dia', 'total'})
+
+    def test_personal_y_gestor_del_lugar_no_cuentan(self):
+        for usuario in (self.staff, self.gestora):
+            with self.subTest(usuario=usuario.username):
+                self.client.force_authenticate(usuario)
+                self.assertEqual(self._contar(self.lugar, 'visita').status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(InteraccionLugar.objects.exists())
+        # La gestora sí cuenta como visitante en el lugar de otro.
+        self._contar(self.otro, 'visita')
+        self.assertEqual(InteraccionLugar.objects.get().lugar, self.otro)
+
+    def test_lugar_no_publicado_o_inexistente_da_404(self):
+        self.assertEqual(self._contar(self.oculto, 'visita').status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.post('/api/lugares/99999/interaccion/', {'tipo': 'visita'},
+                                          format='json').status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(InteraccionLugar.objects.exists())
+
+    def test_tipo_no_valido_da_400(self):
+        for cuerpo in ({'tipo': 'compra'}, {}):
+            with self.subTest(cuerpo=cuerpo):
+                respuesta = self.client.post(f'/api/lugares/{self.lugar.id}/interaccion/', cuerpo, format='json')
+                self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(InteraccionLugar.objects.exists())
+
+    def test_solo_post(self):
+        self.assertEqual(self.client.get(f'/api/lugares/{self.lugar.id}/interaccion/').status_code,
+                         status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_limite_por_ip(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {'interacciones': '2/min'}):
+            codigos = [self._contar(self.lugar, 'visita').status_code for _ in range(3)]
+        self.assertEqual(codigos, [204, 204, status.HTTP_429_TOO_MANY_REQUESTS])
+        self.assertEqual(InteraccionLugar.objects.get().total, 2)
+
+    def test_registrar_por_fechas(self):
+        ayer = timezone.localdate() - datetime.timedelta(days=1)
+        InteraccionLugar.registrar(self.lugar, 'visita', dia=ayer)
+        InteraccionLugar.registrar(self.lugar, 'visita')
+        InteraccionLugar.registrar(self.lugar, 'email')
+        self.assertEqual(list(InteraccionLugar.objects.entre(desde=timezone.localdate()).por_lugar()),
+                         [{'lugar': self.lugar.id, 'visitas': 1, 'clics': 1}])
+        self.assertEqual(list(InteraccionLugar.objects.entre(hasta=ayer).por_lugar()),
+                         [{'lugar': self.lugar.id, 'visitas': 1, 'clics': 0}])
+
+    def test_admin_solo_lectura(self):
+        from django.contrib.admin.sites import site
+        modelo_admin = site._registry[InteraccionLugar]
+        peticion = mock.Mock(user=self.staff)
+        self.assertFalse(modelo_admin.has_add_permission(peticion))
+        self.assertFalse(modelo_admin.has_change_permission(peticion))
