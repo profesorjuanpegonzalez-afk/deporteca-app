@@ -1,7 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import LugarCard from './LugarCard';
 import MapComponent from './MapComponent';
 import OrigenBusqueda from './OrigenBusqueda';
+
+const VISTAS = [
+    { id: 'list', texto: 'Lista' },
+    { id: 'map', texto: 'Mapa' },
+];
 
 function MainContent(props) {
     const {
@@ -66,10 +71,25 @@ function MainContent(props) {
         longitud: lugar.longitud ?? (lugar.coordenadas && lugar.coordenadas.longitude)
     })), [filteredLugares]);
 
+    const resultadosRef = useRef(null);
+    const irAResultados = useRef(false);
+    // Botón flotante del móvil: cambia de vista y lleva a los resultados (tras pintar la vista nueva).
+    const cambiarVistaMovil = () => {
+        irAResultados.current = true;
+        setActiveView(activeView === 'map' ? 'list' : 'map');
+    };
+    useEffect(() => {
+        if (!irAResultados.current) return;
+        irAResultados.current = false;
+        if (resultadosRef.current && resultadosRef.current.scrollIntoView) {
+            resultadosRef.current.scrollIntoView({ block: 'start' });
+        }
+    }, [activeView]);
+
     return (
         <>
             <div className="min-h-screen bg-gray-100 font-sans text-gray-900">
-                <main className="container mx-auto p-4 flex flex-col lg:flex-row gap-8">
+                <main className="container mx-auto p-4 pb-24 lg:pb-4 flex flex-col lg:flex-row gap-8">
                     <aside className="lg:w-1/4 bg-white p-6 rounded-3xl shadow-xl h-fit lg:sticky lg:top-20">
                         <div className="mb-4">
                             <input
@@ -254,12 +274,22 @@ function MainContent(props) {
                             <button onClick={resetFilters} className="bg-gray-200 text-gray-800 px-4 py-2 rounded-xl hover:bg-gray-300 transition-colors">Limpiar filtros</button>
                         </div>
                     </aside>
-                    <section className="lg:w-3/4">
-                        <div className="flex justify-between items-center mb-4">
+                    <section ref={resultadosRef} className="lg:w-3/4 scroll-mt-20">
+                        <div className="flex justify-between items-center gap-2 mb-4">
                             <h2 className="text-xl font-bold text-blue-900 uppercase">Lugares de Interés</h2>
-                            <div className="flex space-x-2">
-                                <button onClick={() => setActiveView('list')} className={`px-4 py-2 rounded-xl font-bold transition-colors ${activeView === 'list' ? 'bg-gray-300 text-gray-900' : 'bg-gray-200 text-gray-800'}`}>Lista</button>
-                                <button onClick={() => setActiveView('map')} className={`px-4 py-2 rounded-xl font-bold transition-colors ${activeView === 'map' ? 'bg-gray-300 text-gray-900' : 'bg-gray-200 text-gray-800'}`}>Mapa</button>
+                            {/* #44: cambiar de vista no toca la búsqueda ni los filtros (viven en App/useBusquedaLugares) */}
+                            <div role="group" aria-label="Vista de resultados" className="flex shrink-0 rounded-xl border border-blue-600 overflow-hidden">
+                                {VISTAS.map(v => (
+                                    <button
+                                        key={v.id}
+                                        type="button"
+                                        aria-pressed={activeView === v.id}
+                                        onClick={() => setActiveView(v.id)}
+                                        className={`px-4 py-2 font-bold transition-colors ${activeView === v.id ? 'bg-blue-600 text-white' : 'bg-white text-blue-700 hover:bg-blue-50'}`}
+                                    >
+                                        {v.texto}
+                                    </button>
+                                ))}
                             </div>
                         </div>
                         {activeView === 'list' ? (
@@ -300,6 +330,17 @@ function MainContent(props) {
                         )}
                     </section>
                 </main>
+                {/* En móvil los filtros ocupan varias pantallas: botón flotante para cambiar
+                    de vista sin bajar hasta los resultados (como en los portales inmobiliarios). */}
+                <div className="lg:hidden fixed bottom-4 inset-x-0 flex justify-center z-30 pointer-events-none">
+                    <button
+                        type="button"
+                        onClick={cambiarVistaMovil}
+                        className="pointer-events-auto bg-blue-900 text-white font-bold py-3 px-6 rounded-full shadow-xl hover:bg-blue-800 transition-colors"
+                    >
+                        {activeView === 'map' ? '☰\uFE0E Ver lista' : '🗺\uFE0E Ver mapa'}
+                    </button>
+                </div>
             </div>
         </>
     );
