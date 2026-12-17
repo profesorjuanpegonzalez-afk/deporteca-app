@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
 import MainContent from './MainContent.jsx';
-import EntityRegistrationModal from './EntityRegistrationModal.jsx';
 import Header from './Header.jsx';
 import Portada from './pages/Portada.jsx';
 import Proximamente from './pages/Proximamente.jsx';
@@ -14,9 +13,11 @@ import { SesionProvider } from './cuenta/sesion';
 import { Confirmar, Entrar, Recuperar, Registro } from './pages/cuenta/Acceso.jsx';
 import { MisLugares, RequiereSesion } from './pages/cuenta/MisLugares.jsx';
 import EditarLugar from './pages/cuenta/EditarLugar.jsx';
+import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
 
 /**
- * Estructura de la web: menú, rutas y modal de alta de entidades.
+ * Estructura de la web: menú y rutas.
+ * - Alta de un lugar (asistente en 3 pasos con cuenta de gestor): pages/cuenta/AsistenteAlta.jsx
  * - Catálogos de los filtros: hooks/useCatalogos.js
  * - Filtros y resultados de búsqueda: hooks/useBusquedaLugares.js
  * - Portada (buscador inicial): pages/Portada.jsx · Resultados (lista y mapa): MainContent.jsx
@@ -32,7 +33,6 @@ function App() {
 
     const [showLanding, setShowLanding] = useState(true);
     const [activeView, setActiveView] = useState('list');
-    const [showEntityRegistrationModal, setShowEntityRegistrationModal] = useState(false);
 
     // Cada lugar tiene su ficha con URL propia (#45).
     const handlePlaceClick = useCallback((place) => {
@@ -54,7 +54,7 @@ function App() {
                 tiposLugar={catalogos.tiposLugar}
                 deportes={catalogos.deportes}
                 onBuscar={handleLandingSearch}
-                onRegistrarse={() => setShowEntityRegistrationModal(true)}
+                onRegistrarse={() => navigate('/cuenta/alta')}
             />
         );
     } else if (busqueda.error) {
@@ -80,10 +80,7 @@ function App() {
 
     return (
         <SesionProvider>
-            <Header
-                onInicio={() => setShowLanding(true)}
-                onShowEntityRegistration={() => setShowEntityRegistrationModal(true)}
-            />
+            <Header onInicio={() => setShowLanding(true)} />
             <Routes>
                 <Route path="/" element={inicio} />
                 <Route path="/lugar/:id" element={<FichaLugar />} />
@@ -94,6 +91,8 @@ function App() {
                     HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}
                 <Route path="/cuenta" element={<RequiereSesion><MisLugares /></RequiereSesion>} />
                 <Route path="/cuenta/lugar/:id" element={<RequiereSesion><EditarLugar catalogos={catalogos} /></RequiereSesion>} />
+                {/* Alta guiada (#32): el paso 1 crea la cuenta, así que no pide sesión. */}
+                <Route path="/cuenta/alta" element={<AsistenteAlta catalogos={catalogos} />} />
                 <Route path="/cuenta/entrar" element={<Entrar />} />
                 <Route path="/cuenta/registro" element={<Registro />} />
                 <Route path="/cuenta/confirmar" element={<Confirmar />} />
@@ -102,10 +101,6 @@ function App() {
                 <Route path="/cuenta/recuperar/:key" element={<Recuperar />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-            <EntityRegistrationModal
-                isOpen={showEntityRegistrationModal}
-                onClose={() => setShowEntityRegistrationModal(false)}
-            />
         </SesionProvider>
     );
 }

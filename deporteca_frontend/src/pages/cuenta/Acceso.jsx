@@ -120,6 +120,9 @@ export function Registro() {
                 La cuenta es para quien gestiona un lugar deportivo (club, gimnasio, piscina…).
                 Te enviaremos un código al correo para confirmarlo.
             </p>
+            <p className="text-gray-700">
+                ¿Tu lugar aún no está en Deporteca? <Link to="/cuenta/alta" className={claseEnlace}>Regístralo paso a paso</Link>: la cuenta se crea en el primer paso.
+            </p>
             <form onSubmit={enviar} className="flex flex-col gap-3">
                 <Campo etiqueta="Correo">
                     <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={claseCampo} />
