@@ -43,7 +43,7 @@ A venue is a sports organisation that appears in the search.
 | `logo` (file) / `logo_url` (external link) | Logo |
 | `servicios` | Venue services (M2M with `Servicio`) |
 | `accesible` | Accessibility |
-| `gestor` | Account (Django user) that edits the venue profile and offers from «Mi espacio». Optional; one account may manage several venues. Set in the admin |
+| `gestor` | Account (Django user) that edits the venue profile and offers from «Mi espacio». Optional; one account may manage several venues. Set by the account sign-up (`/api/altas/`) or by staff in the admin |
 
 **Computed properties:**
 

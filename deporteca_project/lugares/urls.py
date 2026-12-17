@@ -8,7 +8,7 @@ from lugares.views import (
     # ¡Nuevos ViewSets importados!
     ServicioViewSet, ContactoViewSet, SugerenciaViewSet,
     TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView,
-    MiLugarViewSet, MiOfertaViewSet
+    MiLugarViewSet, MiOfertaViewSet, AltaLugarView
 )
 
 router = DefaultRouter()
@@ -35,6 +35,7 @@ router.register(r'mi-lugar', MiLugarViewSet, basename='mi-lugar')
 # Las URLs de esta aplicación se incluirán bajo un prefijo en el urls.py principal
 urlpatterns = [
     path('salud/', SaludView.as_view(), name='salud'),
+    path('altas/', AltaLugarView.as_view(), name='altas'),
     path('mi-lugar/<int:lugar_pk>/ofertas/',
          MiOfertaViewSet.as_view({'get': 'list', 'post': 'create'}), name='mi-lugar-ofertas'),
     path('mi-lugar/<int:lugar_pk>/ofertas/<int:pk>/',

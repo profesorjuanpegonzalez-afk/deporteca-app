@@ -365,6 +365,19 @@ class Lugar(models.Model):
         self.requiere_documentacion = bool(motivos)
         self.motivo_documentacion = " | ".join(motivos) if motivos else ""
         super().save(*args, **kwargs)
+        self._cerrar_solicitudes_de_alta()
+
+    def _cerrar_solicitudes_de_alta(self):
+        """Al aprobar o rechazar el lugar, su solicitud de alta deja de contar como pendiente (#33).
+
+        Así el aviso de «Solicitudes pendientes» del admin no se queda con altas ya revisadas,
+        se apruebe el lugar desde su ficha o desde la acción de las solicitudes.
+        """
+        nuevo_estado = {'approved': 'activated', 'rejected': 'rejected'}.get(self.estado_aprobacion)
+        if nuevo_estado:
+            self.solicitudes_contacto.filter(
+                tipo='alta', estado_solicitud__in=['pending', 'converted'],
+            ).update(estado_solicitud=nuevo_estado)
 
     def __str__(self):
         return self.nombre

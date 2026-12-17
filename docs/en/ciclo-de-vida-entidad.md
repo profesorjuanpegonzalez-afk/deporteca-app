@@ -10,6 +10,8 @@ How a sports organisation goes from "I want to be listed" to "I show up in the s
 ```mermaid
 flowchart TD
     A[Organisation fills in<br/>the sign-up form] -->|POST /api/contactos/| B[Contacto<br/>status: pending]
+    X[Organisation creates its account<br/>and confirms the email] -->|POST /api/altas/| C
+    X -.->|"also creates the request<br/>(linked to the venue)"| B
     B -->|post_save signal| M[Email to administrators]
     B -->|Admin: action<br/>'crear lugar pendiente'| C[Lugar<br/>status: pending<br/>no subscription]
     B -.->|estado_solicitud = converted| B
@@ -26,7 +28,8 @@ flowchart TD
 1. **Request.** The organisation fills in the sign-up form on the site (`EntityRegistrationModal.jsx`), which sends `POST /api/contactos/`. A `Contacto` is created with `tipo = alta` and `estado_solicitud = pending`. Messages from the contact page (`tipo = consulta`) don't follow this lifecycle.
 2. **Notice.** A signal (`lugares/signals.py`) emails the addresses in `ENTITY_REQUEST_NOTIFICATION_EMAILS`, or `ADMINS` if that variable is empty. In development the email is printed to the console.
 3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
-4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`.
+    **Sign-up with an account (#33).** If the organisation signs up with a manager account (`/api/auth/`, code by email) and sends `POST /api/altas/`, the venue is created at this point already: `pending`, no subscription, with that account as `gestor` and linked to its request (a `Contacto` `alta`, which still sends the email notice). No conversion is needed; go straight to step 4. The manager already sees the venue in «Mi espacio» (`/api/mi-lugar/`).
+4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`. Approving or rejecting the venue from its own page also closes its sign-up request (`activated` or `rejected`), so it no longer counts in the «Solicitudes pendientes» (pending requests) notice.
 5. **Subscription and CIF.** To make the venue visible, an administrator must also tick `suscripcion_activa` (once the payment arrives) and check that it has a `cif`. Step 4 does **not** activate the subscription: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «falta el CIF», «documentación pendiente»). The venue list has the columns *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map).
 6. **Publication.** Once `puede_publicar_contenido` is `True`, the venue appears in `busqueda-avanzada` together with its sports offers and events. Offers and events can be prepared earlier, at any step: while the venue isn't publishable, the public API doesn't show them (neither inside the venue nor in `/api/eventos/`).
 

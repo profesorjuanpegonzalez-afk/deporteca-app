@@ -5,7 +5,7 @@ La API REST está hecha con Django REST Framework y vive bajo `/api/`. Las rutas
 En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **API navegable** de DRF.
 
 !!! note "Permisos"
-    La API está **cerrada por defecto**: solo el personal (`is_staff`) con sesión de Django puede usarla, salvo las rutas marcadas como *Público*. La API pública **no crea, edita ni borra lugares**: eso se hace en el admin de Django (`/admin/`). El gestor de un lugar edita los campos seguros de su ficha en [`/api/mi-lugar/`](#mi-espacio-del-gestor-apimi-lugar).
+    La API está **cerrada por defecto**: solo el personal (`is_staff`) con sesión de Django puede usarla, salvo las rutas marcadas como *Público*. La API pública **no crea, edita ni borra lugares**: eso se hace en el admin de Django (`/admin/`). Un gestor con cuenta puede dar de alta un lugar pendiente de revisión en [`/api/altas/`](#alta-de-un-lugar-con-cuenta-apialtas). El gestor de un lugar edita los campos seguros de su ficha en [`/api/mi-lugar/`](#mi-espacio-del-gestor-apimi-lugar).
 
 ## Lugares
 
@@ -86,9 +86,28 @@ Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 - **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
 - Los correos salen con `DJANGO_EMAIL_BACKEND` (por defecto, en la consola) y enlazan a `DJANGO_FRONTEND_URL`.
 
+## Alta de un lugar con cuenta (`/api/altas/`)
+
+Con la cuenta ya confirmada (registro y código de [Cuentas de gestores](#cuentas-de-gestores-apiauth)), `POST /api/altas/` da de alta un lugar nuevo (#33). Hace falta sesión y CSRF; sin sesión, 403. Tiene el mismo límite que los formularios públicos (`DJANGO_THROTTLE_FORMULARIOS`).
+
+| Campo | Obligatorio | Notas |
+|---|---|---|
+| `nombre_contacto` | Sí | Persona de contacto (va a la solicitud) |
+| `entidad` | Sí | Nombre del lugar |
+| `cif` | Sí | Se guarda en mayúsculas |
+| `tipo` | No | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` (por defecto) |
+| `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `direccion` | No | |
+| `provincia`, `comunidad_autonoma` | No | Ids. Con provincia, la comunidad sale de ella |
+| `latitud`, `longitud` | No | Las dos o ninguna |
+| `deportes` | No | Lista de ids (máx. 30): una oferta por deporte |
+
+- Crea el `Lugar` en `pending`, sin suscripción, con `gestor` = la cuenta y `email` = su correo. No sale en el mapa ni en la búsqueda hasta que el personal lo active.
+- Crea también la solicitud de siempre (`Contacto` con `tipo = alta`, enlazada al lugar), así que el aviso del admin y el correo al personal siguen igual.
+- Responde 201 con el lugar como en `/api/mi-lugar/{id}/`. Los campos del personal (`estado_aprobacion`, `suscripcion_activa`, `gestor`…) se ignoran si llegan.
+
 ## «Mi espacio» del gestor (`/api/mi-lugar/`)
 
-El gestor de un lugar (campo `gestor`, se asigna en el admin) mantiene su ficha y sus ofertas (#72). Hace falta sesión (ver [Cuentas de gestores](#cuentas-de-gestores-apiauth)) y CSRF en cada `PATCH`/`POST`/`DELETE`.
+El gestor de un lugar (campo `gestor`: lo pone el alta con cuenta o el personal en el admin) mantiene su ficha y sus ofertas (#72). Hace falta sesión (ver [Cuentas de gestores](#cuentas-de-gestores-apiauth)) y CSRF en cada `PATCH`/`POST`/`DELETE`.
 
 | Método | Ruta | Descripción |
 |---|---|---|

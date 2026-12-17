@@ -8,7 +8,7 @@ The REST API is built with Django REST Framework and lives under `/api/`. Routes
 In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **browsable API**.
 
 !!! note "Permissions"
-    The API is **closed by default**: only staff (`is_staff`) with a Django session can use it, except for routes marked *Public*. The public API **doesn't create, edit or delete venues**: that happens in the Django admin (`/admin/`). A venue's manager edits the safe fields of its profile through [`/api/mi-lugar/`](#managers-mi-espacio-apimi-lugar).
+    The API is **closed by default**: only staff (`is_staff`) with a Django session can use it, except for routes marked *Public*. The public API **doesn't create, edit or delete venues**: that happens in the Django admin (`/admin/`). A manager with an account can register a venue pending review at [`/api/altas/`](#venue-sign-up-with-an-account-apialtas). A venue's manager edits the safe fields of its profile through [`/api/mi-lugar/`](#managers-mi-espacio-apimi-lugar).
 
 ## Venues (`lugares`)
 
@@ -89,9 +89,28 @@ Every route starts with `/api/auth/browser/v1`. The main ones:
 - **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
 - Emails go out through `DJANGO_EMAIL_BACKEND` (the console by default) and link to `DJANGO_FRONTEND_URL`.
 
+## Venue sign-up with an account (`/api/altas/`)
+
+Once the account is confirmed (sign-up and code from [Venue manager accounts](#venue-manager-accounts-apiauth)), `POST /api/altas/` registers a new venue (#33). A session and CSRF are required; without a session, 403. It shares the public forms' rate limit (`DJANGO_THROTTLE_FORMULARIOS`).
+
+| Field | Required | Notes |
+|---|---|---|
+| `nombre_contacto` | Yes | Contact person (goes into the request) |
+| `entidad` | Yes | Venue name |
+| `cif` | Yes | Stored in upper case |
+| `tipo` | No | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` (default) |
+| `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `direccion` | No | |
+| `provincia`, `comunidad_autonoma` | No | Ids. With a province, the region comes from it |
+| `latitud`, `longitud` | No | Both or neither |
+| `deportes` | No | List of ids (max. 30): one offer per sport |
+
+- Creates the `Lugar` as `pending`, without subscription, with `gestor` = the account and `email` = its address. It doesn't show on the map or in search until staff activate it.
+- Also creates the usual request (`Contacto` with `tipo = alta`, linked to the venue), so the admin notice and the email to staff work as before.
+- Returns 201 with the venue as in `/api/mi-lugar/{id}/`. Staff-only fields (`estado_aprobacion`, `suscripcion_activa`, `gestor`…) are ignored if sent.
+
 ## Manager's «Mi espacio» (`/api/mi-lugar/`)
 
-A venue's manager (the `gestor` field, set in the admin) maintains its profile and offers (#72). A session is required (see [Venue manager accounts](#venue-manager-accounts-apiauth)), plus CSRF on every `PATCH`/`POST`/`DELETE`.
+A venue's manager (the `gestor` field: set by the account sign-up or by staff in the admin) maintains its profile and offers (#72). A session is required (see [Venue manager accounts](#venue-manager-accounts-apiauth)), plus CSRF on every `PATCH`/`POST`/`DELETE`.
 
 | Method | Path | Description |
 |---|---|---|
