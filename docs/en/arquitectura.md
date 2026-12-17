@@ -62,6 +62,7 @@ Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12
 | Create, edit and delete venues, catalogues and logos | **Django admin** (`/admin/`) | Django |
 | Contact form / organisation sign-up | **Django** (`/api/contactos/`) | Django admin |
 | Suggest a place | **Django** (`/api/sugerencias/`) | Django admin |
+| Articles (draft / published) | **Django admin** (`/admin/`) | Django (`/api/articulos/`, published only) |
 
 ## External services
 
