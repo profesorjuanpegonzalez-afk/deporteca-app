@@ -36,7 +36,9 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 | `q` | texto | Busca en nombre, descripción y dirección. Ordena por relevancia |
 | `provincia_id`, `comunidad_autonoma_id` | id | Ubicación |
 | `tipo_lugar` | texto | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino) |
+| `accesible` | `true` | Solo lugares accesibles |
+| `servicio_id` | id | Solo lugares con ese servicio de la instalación (`/api/servicios/`: vestuarios, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Filtros de eventos |
 | `latitud`, `longitud` | número | Punto de partida: ordena por distancia (los verificados siguen primero; los lugares sin coordenadas, al final) y rellena `distance_from_query_point` (km) en cada lugar |
 | `radio_km` | número | Con `latitud` y `longitud`: solo lugares dentro del radio. Sin punto de partida, o si es 0 o negativo, se ignora |

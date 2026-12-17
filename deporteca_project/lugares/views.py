@@ -174,6 +174,8 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         con_eventos = request.query_params.get('con_eventos', 'false').lower() == 'true'
         sin_eventos = request.query_params.get('sin_eventos', 'false').lower() == 'true'
         tipo_lugar = request.query_params.get('tipo_lugar')
+        servicio_id = parse_int(request.query_params.get('servicio_id'))
+        accesible = request.query_params.get('accesible', 'false').lower() == 'true'
         latitud = request.query_params.get('latitud')
         longitud = request.query_params.get('longitud')
         radio_km = request.query_params.get('radio_km')
@@ -205,23 +207,31 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         if tipo_lugar:
             qs = qs.filter(tipo=tipo_lugar)
 
-        # Filtros exactos de oferta deportiva (interseccion estricta)
-        if deporte_id:
-            qs = qs.filter(ofertas_deportivas__deporte_id=deporte_id)
-        if sexo_id:
-            qs = qs.filter(ofertas_deportivas__sexo_permitido_id=sexo_id)
-        if categoria_edad_id:
-            qs = qs.filter(ofertas_deportivas__categoria_edad_id=categoria_edad_id)
+        # Perfil del lugar (#43): accesible y servicios de la instalación (vestuarios, parking…).
+        if accesible:
+            qs = qs.filter(accesible=True)
+        if servicio_id:
+            qs = qs.filter(servicios__id=servicio_id)
+
+        # Filtros de la oferta deportiva (#43): todos en un solo filter() para que los cumpla una
+        # misma oferta. Con un filter() por campo, Django une la tabla una vez por filtro y un lugar
+        # con «fútbol masculino» y «baloncesto femenino» salía al buscar «fútbol femenino».
+        filtros_oferta = {
+            'deporte_id': deporte_id,
+            'sexo_permitido_id': sexo_id,
+            'categoria_edad_id': categoria_edad_id,
+            'tipo_competicion_id': tipo_competicion_id,
+            'tipo_servicio_id': tipo_servicio_oferta_id,
+        }
+        filtros_oferta = {f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items() if valor}
+        if filtros_oferta:
+            qs = qs.filter(**filtros_oferta)
         if tipo_evento_id:
             qs = qs.filter(eventos__tipo_evento_id=tipo_evento_id)
         if con_eventos:
             qs = qs.filter(eventos__isnull=False)
         if sin_eventos and not con_eventos:
             qs = qs.filter(eventos__isnull=True)
-        if tipo_competicion_id:
-            qs = qs.filter(ofertas_deportivas__tipo_competicion_id=tipo_competicion_id)
-        if tipo_servicio_oferta_id:
-            qs = qs.filter(ofertas_deportivas__tipo_servicio_id=tipo_servicio_oferta_id)
 
         # Los verificados primero (#39); dentro de cada grupo, relevancia del texto y nombre.
         qs = qs.con_verificado().distinct()

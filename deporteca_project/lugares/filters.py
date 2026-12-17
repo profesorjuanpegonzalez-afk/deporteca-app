@@ -64,6 +64,17 @@ class LugarFilter(django_filters.FilterSet):
         help_text="Filtra lugares por el ID del tipo de servicio deportivo. Ej: /api/lugares/?tipo_servicio_oferta_id=1"
     )
 
+    # Perfil del lugar (#43)
+    accesible = django_filters.BooleanFilter(
+        field_name='accesible',
+        help_text="Solo lugares accesibles. Ej: /api/lugares/?accesible=true"
+    )
+    servicio_id = django_filters.NumberFilter(
+        field_name='servicios__id',
+        distinct=True,
+        help_text="Filtra lugares por el ID de un servicio de la instalación (vestuarios, parking…). Ej: /api/lugares/?servicio_id=1"
+    )
+
     # Filtros para la ubicación (sin cambios)
     latitud = django_filters.NumberFilter(
         method='filter_by_radius',
@@ -95,6 +106,7 @@ class LugarFilter(django_filters.FilterSet):
         fields = [
             'nombre', 'provincia', 'provincia_id', 'comunidad_autonoma', 'comunidad_autonoma_id',
             'deporte_id', 'sexo_id', 'categoria_edad_id', 'tipo_competicion_id', 'tipo_servicio_oferta_id',
+            'accesible', 'servicio_id',
             'latitud', 'longitud', 'radio_km', 'address_query',
             'tipo_evento_id', # Añadir el nuevo filtro aquí
         ]

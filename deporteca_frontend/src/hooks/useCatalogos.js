@@ -16,6 +16,8 @@ export default function useCatalogos() {
         tipoCompeticionOptions: [],
         tiposLugar: [],
         tiposServicio: [],
+        // Servicios de la instalación (vestuarios, parking…), no de la oferta deportiva.
+        serviciosLugar: [],
     });
 
     useEffect(() => {
@@ -31,6 +33,7 @@ export default function useCatalogos() {
                     'tipos-competicion',
                     'tipos-servicio-oferta',
                     'lugares/tipos-lugar',
+                    'servicios',
                 ];
 
                 const responses = await Promise.all(
@@ -52,6 +55,7 @@ export default function useCatalogos() {
                     tiposCompeticionData,
                     tiposServicioData,
                     tiposLugarData,
+                    serviciosData,
                 ] = await Promise.all(responses.map(r => r.json()));
 
                 setCatalogos({
@@ -68,6 +72,7 @@ export default function useCatalogos() {
                     tipoCompeticionOptions: tiposCompeticionData || [],
                     tiposServicio: tiposServicioData || [],
                     tiposLugar: tiposLugarData || [],
+                    serviciosLugar: serviciosData || [],
                 });
             } catch (e) {
                 console.error('Error cargando catálogos backend:', e);
