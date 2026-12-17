@@ -11,7 +11,7 @@ En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **
 
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
-| GET | `/api/lugares/` | Público | Listado con filtros (`LugarFilter`), los verificados primero. El público solo recibe lugares **publicables** y sin datos internos (CIF, estado de aprobación, cuota y su fecha, documentación), pero sí `verificado` (`true`/`false`); el personal lo ve todo |
+| GET | `/api/lugares/` | Público | Listado con filtros (`LugarFilter`), los verificados primero. El público solo recibe lugares **publicables** y sin datos internos (CIF, estado de aprobación, cuota y su fecha, documentación), pero sí `verificado` (`true`/`false`). Si no está verificado, `telefono`, `email` y `web` llegan a `null` (contacto directo solo en verificados, #38); el personal lo ve todo |
 | GET | `/api/lugares/{id}/` | Público | Detalle de un lugar (404 si no es publicable, salvo para el personal) |
 | GET | `/api/lugares/busqueda-avanzada/` | Público | **Búsqueda principal** (ver abajo) |
 | GET | `/api/lugares/tipos-lugar/` | Público | Valores posibles de `tipo` |

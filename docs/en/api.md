@@ -14,7 +14,7 @@ In development, open `http://127.0.0.1:8000/api/` in a browser to use DRF's **br
 
 | Method | Path | Permission | Description |
 |---|---|---|---|
-| GET | `/api/lugares/` | Public | List with filters (`LugarFilter`), verified venues first. The public only gets **publishable** venues, without internal data (CIF, approval state, fee and its date, documentation), but with `verificado` (`true`/`false`); staff see everything |
+| GET | `/api/lugares/` | Public | List with filters (`LugarFilter`), verified venues first. The public only gets **publishable** venues, without internal data (CIF, approval state, fee and its date, documentation), but with `verificado` (`true`/`false`). If it isn't verified, `telefono`, `email` and `web` come back as `null` (direct contact only for verified venues, #38); staff see everything |
 | GET | `/api/lugares/{id}/` | Public | Venue detail (404 if not publishable, except for staff) |
 | GET | `/api/lugares/busqueda-avanzada/` | Public | **Main search** (see below) |
 | GET | `/api/lugares/tipos-lugar/` | Public | Possible `tipo` values |
