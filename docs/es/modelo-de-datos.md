@@ -96,6 +96,8 @@ El listado va del más reciente al más antiguo (`fecha`, luego `creado`).
 
 **En el admin** (*Lugares → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado y fecha y se busca por título, resumen o contenido.
 
+**En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, fecha, título y resumen.
+
 ## Catálogos
 
 Tablas pequeñas con los valores de los filtros. Se gestionan en el Django admin y se cargan con `python manage.py seed_catalogos`:
