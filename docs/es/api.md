@@ -21,7 +21,7 @@ En desarrollo, abre `http://127.0.0.1:8000/api/` en el navegador para usar la **
 | POST | `/api/lugares/{id}/aprobar/` | Admin | → `approved` |
 | POST | `/api/lugares/{id}/rechazar/` | Admin | → `rejected` |
 | POST | `/api/lugares/{id}/inactivar/` | Admin | → `inactive` |
-| GET | `/api/lugares/estadisticas-busqueda/` | Admin | Estadísticas de `SearchLog` |
+| GET | `/api/lugares/estadisticas-busqueda/` | Admin | Estadísticas de `SearchLog`, con filtros y agrupación (ver abajo) |
 
 ### `busqueda-avanzada`
 
@@ -44,6 +44,19 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 | `radio_km` | número | Con `latitud` y `longitud`: solo lugares dentro del radio. Sin punto de partida, o si es 0 o negativo, se ignora |
 | `page`, `page_size` | número | Paginación (`page_size` máx. 100, por defecto 20) |
 | `include_not_publishable` | `true` | Incluir no publicables (solo tiene efecto para admin) |
+
+Cada búsqueda (solo la primera página: «Cargar más» no vuelve a contar) se guarda en [`SearchLog`](modelo-de-datos.md#analitica-searchlog) para las estadísticas, sin datos de quién busca.
+
+### `estadisticas-busqueda`
+
+Solo personal. Cuenta las búsquedas guardadas (#60). Admite los mismos filtros que la búsqueda, en cualquier combinación: `provincia_id`, `comunidad_autonoma_id`, `deporte_id`, `tipo_lugar`, `tipo_servicio_oferta_id`, `sexo_id` (género), `categoria_edad_id`, `tipo_competicion_id`, y además `desde` / `hasta` (fechas `AAAA-MM-DD`, incluidas). Un valor no válido responde 400.
+
+- Siempre: `total_busquedas`, los 10 valores más buscados de cada filtro (`top_provincias`, `top_deportes`, `top_tipos_lugar`, `top_tipos_servicio`, `top_categorias_edad`, `top_generos`), `top_queries` (texto buscado) y `serie_diaria`.
+- Con `agrupar_por` (lista separada por comas de `provincia`, `comunidad_autonoma`, `deporte`, `tipo_lugar`, `tipo_servicio`, `genero`, `categoria_edad`, `tipo_competicion`, `dia`): `agrupado`, una fila por combinación con el id (o la clave), el `…_nombre` y el `total`, de más a menos. `null` = búsquedas sin ese filtro.
+
+```text
+GET /api/lugares/estadisticas-busqueda/?deporte_id=3&desde=2026-12-01&agrupar_por=provincia,genero
+```
 
 ## Catálogos (solo lectura)
 
