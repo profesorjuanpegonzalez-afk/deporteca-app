@@ -47,6 +47,8 @@ These are two separate ideas (#36):
 
 On the site, a verified venue has a **green border** and a «Verificado» label on its results card and its profile page, and its profile shows **direct contact**: phone, email and website (#38). For an unverified venue the public API returns those three fields empty (`null`), so they can't be seen on the site or through the API; the address and social links are still shown. Staff (in the API) and the manager (in «Mi espacio») still see and edit that data; the «Mi espacio» preview notes that it isn't published until the venue is verified.
 
+An unverified venue's page is a **basic profile** (#40): name, logo, type, description, address, social links, map and offers, without the label or direct contact. At the bottom it has a «¿Gestionas este lugar?» (do you manage this venue?) box inviting its manager to write from the Contact page (subject already filled in, «Gestiono «name»») or to create an account. Administrators assign the venue to that account by setting its **gestor** (manager) in the admin; claiming the profile from the site will come with #57. With the default settings only verified venues are shown, so the basic profile and the invitation are only seen with `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`.
+
 Which venues appear on the map and in the search is decided by the `DEPORTECA_MOSTRAR_NO_VERIFICADOS` environment variable:
 
 | Value | Shown on the map | For users |
