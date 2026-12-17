@@ -25,7 +25,7 @@ from .serializers import (
     TipoEventoSerializer, EventoSerializer,
     ServicioSerializer, ContactoSerializer, SugerenciaSerializer,
     TipoCompeticionSerializer, TipoServicioOfertaSerializer,
-    MiLugarSerializer, MiOfertaSerializer
+    MiLugarSerializer, MiOfertaSerializer, AltaLugarSerializer
 )
 from .filters import LugarFilter
 
@@ -519,3 +519,19 @@ class MiOfertaViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(lugar=self.get_lugar())
+
+
+class AltaLugarView(APIView):
+    """Alta de un lugar nuevo por su gestor (#33). Ruta propia y limitada, no un POST en /api/lugares/.
+
+    Hace falta la sesión de una cuenta con el correo confirmado (registro en /api/auth/). El lugar
+    queda pendiente de revisión, oculto en el mapa y en la búsqueda, hasta que el personal lo active.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_scope = 'formularios'
+
+    def post(self, request):
+        serializer = AltaLugarSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        lugar = serializer.save()
+        return Response(MiLugarSerializer(lugar, context={'request': request}).data, status=status.HTTP_201_CREATED)

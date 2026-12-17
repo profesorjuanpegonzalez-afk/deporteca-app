@@ -12,7 +12,7 @@ from .models import (
     ComunidadAutonoma, Provincia, OfertaDeportiva,
     TipoEvento, Evento, # Modelos de eventos
     Servicio, Contacto, Sugerencia,
-    TipoCompeticion, TipoServicioOferta
+    TipoCompeticion, TipoServicioOferta, TIPO_LUGAR_CHOICES
 )
 
 # Serializadores para los modelos de apoyo
@@ -324,3 +324,108 @@ class MiOfertaSerializer(serializers.ModelSerializer):
             return super().update(instance, validated_data)
         except DjangoValidationError as error:
             raise _como_error_de_api(error)
+
+
+class AltaLugarSerializer(serializers.Serializer):
+    """Alta de un lugar por su gestor, ya con la cuenta confirmada (#33).
+
+    Crea el lugar pendiente de revisión con ese gestor, sus ofertas (un deporte cada una) y la
+    solicitud de alta que el personal ve en el admin. El lugar no sale en el mapa hasta que el
+    personal lo active.
+    """
+    nombre_contacto = serializers.CharField(max_length=100)
+    entidad = serializers.CharField(max_length=200)
+    cif = serializers.CharField(max_length=20)
+    tipo = serializers.ChoiceField(choices=TIPO_LUGAR_CHOICES, default='otro')
+    descripcion = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    telefono = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    web = serializers.URLField(max_length=200, required=False, allow_blank=True)
+    instagram_link = serializers.URLField(max_length=200, required=False, allow_blank=True)
+    x_link = serializers.URLField(max_length=200, required=False, allow_blank=True)
+    direccion = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    comunidad_autonoma = serializers.PrimaryKeyRelatedField(
+        queryset=ComunidadAutonoma.objects.all(), required=False, allow_null=True)
+    provincia = serializers.PrimaryKeyRelatedField(queryset=Provincia.objects.all(), required=False, allow_null=True)
+    latitud = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                       min_value=-90, max_value=90)
+    longitud = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                        min_value=-180, max_value=180)
+    deportes = serializers.PrimaryKeyRelatedField(
+        queryset=Deporte.objects.all(), many=True, required=False)
+
+    def validate_deportes(self, deportes):
+        if len(deportes) > 30:
+            raise serializers.ValidationError('Como mucho 30 deportes en el alta.')
+        return deportes
+
+    def validate_cif(self, cif):
+        cif = cif.strip().upper()
+        if not cif:
+            raise serializers.ValidationError('El CIF es obligatorio.')
+        return cif
+
+    def validate(self, datos):
+        provincia = datos.get('provincia')
+        comunidad = datos.get('comunidad_autonoma')
+        if provincia:
+            if comunidad and provincia.comunidad_autonoma_id != comunidad.id:
+                raise serializers.ValidationError({'provincia': 'La provincia no es de esa comunidad autónoma.'})
+            datos['comunidad_autonoma'] = provincia.comunidad_autonoma
+        if (datos.get('latitud') is None) != (datos.get('longitud') is None):
+            raise serializers.ValidationError({'latitud': 'Hacen falta latitud y longitud, o ninguna.'})
+        return datos
+
+    def create(self, datos):
+        from django.db import transaction
+        usuario = self.context['request'].user
+        deportes = datos.pop('deportes', [])
+        nombre_contacto = datos.pop('nombre_contacto')
+
+        def texto(campo):
+            return (datos.get(campo) or '').strip() or None
+
+        with transaction.atomic():
+            lugar = Lugar.objects.create(
+                nombre=datos['entidad'].strip(),
+                cif=datos['cif'],
+                tipo=datos['tipo'],
+                estado_aprobacion='pending',
+                suscripcion_activa=False,
+                gestor=usuario,
+                email=usuario.email,
+                descripcion=texto('descripcion'),
+                telefono=texto('telefono'),
+                web=texto('web'),
+                instagram_link=texto('instagram_link'),
+                x_link=texto('x_link'),
+                direccion=texto('direccion'),
+                comunidad_autonoma=datos.get('comunidad_autonoma'),
+                provincia=datos.get('provincia'),
+                latitud=datos.get('latitud'),
+                longitud=datos.get('longitud'),
+            )
+            for deporte in dict.fromkeys(deportes):
+                OfertaDeportiva.objects.create(lugar=lugar, deporte=deporte)
+            # La solicitud de siempre: aviso en el admin y correo al personal (#34).
+            Contacto.objects.create(
+                tipo='alta',
+                name=nombre_contacto,
+                email=usuario.email,
+                entidad=lugar.nombre,
+                cif=lugar.cif,
+                telefono=lugar.telefono,
+                web=lugar.web,
+                instagram_link=lugar.instagram_link,
+                x_link=lugar.x_link,
+                tipo_lugar=lugar.tipo,
+                comunidad_autonoma=lugar.comunidad_autonoma,
+                provincia=lugar.provincia,
+                direccion=lugar.direccion,
+                latitud=lugar.latitud,
+                longitud=lugar.longitud,
+                presentacion=(lugar.descripcion or '')[:200] or None,
+                subject=f'Alta de entidad: {lugar.nombre}'[:200],
+                message='Alta desde la web con cuenta de gestor. El lugar ya está creado y pendiente de revisión.',
+                lugar_vinculado=lugar,
+            )
+        return lugar

@@ -812,3 +812,152 @@ class MiLugarTests(APITestCase):
         self.assertEqual(self.client.delete(mia).status_code, 404)
         self.assertEqual(self.client.delete(f'{base}{self.oferta_ajena.id}/').status_code, 404)
         self.assertTrue(OfertaDeportiva.objects.filter(pk=self.oferta_ajena.id, activa=True).exists())
+
+
+@override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['personal@example.org'])
+class AltaConCuentaTests(APITestCase):
+    """El alta crea un lugar pendiente con su gestor y la solicitud de siempre (#33)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .models import ComunidadAutonoma, Provincia
+        User = get_user_model()
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.madrid = ComunidadAutonoma.objects.create(nombre='Comunidad de Madrid')
+        cls.prov_madrid = Provincia.objects.create(nombre='Madrid', comunidad_autonoma=cls.madrid)
+        cls.otra_ca = ComunidadAutonoma.objects.create(nombre='Galicia')
+        cls.futbol = Deporte.objects.create(nombre='Fútbol')
+        cls.natacion = Deporte.objects.create(nombre='Natación')
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def datos(self, **cambios):
+        datos = {
+            'nombre_contacto': 'Ana', 'entidad': 'Club Nuevo', 'cif': 'b12345678', 'tipo': 'club_asociacion',
+            'telefono': '600000000', 'direccion': 'Calle Mayor 1, Madrid', 'provincia': self.prov_madrid.id,
+            'latitud': '40.416775', 'longitud': '-3.703790', 'descripcion': 'Club de barrio',
+            'deportes': [self.futbol.id, self.natacion.id, self.futbol.id],
+        }
+        datos.update(cambios)
+        return datos
+
+    def test_anonimo_recibe_403(self):
+        self.assertEqual(self.client.post('/api/altas/', self.datos(), format='json').status_code, 403)
+        self.assertFalse(Lugar.objects.exists())
+
+    def test_alta_crea_lugar_pendiente_con_gestor(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.post('/api/altas/', self.datos(), format='json')
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        lugar = Lugar.objects.get()
+        self.assertEqual(respuesta.json()['id'], lugar.id)
+        self.assertEqual(lugar.gestor, self.gestora)
+        self.assertEqual(lugar.estado_aprobacion, 'pending')
+        self.assertFalse(lugar.suscripcion_activa)
+        self.assertEqual(lugar.cif, 'B12345678')
+        self.assertEqual(lugar.email, 'gestora@example.org')
+        self.assertEqual(lugar.comunidad_autonoma, self.madrid)  # sale de la provincia
+        self.assertEqual(sorted(o.deporte.nombre for o in lugar.ofertas_deportivas.all()), ['Fútbol', 'Natación'])
+
+        # La solicitud de siempre, enlazada, con aviso en el admin y por correo
+        contacto = Contacto.objects.get()
+        self.assertEqual((contacto.tipo, contacto.estado_solicitud), ('alta', 'pending'))
+        self.assertEqual(contacto.lugar_vinculado, lugar)
+        self.assertEqual(contacto.name, 'Ana')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Club Nuevo', mail.outbox[0].subject)
+
+        # Aparece en «Mi espacio» del gestor
+        self.assertEqual([l['id'] for l in self.client.get('/api/mi-lugar/').json()], [lugar.id])
+
+    def test_no_sale_en_el_mapa_ni_en_la_busqueda(self):
+        self.client.force_authenticate(self.gestora)
+        self.client.post('/api/altas/', self.datos(), format='json')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get('/api/lugares/').json(), [])
+        self.assertEqual(self.client.get('/api/lugares/busqueda-avanzada/').json()['count'], 0)
+
+    def test_al_aprobar_la_solicitud_deja_de_estar_pendiente(self):
+        self.client.force_authenticate(self.gestora)
+        self.client.post('/api/altas/', self.datos(), format='json')
+        lugar = Lugar.objects.get()
+        lugar.estado_aprobacion = 'approved'
+        lugar.save()
+        self.assertEqual(Contacto.objects.get().estado_solicitud, 'activated')
+
+    def test_activar_desde_la_solicitud(self):
+        staff = get_user_model().objects.create_superuser('personal', 'p@example.org', 'x')
+        self.client.force_authenticate(self.gestora)
+        self.client.post('/api/altas/', self.datos(), format='json')
+        self.client.force_authenticate(None)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
+        contacto = Contacto.objects.get()
+        self.client.post('/admin/lugares/contacto/', {
+            'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
+        })
+        contacto.refresh_from_db()
+        self.assertEqual(contacto.estado_solicitud, 'activated')
+        self.assertEqual(Lugar.objects.get().estado_aprobacion, 'approved')
+        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 0)
+
+    def test_validacion(self):
+        self.client.force_authenticate(self.gestora)
+        casos = {
+            'sin cif': self.datos(cif='  '),
+            'sin entidad': self.datos(entidad=''),
+            'provincia de otra comunidad': self.datos(comunidad_autonoma=self.otra_ca.id),
+            'solo latitud': self.datos(longitud=None),
+            'deporte inexistente': self.datos(deportes=[999999]),
+            'web no válida': self.datos(web='no es una web'),
+        }
+        for nombre, datos in casos.items():
+            with self.subTest(nombre):
+                self.assertEqual(self.client.post('/api/altas/', datos, format='json').status_code, 400)
+        self.assertFalse(Lugar.objects.exists())
+        self.assertFalse(Contacto.objects.exists())
+
+    def test_no_se_pueden_fijar_campos_del_personal(self):
+        self.client.force_authenticate(self.gestora)
+        otra = get_user_model().objects.create_user('otra', 'otra@example.org', 'x')
+        self.client.post('/api/altas/', self.datos(estado_aprobacion='approved', suscripcion_activa=True,
+                                                   gestor=otra.id), format='json')
+        lugar = Lugar.objects.get()
+        self.assertEqual(lugar.estado_aprobacion, 'pending')
+        self.assertFalse(lugar.suscripcion_activa)
+        self.assertEqual(lugar.gestor, self.gestora)
+
+    def test_limite_de_altas(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        self.client.force_authenticate(self.gestora)
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {'formularios': '2/hour'}):
+            codigos = [self.client.post('/api/altas/', self.datos(entidad=f'Club {i}', cif=f'B0000000{i}'),
+                                        format='json').status_code for i in range(3)]
+        self.assertEqual(codigos, [201, 201, status.HTTP_429_TOO_MANY_REQUESTS])
+
+
+class AltaDePrincipioAFinTests(TestCase):
+    """Registro → código del correo → alta, con la sesión real de allauth (#33)."""
+
+    base, email, clave = CuentasTests.base, CuentasTests.email, CuentasTests.clave
+    setUp, _post, _codigo = CuentasTests.setUp, CuentasTests._post, CuentasTests._codigo
+
+    def test_registro_y_alta(self):
+        import json
+        alta = {'nombre_contacto': 'Ana', 'entidad': 'Club Real', 'cif': 'B87654321'}
+        self._post('/auth/signup', {'email': self.email, 'password': self.clave})
+
+        # Sin confirmar el correo no hay sesión, así que tampoco alta
+        sin_confirmar = self.client.post('/api/altas/', json.dumps(alta), content_type='application/json')
+        self.assertEqual(sin_confirmar.status_code, 403)
+        self.assertFalse(Lugar.objects.exists())
+
+        self._post('/auth/email/verify', {'key': self._codigo()})
+        respuesta = self.client.post('/api/altas/', json.dumps(alta), content_type='application/json')
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        lugar = Lugar.objects.get()
+        self.assertEqual(lugar.gestor.email, self.email)
+        self.assertEqual(lugar.estado_aprobacion, 'pending')
+        self.assertEqual(Contacto.objects.get().lugar_vinculado, lugar)
