@@ -60,6 +60,15 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `/api/eventos/` | Events |
 | `/api/servicios/` | Services. Public read; write is Admin only |
 
+## Articles (read-only)
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/api/articulos/` | Public | Published articles, newest first. Without `contenido` |
+| GET | `/api/articulos/{slug}/` | Public | One published article, with `contenido` |
+
+Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `fecha`, `tipo` (`propio` = own or `externo` = external) and `url_externa` (empty for own articles). Drafts never come out of the API, not even for staff (they answer 404); they're reviewed in the admin. See the [`Articulo`](modelo-de-datos.md#articulo-article) model.
+
 ## Public forms (`POST` only)
 
 | Path | Creates |

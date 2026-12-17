@@ -78,6 +78,25 @@ A venue's events (tournaments, open days, etc.): `titulo`, `tipo_evento`, `descr
 | `ContactoPendiente` | Proxy of `Contacto` showing only pending requests in the admin | — |
 | `Sugerencia` | A user suggests a missing place: `name`, `address`, `description` | `POST /api/sugerencias/` |
 
+## `Articulo` (article)
+
+Sport, health and training news (#26). One model for both kinds:
+
+- **Own**: has `contenido` and is read inside the site.
+- **External**: has `url_externa` and opens in a new tab.
+
+**Exactly one** of the two must be filled in: the model validates it on save and the database enforces it too (constraint `articulo_propio_o_externo`).
+
+| Field | Purpose |
+|---|---|
+| `titulo`, `resumen`, `imagen`, `fecha` | What the list shows. `resumen`: max. 300 characters; `imagen` optional; `fecha` defaults to today |
+| `slug` | Last part of the address (`/api/articulos/{slug}/`). Left empty, it's built from the title and kept unique (`-2`, `-3`…) |
+| `contenido` / `url_externa` | Own article or external link (one of the two) |
+| `estado` | `borrador` (draft, default) or `publicado` (published). The public only sees published ones (`Articulo.objects.publicados()`) |
+| `creado`, `actualizado` | Automatic timestamps |
+
+The list goes from newest to oldest (`fecha`, then `creado`).
+
 ## Catalogues
 
 Small tables holding the filter values. Managed in the Django admin and loaded with `python manage.py seed_catalogos`:

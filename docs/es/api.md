@@ -57,6 +57,15 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 | `/api/eventos/` | Eventos |
 | `/api/servicios/` | Servicios. Lectura pública; escritura solo Admin |
 
+## Artículos (solo lectura)
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `/api/articulos/` | Público | Artículos publicados, del más reciente al más antiguo. Sin `contenido` |
+| GET | `/api/articulos/{slug}/` | Público | Un artículo publicado, con `contenido` |
+
+Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), `fecha`, `tipo` (`propio` o `externo`) y `url_externa` (vacía en los propios). Los borradores no salen nunca por la API, tampoco para el personal (responden 404); se revisan en el admin. Ver el modelo [`Articulo`](modelo-de-datos.md#articulo).
+
 ## Formularios públicos (solo `POST`)
 
 | Ruta | Crea |

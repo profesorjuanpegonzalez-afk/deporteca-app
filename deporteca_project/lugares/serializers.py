@@ -12,8 +12,30 @@ from .models import (
     ComunidadAutonoma, Provincia, OfertaDeportiva,
     TipoEvento, Evento, # Modelos de eventos
     Servicio, Contacto, Sugerencia,
-    TipoCompeticion, TipoServicioOferta, TIPO_LUGAR_CHOICES
+    TipoCompeticion, TipoServicioOferta, TIPO_LUGAR_CHOICES,
+    Articulo,
 )
+
+
+class ArticuloListaSerializer(serializers.ModelSerializer):
+    """Artículo en el listado público (#27): sin el texto completo."""
+    tipo = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Articulo
+        fields = ['id', 'slug', 'titulo', 'resumen', 'imagen', 'fecha', 'tipo', 'url_externa']
+        read_only_fields = fields
+
+    def get_tipo(self, obj):
+        return 'externo' if obj.es_externo else 'propio'
+
+
+class ArticuloSerializer(ArticuloListaSerializer):
+    """Artículo completo (#27): añade el contenido de los artículos propios."""
+
+    class Meta(ArticuloListaSerializer.Meta):
+        fields = ArticuloListaSerializer.Meta.fields + ['contenido']
+        read_only_fields = fields
 
 # Serializadores para los modelos de apoyo
 class DeporteSerializer(serializers.ModelSerializer):

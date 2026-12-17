@@ -75,6 +75,25 @@ Eventos de un lugar (torneos, jornadas, etc.): `titulo`, `tipo_evento`, `descrip
 | `ContactoPendiente` | Proxy de `Contacto` para ver solo las pendientes en el admin | — |
 | `Sugerencia` | Un usuario sugiere un lugar que no está: `name`, `address`, `description` | `POST /api/sugerencias/` |
 
+## `Articulo`
+
+Noticias de deporte, salud y entrenamiento (#26). Un solo modelo para los dos tipos:
+
+- **Propio**: tiene `contenido` y se lee dentro de la web.
+- **Externo**: tiene `url_externa` y se abre en otra pestaña.
+
+Hay que rellenar **exactamente uno** de los dos: el modelo lo valida al guardar y la base de datos lo impide también (restricción `articulo_propio_o_externo`).
+
+| Campo | Para qué |
+|---|---|
+| `titulo`, `resumen`, `imagen`, `fecha` | Lo que se ve en el listado. `resumen`: máx. 300 caracteres; `imagen` opcional; `fecha` por defecto hoy |
+| `slug` | Parte final de la dirección (`/api/articulos/{slug}/`). Si se deja vacío se genera del título y no se repite (`-2`, `-3`…) |
+| `contenido` / `url_externa` | Artículo propio o enlace externo (uno de los dos) |
+| `estado` | `borrador` (por defecto) o `publicado`. El público solo ve los publicados (`Articulo.objects.publicados()`) |
+| `creado`, `actualizado` | Fechas automáticas |
+
+El listado va del más reciente al más antiguo (`fecha`, luego `creado`).
+
 ## Catálogos
 
 Tablas pequeñas con los valores de los filtros. Se gestionan en el Django admin y se cargan con `python manage.py seed_catalogos`:
