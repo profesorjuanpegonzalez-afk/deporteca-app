@@ -59,6 +59,7 @@ Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 | Crear, editar y borrar lugares, catálogos y logos | **Django admin** (`/admin/`) | Django |
 | Formulario de contacto / alta de entidad | **Django** (`/api/contactos/`) | Django admin |
 | Sugerir un lugar | **Django** (`/api/sugerencias/`) | Django admin |
+| Artículos (borrador / publicado) | **Django admin** (`/admin/`) | Django (`/api/articulos/`, solo publicados) |
 
 ## Servicios externos
 
