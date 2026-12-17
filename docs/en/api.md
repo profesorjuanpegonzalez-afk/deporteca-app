@@ -39,7 +39,9 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `q` | text | Searches name, description and address. Sorted by relevance |
 | `provincia_id`, `comunidad_autonoma_id` | id | Location |
 | `tipo_lugar` | text | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball) |
+| `accesible` | `true` | Accessible venues only |
+| `servicio_id` | id | Only venues with that facility service (`/api/servicios/`: changing rooms, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters |
 | `latitud`, `longitud` | number | Starting point: sorts by distance (verified venues still come first; venues without coordinates last) and fills `distance_from_query_point` (km) on each venue |
 | `radio_km` | number | With `latitud` and `longitud`: only venues inside the radius. Ignored without a starting point, or if 0 or negative |

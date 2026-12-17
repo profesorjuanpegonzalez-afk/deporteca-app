@@ -40,10 +40,10 @@ sequenceDiagram
     R-->>N: tarjetas + marcadores en el mapa
 ```
 
-1. Al arrancar, el frontend carga todos los **catálogos** desde Django (deportes, provincias, comunidades autónomas, sexos, categorías de edad, tipos de evento, competición y servicio, tipos de lugar). Con ellos rellena los desplegables de filtros.
+1. Al arrancar, el frontend carga todos los **catálogos** desde Django (deportes, provincias, comunidades autónomas, sexos, categorías de edad, tipos de evento, competición y servicio, tipos de lugar, servicios de la instalación). Con ellos rellena los desplegables de filtros.
 2. Al buscar, llama a `busqueda-avanzada`. Django:
     - busca el texto en nombre, descripción y dirección, y da más relevancia a los nombres que **empiezan** por el texto;
-    - filtra por provincia, comunidad, tipo de lugar y por las **ofertas deportivas** (deporte, sexo, edad, competición, servicio, todas con coincidencia exacta);
+    - filtra por provincia, comunidad, tipo de lugar, accesibilidad, servicios de la instalación y por las **ofertas deportivas** (deporte, sexo, edad, competición, servicio, todas con coincidencia exacta y cumplidas por **una misma oferta**);
     - si recibe un punto de partida (`latitud`, `longitud`), calcula la distancia a cada lugar y ordena por ella; con `radio_km`, además, se queda solo con los lugares dentro de ese radio;
     - **devuelve solo lugares publicables** (ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md));
     - registra la búsqueda en `SearchLog` para las estadísticas.
