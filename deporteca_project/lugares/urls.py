@@ -8,7 +8,8 @@ from lugares.views import (
     # ¡Nuevos ViewSets importados!
     ServicioViewSet, ContactoViewSet, SugerenciaViewSet,
     TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView,
-    MiLugarViewSet, MiOfertaViewSet, AltaLugarView
+    MiLugarViewSet, MiOfertaViewSet, AltaLugarView,
+    ArticuloViewSet,
 )
 
 router = DefaultRouter()
@@ -30,6 +31,8 @@ router.register(r'contactos', ContactoViewSet)
 router.register(r'sugerencias', SugerenciaViewSet)
 # «Mi espacio» del gestor (#72)
 router.register(r'mi-lugar', MiLugarViewSet, basename='mi-lugar')
+# Artículos publicados, solo lectura (#27)
+router.register(r'articulos', ArticuloViewSet)
 
 
 # Las URLs de esta aplicación se incluirán bajo un prefijo en el urls.py principal

@@ -1,7 +1,9 @@
 from django.db import models # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, Value, When
 from django.utils import timezone
+from django.utils.text import slugify
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # pyright: ignore[reportMissingImports]
 
@@ -479,6 +481,105 @@ class SearchLog(models.Model):
 
     def __str__(self):
         return f"Busqueda '{self.query or ''}' ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class ArticuloQuerySet(models.QuerySet):
+    def publicados(self):
+        """Lo que ve el público: solo los artículos publicados (#26)."""
+        return self.filter(estado='publicado')
+
+
+class Articulo(models.Model):
+    """Artículo de la sección de noticias (#26, #27).
+
+    Un solo modelo para los dos tipos: propio (con `contenido`, se lee dentro de la web)
+    o enlace a un artículo externo (con `url_externa`, se abre en otra pestaña).
+    Hay que rellenar exactamente uno de los dos.
+    """
+    ESTADO_CHOICES = [
+        ('borrador', 'Borrador'),
+        ('publicado', 'Publicado'),
+    ]
+
+    titulo = models.CharField(max_length=200, verbose_name="Título")
+    slug = models.SlugField(
+        max_length=220,
+        unique=True,
+        blank=True,
+        help_text="Parte final de la dirección del artículo. Vacío = se genera a partir del título.",
+    )
+    resumen = models.CharField(
+        max_length=300,
+        help_text="Texto corto que se ve en el listado (máximo 300 caracteres).",
+    )
+    imagen = models.ImageField(upload_to='images/articulos/', blank=True, null=True)
+    fecha = models.DateField(default=timezone.localdate, help_text="Fecha que se muestra en el artículo.")
+    contenido = models.TextField(
+        blank=True,
+        default='',
+        help_text="Texto del artículo propio. Déjalo vacío si el artículo es un enlace externo.",
+    )
+    url_externa = models.URLField(
+        max_length=500,
+        blank=True,
+        default='',
+        verbose_name="URL externa",
+        help_text="Enlace al artículo de otra web. Déjalo vacío si el artículo es propio.",
+    )
+    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='borrador')
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    objects = ArticuloQuerySet.as_manager()
+
+    @property
+    def es_externo(self):
+        return bool(self.url_externa)
+
+    def clean(self):
+        super().clean()
+        # Un contenido de solo espacios cuenta como vacío (y así cumple la restricción de la base de datos).
+        self.contenido = (self.contenido or '').strip()
+        tiene_contenido = bool(self.contenido)
+        tiene_url = bool(self.url_externa)
+        if tiene_contenido and tiene_url:
+            raise ValidationError(
+                "Un artículo es propio (contenido) o un enlace externo (URL externa), no las dos cosas."
+            )
+        if not tiene_contenido and not tiene_url:
+            raise ValidationError("Escribe el contenido del artículo o pon la URL del artículo externo.")
+
+    def _slug_libre(self):
+        base = slugify(self.titulo)[:200] or 'articulo'
+        slug, n = base, 2
+        while Articulo.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            slug = f"{base}-{n}"
+            n += 1
+        return slug
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = self._slug_libre()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.titulo
+
+    class Meta:
+        verbose_name = "Artículo"
+        verbose_name_plural = "Artículos"
+        ordering = ['-fecha', '-creado']
+        constraints = [
+            # La misma regla que clean(), también en la base de datos: contenido XOR url_externa.
+            models.CheckConstraint(
+                condition=(
+                    (~Q(contenido='') & Q(url_externa=''))
+                    | (Q(contenido='') & ~Q(url_externa=''))
+                ),
+                name='articulo_propio_o_externo',
+            ),
+        ]
 
 
 class LugarClubAsociacion(Lugar):

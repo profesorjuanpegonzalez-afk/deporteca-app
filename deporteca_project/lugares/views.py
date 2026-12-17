@@ -17,7 +17,8 @@ from .models import (
     ComunidadAutonoma, Provincia,
     TipoEvento, Evento,
     Servicio, Contacto, Sugerencia,
-    TipoCompeticion, TipoServicioOferta, SearchLog, OfertaDeportiva
+    TipoCompeticion, TipoServicioOferta, SearchLog, OfertaDeportiva,
+    Articulo,
 )
 from .serializers import (
     LugarSerializer, LugarPublicoSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
@@ -25,7 +26,8 @@ from .serializers import (
     TipoEventoSerializer, EventoSerializer,
     ServicioSerializer, ContactoSerializer, SugerenciaSerializer,
     TipoCompeticionSerializer, TipoServicioOfertaSerializer,
-    MiLugarSerializer, MiOfertaSerializer, AltaLugarSerializer
+    MiLugarSerializer, MiOfertaSerializer, AltaLugarSerializer,
+    ArticuloListaSerializer, ArticuloSerializer,
 )
 from .filters import LugarFilter
 
@@ -318,6 +320,21 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     def tipos_lugar(self, request):
         tipos = [{'id': value, 'nombre': label} for value, label in Lugar.TIPO_CHOICES]
         return Response(tipos)
+
+class ArticuloViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Artículos (#27): solo lectura y solo los publicados, para todos (también el personal:
+    los borradores se revisan en el admin). Se buscan por `slug`: /api/articulos/<slug>/.
+    """
+    queryset = Articulo.objects.publicados()
+    permission_classes = [AllowAny]
+    lookup_field = 'slug'
+
+    def get_serializer_class(self):
+        if self.action == 'list':
+            return ArticuloListaSerializer
+        return ArticuloSerializer
+
 
 class DeporteViewSet(viewsets.ReadOnlyModelViewSet):
     """

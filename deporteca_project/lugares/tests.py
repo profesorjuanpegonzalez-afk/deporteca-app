@@ -1,14 +1,17 @@
+import datetime
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from geopy.exc import GeocoderServiceError
 from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from .filters import LugarFilter
-from .models import Contacto, Deporte, Evento, Lugar, OfertaDeportiva
+from .models import Articulo, Contacto, Deporte, Evento, Lugar, OfertaDeportiva
 
 
 def crear_lugar_publicable(nombre, **campos):
@@ -1133,3 +1136,84 @@ class AltaDePrincipioAFinTests(TestCase):
         self.assertEqual(lugar.gestor.email, self.email)
         self.assertEqual(lugar.estado_aprobacion, 'pending')
         self.assertEqual(Contacto.objects.get().lugar_vinculado, lugar)
+
+
+class ArticuloModeloTests(TestCase):
+    """Un artículo es propio (contenido) o un enlace externo, nunca las dos cosas ni ninguna (#27)."""
+
+    def test_propio_y_externo_son_validos(self):
+        propio = Articulo.objects.create(titulo='Estirar bien', resumen='r', contenido='Texto')
+        externo = Articulo.objects.create(titulo='Enlace', resumen='r', url_externa='https://example.org/a')
+        self.assertFalse(propio.es_externo)
+        self.assertTrue(externo.es_externo)
+        self.assertEqual(propio.estado, 'borrador')
+
+    def test_sin_contenido_ni_url_falla(self):
+        with self.assertRaises(ValidationError):
+            Articulo.objects.create(titulo='Vacío', resumen='r', contenido='   ')
+        self.assertFalse(Articulo.objects.exists())
+
+    def test_contenido_y_url_a_la_vez_falla(self):
+        with self.assertRaises(ValidationError):
+            Articulo.objects.create(titulo='Doble', resumen='r', contenido='x', url_externa='https://example.org')
+
+    def test_restriccion_en_la_base_de_datos(self):
+        # Aunque alguien se salte save() (p. ej. con update), la base de datos lo impide.
+        articulo = Articulo.objects.create(titulo='Base', resumen='r', contenido='x')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Articulo.objects.filter(pk=articulo.pk).update(contenido='')
+
+    def test_slug_se_genera_y_no_se_repite(self):
+        uno = Articulo.objects.create(titulo='Correr en invierno', resumen='r', contenido='x')
+        dos = Articulo.objects.create(titulo='Correr en invierno', resumen='r', contenido='y')
+        self.assertEqual(uno.slug, 'correr-en-invierno')
+        self.assertEqual(dos.slug, 'correr-en-invierno-2')
+
+
+class ArticuloApiTests(APITestCase):
+    """API pública de artículos: solo lectura y solo publicados (#27)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user('personal-art', password='x', is_staff=True)
+        cls.usuario = User.objects.create_user('usuario-art', password='x')
+        cls.propio = Articulo.objects.create(
+            titulo='Propio', resumen='Resumen propio', contenido='Texto completo',
+            estado='publicado', fecha=datetime.date(2026, 1, 2),
+        )
+        cls.externo = Articulo.objects.create(
+            titulo='Externo', resumen='Resumen externo', url_externa='https://example.org/nota',
+            estado='publicado', fecha=datetime.date(2026, 1, 3),
+        )
+        cls.borrador = Articulo.objects.create(titulo='Borrador', resumen='r', contenido='x')
+
+    def test_listado_publico_solo_publicados_y_mas_recientes_primero(self):
+        respuesta = self.client.get('/api/articulos/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual([a['titulo'] for a in respuesta.data], ['Externo', 'Propio'])
+        self.assertEqual([a['tipo'] for a in respuesta.data], ['externo', 'propio'])
+        self.assertNotIn('contenido', respuesta.data[0])
+
+    def test_detalle_por_slug_con_contenido(self):
+        respuesta = self.client.get(f'/api/articulos/{self.propio.slug}/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data['contenido'], 'Texto completo')
+        self.assertEqual(respuesta.data['url_externa'], '')
+
+    def test_borrador_no_se_ve_ni_para_el_personal(self):
+        for usuario in (None, self.usuario, self.staff):
+            self.client.force_authenticate(usuario)
+            self.assertEqual(self.client.get(f'/api/articulos/{self.borrador.slug}/').status_code, 404)
+            titulos = [a['titulo'] for a in self.client.get('/api/articulos/').data]
+            self.assertNotIn('Borrador', titulos)
+
+    def test_sin_escritura(self):
+        detalle = f'/api/articulos/{self.propio.slug}/'
+        for usuario in (None, self.usuario, self.staff):
+            self.client.force_authenticate(usuario)
+            self.assertEqual(self.client.post('/api/articulos/', {'titulo': 'x'}).status_code, 405)
+            self.assertEqual(self.client.patch(detalle, {'titulo': 'x'}).status_code, 405)
+            self.assertEqual(self.client.delete(detalle).status_code, 405)
+        self.propio.refresh_from_db()
+        self.assertEqual(self.propio.titulo, 'Propio')
