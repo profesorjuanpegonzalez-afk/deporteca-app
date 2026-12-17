@@ -328,17 +328,17 @@ class Lugar(models.Model):
     def avisos_publicacion(self):
         avisos = []
         if self.estado_aprobacion == 'pending':
-            avisos.append("Tu entidad esta pendiente de revision por administracion.")
+            avisos.append("Tu entidad está pendiente de revisión por administración.")
         elif self.estado_aprobacion == 'rejected':
-            avisos.append("Tu entidad ha sido rechazada. Contacta con administracion para regularizarla.")
+            avisos.append("Tu entidad ha sido rechazada. Contacta con administración para regularizarla.")
         elif self.estado_aprobacion == 'inactive':
-            avisos.append("Tu entidad esta inactiva y no puede publicar contenido.")
+            avisos.append("Tu entidad está inactiva y no puede publicar contenido.")
         if not self.cif:
             avisos.append("Debes completar el CIF para poder publicar ofertas y eventos.")
         if not self.suscripcion_activa:
             avisos.append("Debes activar la cuota para publicar ofertas y eventos.")
         if self.requiere_documentacion:
-            avisos.append(self.motivo_documentacion or "Se requiere verificacion documental por concurrencia.")
+            avisos.append(self.motivo_documentacion or "Se requiere verificación documental por concurrencia.")
         return avisos
 
     def _calcular_motivos_documentacion(self):

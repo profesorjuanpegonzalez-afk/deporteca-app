@@ -10,6 +10,10 @@ import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
 import useCatalogos from './hooks/useCatalogos';
 import useBusquedaLugares from './hooks/useBusquedaLugares';
+import { SesionProvider } from './cuenta/sesion';
+import { Confirmar, Entrar, Recuperar, Registro } from './pages/cuenta/Acceso.jsx';
+import { MisLugares, RequiereSesion } from './pages/cuenta/MisLugares.jsx';
+import EditarLugar from './pages/cuenta/EditarLugar.jsx';
 
 /**
  * Estructura de la web: menú, rutas y modal de alta de entidades.
@@ -75,7 +79,7 @@ function App() {
     }
 
     return (
-        <>
+        <SesionProvider>
             <Header
                 onInicio={() => setShowLanding(true)}
                 onShowEntityRegistration={() => setShowEntityRegistrationModal(true)}
@@ -86,13 +90,23 @@ function App() {
                 <Route path="/ranking" element={<Proximamente titulo="Ranking" />} />
                 <Route path="/articulos" element={<Proximamente titulo="Artículos" />} />
                 <Route path="/contacto" element={<Contacto />} />
+                {/* «Mi espacio» de los gestores (#73). Las rutas de acceso coinciden con
+                    HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}
+                <Route path="/cuenta" element={<RequiereSesion><MisLugares /></RequiereSesion>} />
+                <Route path="/cuenta/lugar/:id" element={<RequiereSesion><EditarLugar catalogos={catalogos} /></RequiereSesion>} />
+                <Route path="/cuenta/entrar" element={<Entrar />} />
+                <Route path="/cuenta/registro" element={<Registro />} />
+                <Route path="/cuenta/confirmar" element={<Confirmar />} />
+                <Route path="/cuenta/confirmar/:key" element={<Confirmar />} />
+                <Route path="/cuenta/recuperar" element={<Recuperar />} />
+                <Route path="/cuenta/recuperar/:key" element={<Recuperar />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <EntityRegistrationModal
                 isOpen={showEntityRegistrationModal}
                 onClose={() => setShowEntityRegistrationModal(false)}
             />
-        </>
+        </SesionProvider>
     );
 }
 
