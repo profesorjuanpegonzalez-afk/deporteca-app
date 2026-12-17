@@ -7,6 +7,7 @@ from rest_framework.decorators import action # pyright: ignore[reportMissingImpo
 from rest_framework.views import APIView # pyright: ignore[reportMissingImports]
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count
 from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
@@ -582,6 +583,109 @@ class SaludView(APIView):
     def get(self, request):
         Lugar.objects.exists()
         return Response({'estado': 'ok'})
+
+
+class RankingView(APIView):
+    """Ranking público (#55): deportes y tipos de lugar más buscados y lugares más vistos.
+
+    Filtros (mismos nombres que busqueda-avanzada, todos opcionales): provincia_id, deporte_id,
+    tipo_lugar, tipo_servicio_oferta_id y sexo_id («género» = público del lugar, el `Sexo` de sus
+    ofertas; nunca un dato de quien busca). `dias` = últimos N días (por defecto 30; `todo` = sin
+    límite). Solo cuenta lugares publicables y no devuelve nada de quién busca o visita.
+    """
+    permission_classes = [AllowAny]
+    LIMITE = 10
+    DIAS_POR_DEFECTO = 30
+    PARAMETROS = {
+        # dimensión de SearchLog → parámetro de la URL
+        'provincia': 'provincia_id',
+        'deporte': 'deporte_id',
+        'tipo_lugar': 'tipo_lugar',
+        'tipo_servicio': 'tipo_servicio_oferta_id',
+        'genero': 'sexo_id',
+    }
+
+    def get(self, request):
+        valores = {}
+        for dimension, parametro in self.PARAMETROS.items():
+            valor = request.query_params.get(parametro) or None
+            if valor is None:
+                continue
+            if parametro == 'tipo_lugar':
+                if valor not in dict(Lugar.TIPO_CHOICES):
+                    return Response({'detail': f'tipo_lugar no válido. Opciones: {", ".join(dict(Lugar.TIPO_CHOICES))}.'},
+                                    status=status.HTTP_400_BAD_REQUEST)
+            elif not valor.isdigit():
+                return Response({'detail': f'{parametro} debe ser un número.'}, status=status.HTTP_400_BAD_REQUEST)
+            valores[dimension] = valor
+
+        dias = request.query_params.get('dias') or str(self.DIAS_POR_DEFECTO)
+        if dias == 'todo':
+            dias = None
+        elif dias.isdigit() and 1 <= int(dias) <= 3660:
+            dias = int(dias)
+        else:
+            return Response({'detail': 'dias debe ser un número entre 1 y 3660, o «todo».'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        hasta = timezone.localdate()
+        desde = hasta - datetime.timedelta(days=dias - 1) if dias else None
+
+        # Lo que se busca: SearchLog (#60) con los mismos filtros.
+        busquedas = SearchLog.objects.filtrar(desde=desde, hasta=hasta, **valores)
+
+        def top(dimension):
+            filas = [f for f in busquedas.agrupar(dimension) if f[dimension] is not None]
+            return filas[:self.LIMITE]
+
+        # Lo que se mira: visitas y clics (#46) de los lugares publicables que cumplen los filtros.
+        # Los de la oferta, en un solo filter() para que los cumpla una misma oferta (como en #43).
+        lugares = Lugar.objects.publicables()
+        if 'provincia' in valores:
+            lugares = lugares.filter(provincia_id=valores['provincia'])
+        if 'tipo_lugar' in valores:
+            lugares = lugares.filter(tipo=valores['tipo_lugar'])
+        filtros_oferta = {
+            'ofertas_deportivas__deporte_id': valores.get('deporte'),
+            'ofertas_deportivas__tipo_servicio_id': valores.get('tipo_servicio'),
+            'ofertas_deportivas__sexo_permitido_id': valores.get('genero'),
+        }
+        filtros_oferta = {campo: valor for campo, valor in filtros_oferta.items() if valor}
+        if filtros_oferta:
+            lugares = lugares.filter(**filtros_oferta)
+
+        filas = list(
+            InteraccionLugar.objects.entre(desde, hasta)
+            .filter(lugar__in=lugares.values('pk'))
+            .por_lugar()[:self.LIMITE]
+        )
+        por_id = Lugar.objects.select_related('provincia').in_bulk([f['lugar'] for f in filas])
+        etiquetas_tipo = dict(Lugar.TIPO_CHOICES)
+        lugares_mas_vistos = []
+        for posicion, fila in enumerate(filas, start=1):
+            lugar = por_id[fila['lugar']]
+            lugares_mas_vistos.append({
+                'posicion': posicion,
+                'id': lugar.id,
+                'nombre': lugar.nombre,
+                'tipo': lugar.tipo,
+                'tipo_nombre': etiquetas_tipo.get(lugar.tipo, lugar.tipo),
+                'provincia_nombre': lugar.provincia.nombre if lugar.provincia else None,
+                'verificado': lugar.verificado,
+                'visitas': fila['visitas'],
+                'clics': fila['clics'],
+            })
+
+        return Response({
+            'periodo': {
+                'dias': dias,
+                'desde': desde.isoformat() if desde else None,
+                'hasta': hasta.isoformat(),
+            },
+            'total_busquedas': busquedas.count(),
+            'deportes_mas_buscados': top('deporte'),
+            'tipos_lugar_mas_buscados': top('tipo_lugar'),
+            'lugares_mas_vistos': lugares_mas_vistos,
+        })
 
 
 class MiLugarViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
