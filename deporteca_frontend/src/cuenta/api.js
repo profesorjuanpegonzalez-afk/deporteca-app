@@ -4,7 +4,7 @@ import { backendApiBase } from '../config';
 
 export const AUTH_BASE = `${backendApiBase}/api/auth/browser/v1`;
 
-function leerCookie(nombre) {
+export function leerCookie(nombre) {
     const prefijo = `${nombre}=`;
     const trozo = document.cookie.split(';').map((c) => c.trim()).find((c) => c.startsWith(prefijo));
     return trozo ? decodeURIComponent(trozo.slice(prefijo.length)) : '';
