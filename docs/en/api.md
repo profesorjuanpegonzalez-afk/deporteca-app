@@ -125,6 +125,8 @@ A venue's manager (the `gestor` field: set by the account sign-up or by staff in
 - Changes go live immediately, with no new review.
 - **Permissions**: without a session, 403. Another account's venue returns **404** (it doesn't reveal whether it exists). Staff only see the venues they manage here.
 
+On the website, these routes and the [venue manager accounts](#venue-manager-accounts-apiauth) ones are used by the «Mi espacio» screens (#73), under `/cuenta/...`: see [Architecture](arquitectura.md).
+
 ## Utilities
 
 | Path | Description |

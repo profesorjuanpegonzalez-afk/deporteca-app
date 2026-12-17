@@ -122,6 +122,8 @@ El gestor de un lugar (campo `gestor`: lo pone el alta con cuenta o el personal 
 - Los cambios se publican al momento, sin nueva revisión.
 - **Permisos**: sin sesión, 403. Un lugar de otra cuenta responde **404** (tampoco se dice si existe). El personal solo ve aquí los lugares de los que es gestor.
 
+En la web, estas rutas y las de [Cuentas de gestores](#cuentas-de-gestores-apiauth) se usan desde las pantallas de «Mi espacio» (#73), en `/cuenta/...`: ver [Arquitectura](arquitectura.md).
+
 ## Utilidades
 
 | Ruta | Descripción |
