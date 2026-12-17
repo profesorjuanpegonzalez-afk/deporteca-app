@@ -5,7 +5,7 @@ from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
     TipoEvento, Evento, TipoCompeticion, TipoServicioOferta, SearchLog, Contacto, Sugerencia,
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
-    Servicio
+    Servicio, Articulo
 )
 
 # Inline para OfertaDeportiva en LugarAdmin (sin cambios)
@@ -241,6 +241,53 @@ class SearchLogAdmin(admin.ModelAdmin):
     )
     list_filter = ('created_at', 'provincia', 'deporte', 'sexo', 'categoria_edad', 'tipo_competicion', 'tipo_servicio_oferta')
     search_fields = ('query',)
+
+
+@admin.register(Articulo)
+class ArticuloAdmin(admin.ModelAdmin):
+    """Artículos de la sección de noticias (#28): crear, editar, borrar y publicar.
+
+    El público solo ve los publicados (la API usa `Articulo.objects.publicados()`).
+    """
+    list_display = ('titulo', 'estado', 'tipo', 'fecha', 'actualizado')
+    list_filter = ('estado', 'fecha')
+    search_fields = ('titulo', 'resumen', 'contenido')
+    date_hierarchy = 'fecha'
+    ordering = ('-fecha', '-creado')
+    readonly_fields = ('creado', 'actualizado')
+    actions = ('publicar', 'pasar_a_borrador')
+    fieldsets = (
+        (None, {
+            'fields': ('titulo', 'slug', 'resumen', 'imagen', 'fecha', 'estado'),
+            'description': "Solo los artículos en estado «Publicado» se ven en la web.",
+        }),
+        ("Artículo propio", {
+            'fields': ('contenido',),
+            'description': "Rellena esto si el artículo se lee dentro de Deporteca.",
+        }),
+        ("Enlace externo", {
+            'fields': ('url_externa',),
+            'description': "O esto, si el artículo está en otra web. Solo uno de los dos.",
+        }),
+        ("Fechas", {
+            'fields': ('creado', 'actualizado'),
+            'classes': ('collapse',),
+        }),
+    )
+
+    @admin.display(description="Tipo")
+    def tipo(self, obj):
+        return "Enlace externo" if obj.es_externo else "Propio"
+
+    @admin.action(description="Publicar los artículos seleccionados")
+    def publicar(self, request, queryset):
+        cambiados = queryset.exclude(estado='publicado').update(estado='publicado')
+        self.message_user(request, f"{cambiados} artículo(s) publicado(s).", messages.SUCCESS)
+
+    @admin.action(description="Pasar a borrador (dejan de verse en la web)")
+    def pasar_a_borrador(self, request, queryset):
+        cambiados = queryset.exclude(estado='borrador').update(estado='borrador')
+        self.message_user(request, f"{cambiados} artículo(s) pasado(s) a borrador.", messages.SUCCESS)
 
 
 @admin.register(Contacto)

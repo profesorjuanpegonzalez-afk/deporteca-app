@@ -1217,3 +1217,76 @@ class ArticuloApiTests(APITestCase):
             self.assertEqual(self.client.delete(detalle).status_code, 405)
         self.propio.refresh_from_db()
         self.assertEqual(self.propio.titulo, 'Propio')
+
+
+class ArticuloAdminTests(TestCase):
+    """El personal crea, edita, borra y publica artículos desde el admin (#28)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('admin-art', 'admin-art@example.org', 'x')
+        cls.usuario = User.objects.create_user('usuario-admin-art', password='x')
+
+    def _datos(self, **extra):
+        datos = {
+            'titulo': 'Cómo elegir zapatillas', 'slug': '', 'resumen': 'Consejos básicos',
+            'fecha': '2026-02-01', 'estado': 'borrador', 'contenido': 'Texto de prueba', 'url_externa': '',
+        }
+        datos.update(extra)
+        return datos
+
+    def test_usuario_sin_permiso_no_entra(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get('/admin/lugares/articulo/')
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn('/admin/login/', respuesta['Location'])
+
+    def test_crear_editar_y_borrar(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get('/admin/lugares/articulo/').status_code, 200)
+        self.assertEqual(self.client.get('/admin/lugares/articulo/add/').status_code, 200)
+
+        respuesta = self.client.post('/admin/lugares/articulo/add/', self._datos())
+        self.assertEqual(respuesta.status_code, 302)
+        articulo = Articulo.objects.get()
+        self.assertEqual(articulo.slug, 'como-elegir-zapatillas')
+        self.assertEqual(articulo.estado, 'borrador')
+
+        url = f'/admin/lugares/articulo/{articulo.pk}/change/'
+        self.assertEqual(self.client.get(url).status_code, 200)
+        respuesta = self.client.post(url, self._datos(
+            slug=articulo.slug, estado='publicado', contenido='', url_externa='https://example.org/z',
+        ))
+        self.assertEqual(respuesta.status_code, 302)
+        articulo.refresh_from_db()
+        self.assertEqual(articulo.estado, 'publicado')
+        self.assertTrue(articulo.es_externo)
+
+        respuesta = self.client.post(f'/admin/lugares/articulo/{articulo.pk}/delete/', {'post': 'yes'})
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(Articulo.objects.exists())
+
+    def test_formulario_rechaza_propio_y_externo_a_la_vez(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.post('/admin/lugares/articulo/add/', self._datos(url_externa='https://example.org'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'no las dos cosas')
+        self.assertFalse(Articulo.objects.exists())
+
+    def test_acciones_publicar_y_borrador_cambian_lo_que_ve_el_publico(self):
+        articulo = Articulo.objects.create(titulo='Acción', resumen='r', contenido='x')
+        self.assertEqual(self.client.get('/api/articulos/').json(), [])
+
+        self.client.force_login(self.admin)
+        self.client.post('/admin/lugares/articulo/', {'action': 'publicar', '_selected_action': [articulo.pk]})
+        articulo.refresh_from_db()
+        self.assertEqual(articulo.estado, 'publicado')
+        self.client.logout()
+        self.assertEqual([a['titulo'] for a in self.client.get('/api/articulos/').json()], ['Acción'])
+
+        self.client.force_login(self.admin)
+        self.client.post('/admin/lugares/articulo/', {'action': 'pasar_a_borrador', '_selected_action': [articulo.pk]})
+        articulo.refresh_from_db()
+        self.assertEqual(articulo.estado, 'borrador')
+        self.assertEqual(self.client.get(f'/api/articulos/{articulo.slug}/').status_code, 404)
