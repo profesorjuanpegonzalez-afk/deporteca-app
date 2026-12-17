@@ -143,7 +143,41 @@ function FichaLugar() {
             </div>
 
             <FichaContenido lugar={lugar} />
+            {!lugar.verificado && <InvitacionGestor lugar={lugar} />}
         </main>
+    );
+}
+
+/**
+ * Perfil básico (#40): en un lugar no verificado se invita a quien lo gestiona a hacerse cargo
+ * de la ficha. Hasta que exista «reclamar perfil» (#57) se hace escribiendo desde Contacto.
+ * Solo en la ficha pública, no en la vista previa de «Mi espacio».
+ */
+function InvitacionGestor({ lugar }) {
+    return (
+        <section className="bg-blue-50 border border-blue-200 rounded-3xl p-6 flex flex-col gap-3" aria-labelledby="invitacion-gestor">
+            <h2 id="invitacion-gestor" className="text-lg font-bold text-blue-900">¿Gestionas este lugar?</h2>
+            <p className="text-gray-800">
+                Este es un perfil básico: todavía no muestra teléfono, correo ni web. Si el lugar es tuyo,
+                escríbenos con el correo de tu cuenta de Deporteca y te lo asignamos. Desde «Mi espacio» podrás
+                completar la ficha, publicar tu oferta y verificarla para que aparezca destacada.
+            </p>
+            <div className="flex flex-wrap gap-2">
+                <Link
+                    to="/contacto"
+                    state={{ asunto: `Gestiono «${lugar.nombre}»` }}
+                    className="px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors"
+                >
+                    Es mi lugar: escribir
+                </Link>
+                <Link
+                    to="/cuenta/registro"
+                    className="px-4 py-2 rounded-xl border border-blue-700 text-blue-700 font-semibold hover:bg-blue-100 transition-colors"
+                >
+                    Crear una cuenta
+                </Link>
+            </div>
+        </section>
     );
 }
 

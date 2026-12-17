@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { backendApiBase } from '../config';
 
 const VACIO = { name: '', email: '', subject: '', message: '' };
@@ -9,7 +10,10 @@ const VACIO = { name: '', email: '', subject: '', message: '' };
  * Las solicitudes de alta de entidades usan el mismo endpoint con tipo=alta.
  */
 function Contacto() {
-    const [datos, setDatos] = useState(VACIO);
+    // La ficha de un lugar no verificado (#40) llega con el asunto ya escrito.
+    const location = useLocation();
+    const asuntoInicial = typeof location.state?.asunto === 'string' ? location.state.asunto.slice(0, 200) : '';
+    const [datos, setDatos] = useState({ ...VACIO, subject: asuntoInicial });
     const [enviando, setEnviando] = useState(false);
     const [estado, setEstado] = useState(null); // { tipo: 'ok' | 'error', texto }
 
