@@ -44,6 +44,8 @@ Son dos ideas distintas (#36):
 
 En la web, un lugar verificado lleva **borde verde** y la etiqueta «Verificado» en la tarjeta de resultados y en su ficha, y su ficha muestra el **contacto directo**: teléfono, correo y web (#38). En uno no verificado la API pública devuelve esos tres campos vacíos (`null`), así que no se ven ni en la web ni consultando la API; la dirección y las redes sociales sí se muestran. El personal (en la API) y el gestor (en «Mi espacio») siguen viendo y editando esos datos; la vista previa de «Mi espacio» avisa de que no se publican hasta que el lugar esté verificado.
 
+La ficha de un lugar no verificado es un **perfil básico** (#40): nombre, logo, tipo, descripción, dirección, redes, mapa y oferta, sin la etiqueta ni el contacto directo. Al final lleva el recuadro «¿Gestionas este lugar?», que invita a quien lo gestione a escribir desde Contacto (con el asunto ya puesto, «Gestiono «nombre»») o a crearse una cuenta. La administración asigna el lugar a esa cuenta poniendo el **gestor** en el admin; reclamar el perfil desde la web llegará con #57. Con la configuración por defecto solo salen lugares verificados, así que el perfil básico y la invitación solo se ven con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`.
+
 Qué lugares salen en el mapa y la búsqueda lo decide la variable de entorno `DEPORTECA_MOSTRAR_NO_VERIFICADOS`:
 
 | Valor | Salen en el mapa | Para el usuario |
