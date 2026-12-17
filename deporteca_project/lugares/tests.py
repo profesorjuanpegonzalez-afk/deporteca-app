@@ -1290,3 +1290,16 @@ class ArticuloAdminTests(TestCase):
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'borrador')
         self.assertEqual(self.client.get(f'/api/articulos/{articulo.slug}/').status_code, 404)
+
+    @override_settings(FRONTEND_URL='https://web.example.org')
+    def test_ver_en_el_sitio_lleva_a_la_pagina_del_articulo(self):
+        # #30: el botón «Ver en el sitio» del admin abre la página pública (o la otra web, si es externo).
+        propio = Articulo.objects.create(titulo='Ver en la web', resumen='r', contenido='x')
+        externo = Articulo.objects.create(titulo='Fuera', resumen='r', url_externa='https://example.org/fuera')
+        self.assertEqual(propio.get_absolute_url(), 'https://web.example.org/articulos/ver-en-la-web')
+        self.assertEqual(externo.get_absolute_url(), 'https://example.org/fuera')
+
+        self.client.force_login(self.admin)
+        self.assertContains(
+            self.client.get(f'/admin/lugares/articulo/{propio.pk}/change/'), 'Ver en el sitio',
+        )

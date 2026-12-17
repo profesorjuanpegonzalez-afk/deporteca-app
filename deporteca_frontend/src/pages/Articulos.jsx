@@ -11,7 +11,7 @@ export function fechaArticulo(fecha) {
 
 /**
  * Tarjeta de un artículo (#29). Igual para los dos tipos: la propia lleva a su página
- * (/articulos/:slug, #30) y la externa abre la otra web en una pestaña nueva.
+ * (/articulos/:slug, pages/ArticuloPagina.jsx, #30) y la externa abre la otra web en una pestaña nueva.
  */
 function TarjetaArticulo({ articulo }) {
     const externo = articulo.tipo === 'externo';
