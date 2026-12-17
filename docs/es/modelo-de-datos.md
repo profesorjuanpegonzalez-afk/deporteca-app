@@ -96,7 +96,7 @@ El listado va del más reciente al más antiguo (`fecha`, luego `creado`).
 
 **En el admin** (*Lugares → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado y fecha y se busca por título, resumen o contenido.
 
-**En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, fecha, título y resumen.
+**En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, fecha, título y resumen. Un artículo propio se lee en su propia página, `/articulos/{slug}` (#30): imagen, fecha, título, resumen y contenido, con un botón «Compartir». El contenido es texto sin formato: una línea en blanco empieza un párrafo nuevo. El botón «Ver en el sitio» del admin abre esa página (o la otra web, si el artículo es externo); un borrador ahí sale como «Artículo no encontrado» hasta que se publica.
 
 ## Catálogos
 

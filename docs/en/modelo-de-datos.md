@@ -99,7 +99,7 @@ The list goes from newest to oldest (`fecha`, then `creado`).
 
 **In the admin** (*Lugares → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status and date and searched by title, summary or content.
 
-**On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, date, title and summary.
+**On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, date, title and summary. An own article is read on its own page, `/articulos/{slug}` (#30): image, date, title, summary and content, with a «Compartir» (share) button. The content is plain text: a blank line starts a new paragraph. The admin's «Ver en el sitio» (view on site) button opens that page (or the other website, for an external article); a draft shows «Artículo no encontrado» there until it's published.
 
 ## Catalogues
 
