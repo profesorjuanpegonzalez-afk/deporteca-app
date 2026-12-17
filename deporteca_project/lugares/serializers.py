@@ -222,6 +222,9 @@ class LugarSerializer(serializers.ModelSerializer):
         return EventoSerializer(queryset, many=True, context=self.context).data
 
     def get_distance_from_query_point(self, obj):
+        # busqueda-avanzada ya la calcula para ordenar por cercanía (#42).
+        if hasattr(obj, 'distancia_km'):
+            return round(obj.distancia_km, 2) if obj.distancia_km is not None else None
         request = self.context.get('request')
         if not request:
             return None
