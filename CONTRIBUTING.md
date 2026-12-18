@@ -80,7 +80,7 @@ Con Docker, antepón `docker compose exec api` a cada comando (por ejemplo `dock
 
 Abre la app y prueba a mano lo que has cambiado. Si cambiaste la documentación, construye ES y luego EN (ver `AGENTS.md`).
 
-Al abrir el PR, GitHub Actions repite estas comprobaciones solo (workflow «Comprobaciones», `.github/workflows/comprobaciones.yml`): backend, frontend y documentación. El resultado sale al final del PR. Si algo sale en rojo, abre el detalle, corrígelo en la misma rama y vuelve a subir.
+Al abrir el PR, GitHub Actions repite estas comprobaciones solo (workflow «Comprobaciones», `.github/workflows/comprobaciones.yml`): backend, frontend, copias de seguridad y documentación. El resultado sale al final del PR. Si algo sale en rojo, abre el detalle, corrígelo en la misma rama y vuelve a subir.
 
 ### 5. Guardar y subir
 

@@ -233,12 +233,13 @@ En Windows, `deporteca_project/scripts/verify.ps1` ejecuta las comprobaciones de
 
 ### Comprobaciones automáticas (GitHub Actions)
 
-En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Comprobaciones** (`.github/workflows/comprobaciones.yml`), con tres trabajos en paralelo:
+En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Comprobaciones** (`.github/workflows/comprobaciones.yml`), con cuatro trabajos en paralelo:
 
 | Trabajo | Qué hace |
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal y `DJANGO_DEBUG=false` (por eso ejecuta antes `collectstatic`) |
 | Frontend (React) | `npm ci`, `npm run lint` y `npm run build` con `CI=true` (los avisos de ESLint cuentan como errores) |
+| Copias de seguridad | `shellcheck` y una copia y restauración reales con `scripts/copia.sh` y `scripts/restaurar.sh`, en un entorno temporal. Ver [Copias de seguridad](produccion.md#copias-de-seguridad) |
 | Documentación (ES y EN) | `zensical build` y después `zensical build -f zensical.en.toml` |
 
 El resultado aparece al final de cada PR y en la pestaña **Actions** del repositorio. También se puede lanzar a mano desde esa pestaña (*Run workflow*). No necesita secretos: la clave de Django y la contraseña de la base de datos del workflow son valores de prueba.

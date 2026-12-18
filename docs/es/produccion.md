@@ -78,6 +78,66 @@ Tras **5 contraseñas fallidas** con el mismo usuario en 5 minutos (o 10 por min
 
 `compose.demo.yaml` ya pone los dos.
 
+## Copias de seguridad
+
+`scripts/copia.sh` guarda dos archivos con la misma fecha en `copias/` (#52):
+
+- `deporteca-<fecha>.dump`: la base de datos completa.
+- `deporteca-<fecha>.media.tar.gz`: las imágenes subidas (logos de los lugares).
+
+Los scripts se ejecutan en el servidor, desde la carpeta del repositorio, con las mismas opciones de `docker compose` con las que arrancaste la app. En Windows, desde WSL o Git Bash.
+
+```bash
+scripts/copia.sh -p deporteca-demo -f compose.demo.yaml --env-file .env.demo   # producción
+scripts/copia.sh                                                               # desarrollo
+```
+
+Al terminar borra las copias de más de 14 días, solo si la nueva ha salido bien. Se cambia con `COPIAS_DIAS` (`0` = no borrar nunca), y la carpeta con `COPIAS_DIR`.
+
+!!! warning "Guárdalas también fuera del servidor, y cifradas"
+    Si se pierde el servidor, se pierden las copias que estén en él. Llevan datos personales y las claves del doble factor: no las subas al repositorio ni las envíes por correo. Guarda aparte `.env.demo`: no va dentro de la copia y hace falta para volver a montar la app.
+
+### Copia automática
+
+Cuando haya servidor, prográmala una vez al día con `cron` (`crontab -e`, con un usuario que pueda usar Docker):
+
+```cron
+30 4 * * * cd /ruta/a/deporteca-app && scripts/copia.sh -p deporteca-demo -f compose.demo.yaml --env-file .env.demo >> copias/copia.log 2>&1
+```
+
+Antes crea la carpeta con `mkdir -p copias`. Después, programa el envío de `copias/` a otro sitio (otro servidor o un almacenamiento en la nube; `restic` y `rclone` cifran) y revisa de vez en cuando que hay una copia de hoy. Si el alojamiento ya ofrece copias de la base de datos, sirven como segunda copia.
+
+### Ensayar una restauración
+
+Una copia que nunca se ha restaurado no es de fiar. Hazlo una vez al mes y siempre antes de una actualización grande:
+
+```bash
+scripts/restaurar.sh --probar copias/deporteca-<fecha>.dump -p deporteca-demo -f compose.demo.yaml --env-file .env.demo
+```
+
+Restaura la copia en una base de datos aparte, muestra cuántos lugares, cuentas y solicitudes tiene, y la borra. No para la web ni toca los datos actuales.
+
+### Restaurar
+
+```bash
+scripts/restaurar.sh copias/deporteca-<fecha>.dump -p deporteca-demo -f compose.demo.yaml --env-file .env.demo
+```
+
+1. Pide escribir el nombre de la base de datos (`deporteca`) para confirmar.
+2. Restaura la copia en una base de datos nueva. Si falla, los datos actuales siguen como estaban.
+3. Para la API un momento y cambia una base de datos por la otra. Al arrancar, la API aplica las migraciones que falten.
+4. Recupera las imágenes de la copia. Las subidas después no se borran.
+
+Lo que se haya guardado después de la copia deja de verse, pero no se pierde: la base de datos anterior queda como `deporteca_anterior_<fecha>`. Cuando hayas comprobado la web y el admin, bórrala (con el nombre que mostró el script):
+
+```bash
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec db dropdb -U deporteca deporteca_anterior_<fecha>
+```
+
+**En un servidor nuevo**: copia `.env.demo`, arranca la app con los pasos de [Puesta en marcha](#puesta-en-marcha) (sin `seed_demo_lugares`) y restaura.
+
+En cada pull request, la comprobación «Copias de seguridad» hace una copia, borra los datos y los restaura en un entorno de prueba.
+
 ## Sin Google
 
 Sin `REACT_APP_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con Nominatim). Es lo que usa la demo.

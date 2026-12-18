@@ -14,7 +14,7 @@ Deporteca es un buscador de servicios deportivos en España: clubes, asociacione
 
 El proyecto está en desarrollo y todavía no tiene despliegue en producción. Funciona en local con el backend en `http://127.0.0.1:8000` y el frontend en `http://localhost:3000`.
 
-Antes de desplegarlo hay que resolver varios puntos importantes (cuentas de gestores, correo real, copias de seguridad, etc.). Están recogidos en [Problemas conocidos](problemas-conocidos.md).
+Antes de desplegarlo hay que resolver varios puntos importantes (correo real, [programar las copias de seguridad](produccion.md#copias-de-seguridad), etc.). Otros están recogidos en [Problemas conocidos](problemas-conocidos.md).
 
 ## Por dónde empezar
 

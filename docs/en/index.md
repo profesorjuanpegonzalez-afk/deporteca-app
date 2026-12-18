@@ -17,7 +17,7 @@ Deporteca is a search engine for sports services in Spain: clubs, associations, 
 
 The project is in development and has no production deployment yet. It runs locally with the backend at `http://127.0.0.1:8000` and the frontend at `http://localhost:3000`.
 
-Several important points must be solved before deploying (venue manager accounts, real email, backups, etc.). They are listed in [Known issues](problemas-conocidos.md).
+Several important points must be solved before deploying (real email, [scheduling the backups](produccion.md#backups), etc.). Others are listed in [Known issues](problemas-conocidos.md).
 
 ## Where to start
 
