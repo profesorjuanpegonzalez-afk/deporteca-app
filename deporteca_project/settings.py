@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'django_filters',
+    'allauth.mfa',  # doble factor del personal (#68); antes que lugares, que cambia su página del admin
     'lugares.apps.LugaresConfig',
     'corsheaders', # <-- ¡AÑADE ESTA LÍNEA AQUÍ!
     # Cuentas de gestores de lugares (#71), solo como API para la web React
@@ -84,6 +85,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'lugares.middleware.PersonalCon2FAMiddleware',  # el personal, solo con doble factor (#68)
     'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -277,7 +279,10 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Deporteca] '
 # respuesta es la misma, así que tampoco se puede saber si un correo está registrado.
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 # Límites de intentos de allauth (por IP, por correo...): se guardan en la caché de Django.
-# Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos.
+# Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos. El login
+# de /admin/ y sus códigos 2FA usan los mismos (#68).
+# La IP, como en REST_FRAMEWORK: sin esto, detrás de un proxy todos compartirían el mismo límite.
+ALLAUTH_TRUSTED_PROXY_COUNT = int(os.getenv('DJANGO_NUM_PROXIES', '0'))
 HEADLESS_ONLY = True          # sin las páginas HTML de allauth: solo la API
 HEADLESS_CLIENTS = ('browser',)  # sesión con cookie y CSRF, sin tokens
 # Páginas de la web React a las que enlazan algunos correos (p. ej. «¿olvidaste tu contraseña?»
@@ -289,6 +294,13 @@ HEADLESS_FRONTEND_URLS = {
     'account_reset_password_from_key': f'{FRONTEND_URL}/cuenta/recuperar/{{key}}',
     'account_signup': f'{FRONTEND_URL}/cuenta/registro',
 }
+
+# Doble factor del personal (#68), obligatorio en /admin/: ver lugares/acceso_personal.py.
+MFA_SUPPORTED_TYPES = ['totp', 'recovery_codes']
+MFA_TOTP_ISSUER = 'Deporteca'  # nombre que sale en la app de autenticación
+MFA_TOTP_TOLERANCE = 1  # acepta el código anterior y el siguiente (relojes algo desajustados)
+# Las cuentas del personal se crean con createsuperuser, sin confirmar el correo.
+MFA_ALLOW_UNVERIFIED_EMAIL = True
 
 # Producción (DJANGO_DEBUG=false): cookies solo por HTTPS y cabeceras de seguridad.
 # La web va detrás de un proxy que termina HTTPS y envía X-Forwarded-Proto.

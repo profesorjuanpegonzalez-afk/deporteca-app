@@ -1,0 +1,16 @@
+{% extends "admin/login.html" %}
+
+{% block content %}
+{% for error in form.code.errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+<div id="content-main">
+  <p>Escribe el código de 6 cifras de tu app de autenticación. Si no tienes el móvil, usa uno de tus códigos de respaldo.</p>
+  <form method="post" id="login-form">{% csrf_token %}
+    <div class="form-row">
+      <label for="id_code">Código:</label>
+      <input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+    </div>
+    <div class="submit-row"><input type="submit" value="Entrar"></div>
+  </form>
+  <p><a href="{% url 'admin:login' %}">Volver a empezar</a></p>
+</div>
+{% endblock %}

@@ -43,6 +43,41 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py createsuperuser
 ```
 
+**One account per person**: create one for each member of staff and don't share usernames or passwords. That way you know who made each change (the admin's «Histórico») and can remove one person's access. Anyone who doesn't need permission for everything can be *staff* without being a superuser.
+
+### Two-factor authentication (2FA)
+
+It's **mandatory** in `/admin/`, in development too (#68): the password and then a 6-digit code from an authenticator app (Google Authenticator, Aegis, 2FAS, Bitwarden…).
+
+**Turning it on** (the first time you log in):
+
+1. Log in to `/admin/` with your username and password.
+2. Scan the QR code with the app, or type in the key shown below it.
+3. Enter the 6-digit code the app shows.
+4. Save the **10 recovery codes** in a password manager or on paper: they are shown only once. Each one lets you log in once without your phone.
+
+Do it as soon as the account is created: until then, anyone who knows the password could enrol their own phone.
+
+**Getting back in**:
+
+| Situation | What to do |
+|---|---|
+| No phone, but you have recovery codes | Enter one instead of the app's code |
+| Few codes left, or someone has seen them | At the top of the admin, «Códigos de respaldo» → create new ones (the old ones stop working) |
+| New phone, or neither phone nor codes | Another superuser deletes that account's rows in the admin's «MFA» section. Or, on the server, `python manage.py restablecer_2fa <username>` (inside the `api` container). It's set up again at the next login |
+| Forgotten password | On the server, `python manage.py changepassword <username>` |
+
+If you suspect someone got into an account, change its password too: that closes its open sessions.
+
+### Attempt limit
+
+After **5 wrong passwords** for the same username within 5 minutes (or 10 per minute from one IP), the login accepts none, not even the right one, until that time has passed. 2FA codes have the same limit per account. For this to work well in production:
+
+- `DJANGO_CACHE_TABLE`: the counters live in the cache, which has to be shared when there are several processes.
+- `DJANGO_NUM_PROXIES`: how many proxies sit in front of Django, so it counts by the visitor's IP and not the proxy's.
+
+`compose.demo.yaml` already sets both.
+
 ## Without Google
 
 Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with Nominatim). The demo works this way.

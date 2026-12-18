@@ -126,7 +126,7 @@ Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), 
 
 ## Cuentas de gestores (`/api/auth/`)
 
-Registro, confirmación de correo, inicio de sesión y cambio de contraseña de los **gestores de lugares**, con [django-allauth](https://docs.allauth.org/en/latest/headless/) en modo API (#71). Los visitantes no tienen cuenta; el personal sigue entrando en `/admin/`.
+Registro, confirmación de correo, inicio de sesión y cambio de contraseña de los **gestores de lugares**, con [django-allauth](https://docs.allauth.org/en/latest/headless/) en modo API (#71). Los visitantes no tienen cuenta; el personal entra en `/admin/`, con [doble factor](produccion.md#doble-factor-2fa). Una cuenta del personal que entre por aquí sin el doble factor cuenta como anónima en toda la API (#68): para gestionar un lugar, usa otra cuenta.
 
 Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 

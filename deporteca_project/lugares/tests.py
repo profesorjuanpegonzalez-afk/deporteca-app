@@ -1,4 +1,5 @@
 import datetime
+import time
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -22,6 +23,15 @@ def crear_lugar_publicable(nombre, **campos):
     datos = {'estado_aprobacion': 'approved', 'cif': f'B{abs(hash(nombre)) % 10**8:08d}', 'suscripcion_activa': True}
     datos.update(campos)
     return Lugar.objects.create(nombre=nombre, **datos)
+
+
+def entrar_como_personal(cliente, usuario):
+    """force_login + la anotación de allauth de que la sesión pasó el doble factor (#68)."""
+    cliente.force_login(usuario)
+    sesion = cliente.session
+    sesion['account_authentication_methods'] = [{'method': 'mfa', 'at': time.time(), 'type': 'totp'}]
+    sesion['account_authentication_methods_user'] = str(usuario.pk)
+    sesion.save()
 
 
 class LugarApiSoloLecturaTests(APITestCase):
@@ -335,7 +345,7 @@ class MotivosNoVisibleTests(APITestCase):
                                     lugar_vinculado=lugar, estado_solicitud='converted').id
             for lugar in (oculto, completo)
         ]
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': ids,
         }, follow=True)
@@ -363,7 +373,7 @@ class MotivosNoVisibleTests(APITestCase):
 
     def test_paginas_del_admin(self):
         lugar = Lugar.objects.create(nombre='Club sin cuota', cif='B33333333', estado_aprobacion='approved')
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         for url in ['/admin/lugares/lugar/', '/admin/lugares/lugar/add/',
                     f'/admin/lugares/lugar/{lugar.id}/change/', '/admin/lugares/lugarclubasociacion/']:
             with self.subTest(url=url):
@@ -490,7 +500,7 @@ class ActivoVerificadoTests(APITestCase):
         lugar = Lugar.objects.create(nombre='Club recién dado de alta', cif='B44444444', estado_aprobacion='pending')
         contacto = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
                                            lugar_vinculado=lugar, estado_solicitud='converted')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
         }, follow=True)
@@ -543,7 +553,7 @@ class ActivoVerificadoTests(APITestCase):
 
     def test_admin_muestra_columnas_y_campo(self):
         admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         self.assertContains(self.client.get('/admin/lugares/lugar/'), 'Verificado (cuota al día)')
         self.assertContains(self.client.get(f'/admin/lugares/lugar/{self.vencido.id}/change/'),
                             'name="suscripcion_hasta"')
@@ -669,6 +679,177 @@ class CuentasTests(TestCase):
         self.assertEqual(respuesta.status_code, 401)  # registrada, pendiente de confirmar
 
 
+class DobleFactorPersonalTests(TestCase):
+    """/admin/ pide contraseña y doble factor, con límite de intentos (#68)."""
+
+    clave = 'Clave-del-personal-2026'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # límites de intentos y códigos ya usados
+        self.usuario = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', self.clave)
+
+    def _codigo(self, secreto, desfase=0):
+        from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value
+        return format_hotp_value(hotp_value(secreto, int(time.time()) // 30 + desfase))
+
+    def _contrasena(self, clave=None, cliente=None, usuario='jefa', url='/admin/login/'):
+        return (cliente or self.client).post(url, {'username': usuario, 'password': clave or self.clave})
+
+    def _activar(self):
+        """Primer acceso completo. Devuelve el secreto de la app y los códigos de respaldo."""
+        self._contrasena()
+        secreto = self.client.get('/admin/2fa/activar/').context['secreto']
+        respuesta = self.client.post('/admin/2fa/activar/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/2fa/codigos/', fetch_redirect_response=False)
+        return secreto, self.client.get('/admin/2fa/codigos/').context['codigos']
+
+    def test_la_contrasena_sola_no_abre_sesion(self):
+        respuesta = self._contrasena()
+        self.assertRedirects(respuesta, '/admin/2fa/', fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertRedirects(self.client.get('/admin/2fa/'), '/admin/2fa/activar/')
+
+    def test_primer_acceso_activa_la_app_y_da_codigos(self):
+        _, codigos = self._activar()
+        self.assertEqual(len(codigos), 10)
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+        # Los códigos se ven una sola vez
+        segunda = self.client.get('/admin/2fa/codigos/')
+        self.assertIsNone(segunda.context['codigos'])
+        self.assertNotContains(segunda, codigos[0])
+
+    def test_activar_con_codigo_malo(self):
+        self._contrasena()
+        secreto = self.client.get('/admin/2fa/activar/').context['secreto']
+        respuesta = self.client.post('/admin/2fa/activar/', {'code': 'nada'})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context['secreto'], secreto)  # el QR escaneado sigue valiendo
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+
+    def test_accesos_siguientes_piden_codigo(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro, url='/admin/login/?next=/admin/lugares/lugar/')
+        # Ya activado: no se puede volver a dar de alta otra app solo con la contraseña
+        self.assertRedirects(otro.get('/admin/2fa/activar/'), '/admin/2fa/')
+        self.assertContains(otro.post('/admin/2fa/', {'code': '000'}), 'errornote')
+        self.assertEqual(otro.get('/admin/').status_code, 302)
+        respuesta = otro.post('/admin/2fa/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/lugares/lugar/')
+
+    def test_next_a_otra_web_se_ignora(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro, url='/admin/login/?next=https://malo.example/')
+        self.assertRedirects(otro.post('/admin/2fa/', {'code': self._codigo(secreto)}), '/admin/')
+
+    def test_codigo_de_respaldo_sirve_una_vez(self):
+        _, codigos = self._activar()
+        for esperado in (302, 200):  # entra; la segunda vez, error en la misma página
+            otro = self.client_class()
+            self._contrasena(cliente=otro)
+            self.assertEqual(otro.post('/admin/2fa/', {'code': codigos[0]}).status_code, esperado)
+
+    def test_codigos_nuevos_invalidan_los_anteriores(self):
+        _, codigos = self._activar()
+        self.assertEqual(self.client.post('/admin/2fa/codigos/', {'code': 'nada'}).status_code, 200)
+        respuesta = self.client.post('/admin/2fa/codigos/', {'code': codigos[0]}, follow=True)
+        nuevos = respuesta.context['codigos']
+        self.assertEqual(len(nuevos), 10)
+        self.assertFalse(set(nuevos) & set(codigos))
+
+    def test_limite_de_contrasenas_fallidas(self):
+        for _ in range(5):
+            self.assertEqual(self._contrasena('mal').status_code, 200)
+        # También con la buena, hasta que pase el tiempo
+        respuesta = self._contrasena()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('too_many_login_attempts',
+                      [e.code for e in respuesta.context['form'].non_field_errors().as_data()])
+
+    def test_limite_de_codigos_fallidos(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        for _ in range(5):
+            otro.post('/admin/2fa/', {'code': '000'})
+        self.assertEqual(otro.post('/admin/2fa/', {'code': self._codigo(secreto)}).status_code, 200)
+        self.assertEqual(otro.get('/admin/').status_code, 302)
+
+    def test_la_espera_del_codigo_caduca(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        with mock.patch('lugares.acceso_personal.time.time', return_value=time.time() + 11 * 60):
+            respuesta = otro.post('/admin/2fa/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/login/')
+
+    def test_un_gestor_no_entra(self):
+        get_user_model().objects.create_user('gestora', 'gestora@example.org', self.clave)
+        self.assertEqual(self._contrasena(usuario='gestora').status_code, 200)
+        self.assertRedirects(self.client.get('/admin/2fa/'), '/admin/login/')
+
+    def test_paginas_2fa_sin_haber_entrado(self):
+        for ruta in ('', 'activar/', 'codigos/'):
+            with self.subTest(ruta=ruta):
+                self.assertRedirects(self.client.get(f'/admin/2fa/{ruta}'), '/admin/login/')
+
+    def test_sesion_de_personal_sin_2fa_es_anonima(self):
+        # P. ej. una sesión abierta por otro camino o de antes de este cambio
+        self.client.force_login(self.usuario)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 403)
+        entrar_como_personal(self.client, self.usuario)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 200)
+
+    def test_entrar_por_la_api_de_cuentas_no_da_permisos(self):
+        import json
+        from allauth.account.models import EmailAddress
+        EmailAddress.objects.create(user=self.usuario, email=self.usuario.email, verified=True, primary=True)
+        datos = json.dumps({'email': self.usuario.email, 'password': self.clave})
+        self.client.post('/api/auth/browser/v1/auth/login', datos, content_type='application/json')
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 403)
+        # Con la app activada, la API pide además el código
+        self._activar()
+        respuesta = self.client_class().post('/api/auth/browser/v1/auth/login', datos, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertIn('mfa_authenticate', [f['id'] for f in respuesta.json()['data']['flows'] if f.get('is_pending')])
+
+    def test_restablecer_2fa(self):
+        from io import StringIO
+        from allauth.mfa.models import Authenticator
+        from django.core.management import CommandError, call_command
+        self._activar()
+        call_command('restablecer_2fa', 'jefa', stdout=StringIO())
+        self.assertFalse(Authenticator.objects.exists())
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        self.assertRedirects(otro.get('/admin/2fa/'), '/admin/2fa/activar/')
+        with self.assertRaises(CommandError):
+            call_command('restablecer_2fa', 'nadie', stdout=StringIO())
+
+    def test_el_admin_no_ensena_los_secretos(self):
+        from allauth.mfa.models import Authenticator
+        secreto, _ = self._activar()
+        totp = Authenticator.objects.get(type='totp')
+        respuesta = self.client.get(f'/admin/mfa/authenticator/{totp.pk}/change/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, secreto)
+
+    @override_settings(ALLAUTH_TRUSTED_PROXY_COUNT=1)
+    def test_el_limite_por_ip_usa_la_del_visitante(self):
+        def entrar(ip, usuario, clave='mal'):
+            return self.client_class().post('/admin/login/', {'username': usuario, 'password': clave},
+                                            HTTP_X_FORWARDED_FOR=ip)
+        for n in range(11):
+            entrar('203.0.113.1', f'nadie{n}')
+        self.assertEqual(entrar('203.0.113.1', 'jefa', self.clave).status_code, 200)  # IP frenada
+        self.assertEqual(entrar('203.0.113.2', 'jefa', self.clave).status_code, 302)
+
+
 class AvisoAltasTests(APITestCase):
     """Cada alta nueva se ve en el admin y se avisa por correo (#34)."""
 
@@ -678,7 +859,7 @@ class AvisoAltasTests(APITestCase):
         from .models import Contacto
         Contacto.objects.create(**self.datos_alta)
         admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         respuesta = self.client.get('/admin/')
         self.assertContains(respuesta, 'Revisar ahora')
         self.assertContains(respuesta, '/admin/lugares/contactopendiente/')
@@ -737,7 +918,7 @@ class MensajesDeContactoTests(APITestCase):
     def test_pendientes_solo_muestra_altas(self):
         Contacto.objects.create(**self.alta)
         Contacto.objects.create(**{**self.consulta, 'name': 'Luis Consulta'})
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.get('/admin/lugares/contactopendiente/')
         self.assertContains(respuesta, 'Club Ana')
         self.assertNotContains(respuesta, 'Luis Consulta')
@@ -746,7 +927,7 @@ class MensajesDeContactoTests(APITestCase):
     def test_crear_lugar_omite_consultas(self):
         alta = Contacto.objects.create(**self.alta)
         consulta = Contacto.objects.create(**self.consulta)
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/contacto/', {
             'action': 'crear_lugar_pendiente',
             '_selected_action': [alta.id, consulta.id],
@@ -1071,7 +1252,7 @@ class AltaConCuentaTests(APITestCase):
         self.client.force_authenticate(self.gestora)
         self.client.post('/api/altas/', self.datos(), format='json')
         self.client.force_authenticate(None)
-        self.client.force_login(staff)
+        entrar_como_personal(self.client, staff)
         self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
         contacto = Contacto.objects.get()
         self.client.post('/admin/lugares/contacto/', {
@@ -1329,7 +1510,7 @@ class ArticuloAdminTests(TestCase):
         self.assertIn('/admin/login/', respuesta['Location'])
 
     def test_crear_editar_y_borrar(self):
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.assertEqual(self.client.get('/admin/lugares/articulo/').status_code, 200)
         self.assertEqual(self.client.get('/admin/lugares/articulo/add/').status_code, 200)
 
@@ -1354,7 +1535,7 @@ class ArticuloAdminTests(TestCase):
         self.assertFalse(Articulo.objects.exists())
 
     def test_formulario_rechaza_propio_y_externo_a_la_vez(self):
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.post('/admin/lugares/articulo/add/', self._datos(url_externa='https://example.org'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'no las dos cosas')
@@ -1364,14 +1545,14 @@ class ArticuloAdminTests(TestCase):
         articulo = Articulo.objects.create(titulo='Acción', resumen='r', contenido='x')
         self.assertEqual(self.client.get('/api/articulos/').json(), [])
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'publicar', '_selected_action': [articulo.pk]})
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'publicado')
         self.client.logout()
         self.assertEqual([a['titulo'] for a in self.client.get('/api/articulos/').json()], ['Acción'])
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'pasar_a_borrador', '_selected_action': [articulo.pk]})
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'borrador')
@@ -1385,7 +1566,7 @@ class ArticuloAdminTests(TestCase):
         self.assertEqual(propio.get_absolute_url(), 'https://web.example.org/articulos/ver-en-la-web')
         self.assertEqual(externo.get_absolute_url(), 'https://example.org/fuera')
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.assertContains(
             self.client.get(f'/admin/lugares/articulo/{propio.pk}/change/'), 'Ver en el sitio',
         )

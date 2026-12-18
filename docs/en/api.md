@@ -129,7 +129,7 @@ Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `f
 
 ## Venue manager accounts (`/api/auth/`)
 
-Sign-up, email confirmation, login and password change for **venue managers**, with [django-allauth](https://docs.allauth.org/en/latest/headless/) in API mode (#71). Visitors have no account; staff keep using `/admin/`.
+Sign-up, email confirmation, login and password change for **venue managers**, with [django-allauth](https://docs.allauth.org/en/latest/headless/) in API mode (#71). Visitors have no account; staff log in at `/admin/`, with [two-factor authentication](produccion.md#two-factor-authentication-2fa). A staff account that logs in here without the second factor counts as anonymous across the whole API (#68): to manage a venue, use a different account.
 
 Every route starts with `/api/auth/browser/v1`. The main ones:
 
