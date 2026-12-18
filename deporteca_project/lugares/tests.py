@@ -17,7 +17,7 @@ from geopy.adapters import AdapterHTTPError
 from geopy.exc import GeocoderServiceError, GeocoderUnavailable
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from .filters import LugarFilter
 from .models import (
@@ -1030,6 +1030,24 @@ class MensajesDeContactoTests(APITestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, 'Nuevo mensaje de contacto: Duda horarios')
         self.assertIn('¿Abrís en agosto?', mail.outbox[0].body)
+
+    def test_sin_sesion_no_hace_falta_csrf(self):
+        cliente = APIClient(enforce_csrf_checks=True)
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+
+    def test_con_sesion_hace_falta_el_token_csrf(self):
+        gestor = get_user_model().objects.create_user('gestora', 'gestora@example.org', 'x')
+        cliente = APIClient(enforce_csrf_checks=True)
+        cliente.force_login(gestor)
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Contacto.objects.exists())
+        # Lo que hace la web: cookie csrftoken + cabecera X-CSRFToken
+        cliente.get('/api/auth/browser/v1/auth/session')
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json',
+                                 HTTP_X_CSRFTOKEN=cliente.cookies['csrftoken'].value)
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
 
     def test_sin_tipo_es_alta(self):
         self.client.post('/api/contactos/', self.alta, format='json')
