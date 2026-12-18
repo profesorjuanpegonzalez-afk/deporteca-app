@@ -38,6 +38,8 @@ jobs:
       # Valores solo para CI (no son secretos): base de datos temporal del servicio de arriba.
       DJANGO_SECRET_KEY: solo-para-ci-no-es-secreta
       DJANGO_DEBUG: "false"
+      # Las pruebas llaman por http: con la redirección a HTTPS todas recibirían un 301.
+      DJANGO_SECURE_SSL_REDIRECT: "false"
       POSTGRES_DB: deporteca
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
