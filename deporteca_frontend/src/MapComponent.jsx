@@ -52,9 +52,11 @@ function MapComponent({
     origenTexto = '',
     radioKm = '',
     // En móvil la columna de resultados no tiene alto propio (el mapa quedaba a 0 px): 70vh.
+    // En escritorio la columna es flex: el mapa ocupa lo que dejan libre el título y «Cargar más»
+    // (con `h-full` medía lo mismo que la columna entera y se salía por debajo).
     // Dentro de una caja con alto fijo (la ficha), pasar 'h-full': si el mapa es más alto que
     // la caja, su centro, donde está el marcador, queda recortado (#53).
-    alto = 'h-[70vh] lg:h-full lg:min-h-[70vh]',
+    alto = 'h-[70vh] lg:h-auto lg:flex-1 lg:min-h-[70vh]',
 }) {
 
     // Función para obtener el logo igual que en la vista lista
