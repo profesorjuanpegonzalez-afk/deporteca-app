@@ -39,6 +39,22 @@ El resultado queda en `docs/site/` (español en la raíz, inglés en `docs/site/
 !!! warning "El orden importa"
     La compilación en español vacía `docs/site/`, incluida la carpeta `en/`. Si compilas el español después del inglés, la versión inglesa desaparece.
 
+## Publicación en GitHub Pages
+
+El workflow **Publicar documentación** (`.github/workflows/documentacion.yml`) compila los dos idiomas y los publica cada vez que cambia `docs/` en `main`:
+
+- Español: `https://profesorjuanpegonzalez-afk.github.io/deporteca-app/`
+- Inglés: `https://profesorjuanpegonzalez-afk.github.io/deporteca-app/en/`
+
+Para que funcione hay que activar GitHub Pages una vez. Solo puede hacerlo el administrador del repositorio:
+
+1. En GitHub, abre *Settings → Pages* y elige **Source: GitHub Actions**.
+2. En la pestaña **Actions**, abre *Publicar documentación* y pulsa *Run workflow* sobre `main`.
+
+Mientras no esté activado, esas direcciones no existen: el workflow compila, deja un aviso y no publica nada.
+
+Si cambia la dirección (otro nombre de repositorio o un dominio propio), actualiza `site_url` en `docs/zensical.toml` y `docs/zensical.en.toml`.
+
 ## Añadir una página
 
 1. Crea `docs/es/mi-pagina.md` y añádela a `nav` en `docs/zensical.toml`.

@@ -42,6 +42,22 @@ The output goes to `docs/site/` (Spanish at the root, English in `docs/site/en/`
 !!! warning "Order matters"
     The Spanish build empties `docs/site/`, including the `en/` folder. If you build Spanish after English, the English version disappears.
 
+## Publishing to GitHub Pages
+
+The **Publicar documentación** workflow (`.github/workflows/documentacion.yml`) builds both languages and publishes them whenever `docs/` changes on `main`:
+
+- Spanish: `https://profesorjuanpegonzalez-afk.github.io/deporteca-app/`
+- English: `https://profesorjuanpegonzalez-afk.github.io/deporteca-app/en/`
+
+GitHub Pages has to be enabled once for this to work. Only the repository administrator can do it:
+
+1. On GitHub, open *Settings → Pages* and choose **Source: GitHub Actions**.
+2. In the **Actions** tab, open *Publicar documentación* and click *Run workflow* on `main`.
+
+Until it is enabled, those addresses don't exist: the workflow builds, leaves a notice and publishes nothing.
+
+If the address changes (another repository name or a custom domain), update `site_url` in `docs/zensical.toml` and `docs/zensical.en.toml`.
+
 ## Adding a page
 
 1. Create `docs/es/my-page.md` and add it to `nav` in `docs/zensical.toml`.

@@ -16,6 +16,8 @@ El proyecto está en desarrollo y todavía no tiene despliegue en producción. F
 
 Antes de desplegarlo hay que resolver varios puntos importantes ([correo real](produccion.md#correo), [programar las copias de seguridad](produccion.md#copias-de-seguridad), etc.). Otros están recogidos en [Problemas conocidos](problemas-conocidos.md).
 
+El plan, con sus fases y fechas, está en los [milestones de GitHub](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestones).
+
 ## Por dónde empezar
 
 - **Quiero arrancar el proyecto en mi máquina** → [Puesta en marcha](puesta-en-marcha.md)
