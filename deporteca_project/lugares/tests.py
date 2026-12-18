@@ -1,5 +1,10 @@
 import datetime
+import json
+import os
+import subprocess
+import sys
 import time
+from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,7 +15,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import status
 from geopy.adapters import AdapterHTTPError
 from geopy.exc import GeocoderServiceError, GeocoderUnavailable
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -969,6 +974,41 @@ class AvisoAltasTests(APITestCase):
             respuesta = self.client.post('/api/contactos/', self.datos_alta, format='json')
         self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Contacto.objects.count(), 1)
+
+
+class ConfiguracionDelCorreoTests(SimpleTestCase):
+    """El correo se configura con variables de entorno (#51). Carga settings.py en otro proceso."""
+
+    vacias = dict.fromkeys(['DJANGO_EMAIL_BACKEND', 'DEFAULT_FROM_EMAIL', 'EMAIL_HOST', 'EMAIL_PORT', 'EMAIL_TIMEOUT',
+                            'EMAIL_HOST_USER', 'EMAIL_HOST_PASSWORD', 'EMAIL_USE_TLS', 'EMAIL_USE_SSL'], '')
+
+    def _cargar(self, **variables):
+        programa = ('import json, settings as s; print(json.dumps([s.EMAIL_BACKEND.split(".")[-2], s.EMAIL_HOST, '
+                    's.EMAIL_PORT, s.EMAIL_USE_TLS, s.EMAIL_USE_SSL, s.EMAIL_TIMEOUT, s.DEFAULT_FROM_EMAIL]))')
+        # Las variables vacías ganan al .env de quien ejecuta los tests.
+        entorno = {**os.environ, 'DJANGO_SECRET_KEY': 'x', **self.vacias, **variables}
+        return subprocess.run([sys.executable, '-c', programa], env=entorno, capture_output=True, text=True,
+                              cwd=Path(__file__).resolve().parent.parent)
+
+    def test_sin_servidor_sale_por_la_consola(self):
+        self.assertEqual(json.loads(self._cargar().stdout),
+                         ['console', '', 25, False, False, 10, 'no-reply@deporteca.local'])
+
+    def test_con_servidor_sale_por_smtp(self):
+        resultado = self._cargar(EMAIL_HOST='smtp.example.org', EMAIL_PORT='587', EMAIL_USE_TLS='true',
+                                 EMAIL_TIMEOUT='5', DEFAULT_FROM_EMAIL='avisos@example.org')
+        self.assertEqual(json.loads(resultado.stdout),
+                         ['smtp', 'smtp.example.org', 587, True, False, 5, 'avisos@example.org'])
+
+    def test_el_backend_explicito_manda(self):
+        resultado = self._cargar(EMAIL_HOST='localhost',
+                                 DJANGO_EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend')
+        self.assertEqual(json.loads(resultado.stdout)[0], 'console')
+
+    def test_tls_y_ssl_a_la_vez_no_arranca(self):
+        resultado = self._cargar(EMAIL_HOST='smtp.example.org', EMAIL_USE_TLS='true', EMAIL_USE_SSL='true')
+        self.assertNotEqual(resultado.returncode, 0)
+        self.assertIn('no pueden ir a la vez', resultado.stderr)
 
 
 @override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],

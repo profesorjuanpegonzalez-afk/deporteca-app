@@ -201,9 +201,13 @@ Each folder has a `.env.example` listing every variable. `.env` files are in `.g
 | `DJANGO_ALLOWED_HOSTS` | No | `localhost,127.0.0.1` | Hostnames the API is served from, comma-separated |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | No | `http://localhost:3000` | Allowed frontend origins, comma-separated |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_HOST` / `POSTGRES_PORT` | No | `deporteca` / `postgres` / empty / `localhost` / `5432` | PostgreSQL connection |
-| `DJANGO_EMAIL_BACKEND` | No | console | Django email backend |
-| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP for the notices |
-| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | empty | Who receives new-request notices, comma-separated |
+| `EMAIL_HOST` | No | empty | SMTP server. Empty = emails are printed to the console. See [Production](produccion.md#email) |
+| `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | `25`, `false`, `false` | Port and encryption: 587 with TLS or 465 with SSL, never both |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | No | empty | SMTP server username and password |
+| `EMAIL_TIMEOUT` | No | `10` | Seconds to wait for the mail server |
+| `DEFAULT_FROM_EMAIL` | No | `no-reply@deporteca.local` | Sender of every email |
+| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | empty | Who receives notices of new requests and contact messages, comma-separated. Empty = nobody |
+| `DJANGO_EMAIL_BACKEND` | No | depends on `EMAIL_HOST` | Another Django email backend; if set, it takes precedence over `EMAIL_HOST` |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Address of the React site, for the links in account emails |
 | `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: only verified venues (fee up to date and CIF) appear on the map and in the search. `true`: all active venues (approved, no documentation pending) appear, verified ones first. See [Entity lifecycle](ciclo-de-vida-entidad.md#active-and-verified) |
 | `DEPORTECA_GEOCODER_URL` / `DEPORTECA_GEOCODER_USER_AGENT` / `DEPORTECA_GEOCODER_API_KEY` | No | `https://nominatim.openstreetmap.org` / `deporteca-app` / empty | Address search provider: Nominatim or a compatible service, the app's name and contact, and a key if it needs one. See [Production](produccion.md#address-search-geocoding) |

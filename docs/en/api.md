@@ -147,7 +147,7 @@ Every route starts with `/api/auth/browser/v1`. The main ones:
 - **Codes, not links**: confirmation and password emails carry an 8-character code (for example `HTSV-LMDM`) that the user types on the site.
 - **Limits**: after 5 failed logins for the same email within 5 minutes (or 10 per minute from one IP), the response is `too_many_login_attempts`. Sign-ups and code requests are limited too.
 - **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
-- Emails go out through `DJANGO_EMAIL_BACKEND` (the console by default) and link to `DJANGO_FRONTEND_URL`.
+- Emails go out over SMTP if `EMAIL_HOST` is set (otherwise to the console; see [Email](produccion.md#email)) and link to `DJANGO_FRONTEND_URL`.
 
 ## Venue sign-up with an account (`/api/altas/`)
 

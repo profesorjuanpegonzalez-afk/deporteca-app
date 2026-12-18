@@ -241,16 +241,25 @@ CORS_ALLOW_HEADERS = [
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.getenv('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media'))
 
-# Email de notificaciones de nuevas solicitudes de entidad.
-# Configura SMTP real en produccion para entregas efectivas.
-EMAIL_BACKEND = os.getenv('DJANGO_EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local')
-EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', '25'))
+# Correo (#51): avisos al personal y códigos de las cuentas. Con EMAIL_HOST sale por SMTP; sin
+# él se imprime en la consola. DJANGO_EMAIL_BACKEND, si está puesta, manda sobre esa regla.
+# Variables vacías = valor por defecto. Ver docs/es/produccion.md.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_BACKEND = os.getenv('DJANGO_EMAIL_BACKEND') or (
+    'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend'
+)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL') or 'no-reply@deporteca.local'
+EMAIL_PORT = int(os.getenv('EMAIL_PORT') or '25')
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
 EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL')
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured('EMAIL_USE_TLS (puerto 587) y EMAIL_USE_SSL (puerto 465) no pueden ir a la vez.')
+# Segundos de espera: los correos se envían durante la petición y, sin límite, un servidor de
+# correo que no responde dejaría la web colgada.
+EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT') or '10')
 ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAILS')
 
 # Activo frente a verificado (#36). Activo = aprobado por administración y sin documentación

@@ -198,9 +198,13 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `DJANGO_ALLOWED_HOSTS` | No | `localhost,127.0.0.1` | Dominios desde los que se sirve la API, separados por comas |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | No | `http://localhost:3000` | Orígenes del frontend permitidos, separados por comas |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_HOST` / `POSTGRES_PORT` | No | `deporteca` / `postgres` / vacío / `localhost` / `5432` | Conexión a PostgreSQL |
-| `DJANGO_EMAIL_BACKEND` | No | consola | Backend de email de Django |
-| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP para los avisos |
-| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes, separados por comas |
+| `EMAIL_HOST` | No | vacío | Servidor SMTP. Vacío = los correos se imprimen en la consola. Ver [Producción](produccion.md#correo) |
+| `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | `25`, `false`, `false` | Puerto y cifrado: 587 con TLS o 465 con SSL, nunca los dos |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | No | vacío | Usuario y contraseña del servidor SMTP |
+| `EMAIL_TIMEOUT` | No | `10` | Segundos de espera al servidor de correo |
+| `DEFAULT_FROM_EMAIL` | No | `no-reply@deporteca.local` | Remitente de todos los correos |
+| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes y mensajes de contacto, separados por comas. Vacío = nadie |
+| `DJANGO_EMAIL_BACKEND` | No | según `EMAIL_HOST` | Otro backend de email de Django; si se pone, manda sobre `EMAIL_HOST` |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos de las cuentas |
 | `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: en el mapa y la búsqueda solo salen los lugares verificados (cuota al día y CIF). `true`: salen todos los activos (aprobados y sin documentación pendiente) y los verificados van primero. Ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado) |
 | `DEPORTECA_GEOCODER_URL` / `DEPORTECA_GEOCODER_USER_AGENT` / `DEPORTECA_GEOCODER_API_KEY` | No | `https://nominatim.openstreetmap.org` / `deporteca-app` / vacío | Proveedor de la búsqueda de direcciones: Nominatim o un servicio compatible, nombre y contacto de la app, y clave si la pide. Ver [Producción](produccion.md#busqueda-de-direcciones-geocodificacion) |
