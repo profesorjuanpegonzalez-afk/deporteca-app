@@ -1,7 +1,7 @@
 # Actualizaciones automáticas de dependencias (#81).
 # Mensual y agrupado para no llenar la lista de PR: las versiones menores y
 # parches van juntas en un PR por carpeta; las versiones mayores, por separado.
-# No hay CI: antes de fusionar, ejecuta las comprobaciones de CONTRIBUTING.md.
+# Cada PR pasa por el workflow «Comprobaciones» (#20); ver CONTRIBUTING.md antes de fusionar.
 version: 2
 updates:
   - package-ecosystem: pip

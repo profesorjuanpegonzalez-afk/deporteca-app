@@ -76,7 +76,7 @@ Docs (from `docs/`), always Spanish first:
 zensical build && zensical build -f zensical.en.toml
 ```
 
-Run the checks for every part you touched before saying a change is done.
+Run the checks for every part you touched before saying a change is done. GitHub Actions runs the same checks on every PR and on `main` (`.github/workflows/comprobaciones.yml`); keep that file in sync when a check changes.
 
 ## Running the app locally
 

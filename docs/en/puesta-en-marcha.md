@@ -233,6 +233,20 @@ npm run build
 
 On Windows, `deporteca_project/scripts/verify.ps1` runs the backend checks.
 
+### Automatic checks (GitHub Actions)
+
+On every pull request and every change to `main`, GitHub runs the **Comprobaciones** workflow (`.github/workflows/comprobaciones.yml`), with three jobs in parallel:
+
+| Job | What it does |
+|---|---|
+| Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` and `manage.py test lugares.tests`, against a temporary PostgreSQL 15 database with `DJANGO_DEBUG=false` (so it runs `collectstatic` first) |
+| Frontend (React) | `npm ci`, `npm run lint` and `npm run build` with `CI=true` (ESLint warnings count as errors) |
+| Documentation (ES and EN) | `zensical build`, then `zensical build -f zensical.en.toml` |
+
+The result shows at the bottom of each PR and in the repository's **Actions** tab. It can also be started by hand from that tab (*Run workflow*). It needs no secrets: the workflow's Django key and database password are test values.
+
+If you add or change a check, change the workflow too so they stay the same.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

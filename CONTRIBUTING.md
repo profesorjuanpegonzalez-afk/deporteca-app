@@ -80,6 +80,8 @@ Con Docker, antepón `docker compose exec api` a cada comando (por ejemplo `dock
 
 Abre la app y prueba a mano lo que has cambiado. Si cambiaste la documentación, construye ES y luego EN (ver `AGENTS.md`).
 
+Al abrir el PR, GitHub Actions repite estas comprobaciones solo (workflow «Comprobaciones», `.github/workflows/comprobaciones.yml`): backend, frontend y documentación. El resultado sale al final del PR. Si algo sale en rojo, abre el detalle, corrígelo en la misma rama y vuelve a subir.
+
 ### 5. Guardar y subir
 
 ```bash
@@ -111,10 +113,10 @@ Una vez al mes, Dependabot abre PR que actualizan las dependencias (configuraci�
 - **Un PR por cada versión mayor** (por ejemplo, Django 5 → 6). Pueden romper cosas: léelos con calma.
 - **Imágenes de Docker** (`python`, `node`) en sus propios PR.
 
-Estos PR los revisa el **mantenedor**. No hay pruebas automáticas, así que antes de aceptar uno:
+Estos PR los revisa el **mantenedor**. GitHub Actions ejecuta las comprobaciones en cada uno; antes de aceptarlo:
 
-1. Baja la rama del PR (`gh pr checkout <número>` o desde la web).
-2. Ejecuta las comprobaciones del paso 4 de la parte que cambia (backend o frontend).
+1. Mira que las comprobaciones del PR estén en verde.
+2. Si la actualización toca algo que las pruebas no cubren (por ejemplo, el aspecto de la web), baja la rama (`gh pr checkout <número>`) y pruébala a mano.
 3. Si todo pasa, acéptalo. Si algo falla, deja un comentario en el PR y ciérralo o arréglalo en la misma rama.
 
 Si un PR de Dependabot no interesa (por ejemplo, una versión mayor que todavía no toca), ciérralo y añade la regla en la sección `ignore` de `.github/dependabot.yml`, con un comentario que explique el motivo. Así la decisión queda a la vista en el repositorio. Ahora mismo se ignoran las versiones mayores de Django, React y Tailwind, y Python más nuevo que 3.13 (motivos en el archivo).

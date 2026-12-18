@@ -1,0 +1,111 @@
+# Comprobaciones automáticas en cada pull request y en main (#20, parte de #17).
+# Son las mismas que se piden en CONTRIBUTING.md (paso 4) antes de abrir un PR.
+name: Comprobaciones
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama cancela la ejecución anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Django)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:15
+        env:
+          POSTGRES_DB: deporteca
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d deporteca"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valores solo para CI (no son secretos): base de datos temporal del servicio de arriba.
+      DJANGO_SECRET_KEY: solo-para-ci-no-es-secreta
+      DJANGO_DEBUG: "false"
+      # Las pruebas llaman por http: con la redirección a HTTPS todas recibirían un 301.
+      DJANGO_SECURE_SSL_REDIRECT: "false"
+      POSTGRES_DB: deporteca
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+    defaults:
+      run:
+        working-directory: deporteca_project
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"  # la misma que la imagen Docker
+          cache: pip
+          cache-dependency-path: deporteca_project/requirements.txt
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt ruff
+      - name: ruff
+        run: ruff check .
+      - name: manage.py check
+        run: python manage.py check
+      - name: Migraciones al día (makemigrations --check)
+        run: python manage.py makemigrations --check --dry-run
+      # Con DJANGO_DEBUG=false las páginas del admin necesitan el manifiesto de estáticos.
+      - name: Archivos estáticos (collectstatic)
+        run: python manage.py collectstatic --noinput
+      - name: Pruebas
+        run: python manage.py test lugares.tests
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deporteca_frontend
+    env:
+      CI: "true"  # los avisos de ESLint cuentan como errores en el build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"  # la misma que la imagen Docker
+          cache: npm
+          cache-dependency-path: deporteca_frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  docs:
+    name: Documentación (ES y EN)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar Zensical
+        run: pip install zensical
+      # Siempre primero español: su compilación vacía docs/site/, incluida la carpeta en/.
+      - name: Compilar español
+        run: zensical build
+      - name: Compilar inglés
+        run: zensical build -f zensical.en.toml
