@@ -29,6 +29,7 @@ docker compose exec api python manage.py createsuperuser
 ```
 
 - App: `http://localhost:3000` · Admin: `http://localhost:8000/admin/`
+- The first time you log in to the admin it asks you to set up two-factor authentication with a phone app. If you lose access: `docker compose exec api python manage.py restablecer_2fa <username>`. See [Two-factor authentication](produccion.md#two-factor-authentication-2fa).
 - The code is mounted into the containers: when you save a file, the backend and the frontend reload on their own.
 - Migrations are applied automatically when the backend starts.
 - Any Django command: `docker compose exec api python manage.py <command>` (for example `test lugares.tests`).

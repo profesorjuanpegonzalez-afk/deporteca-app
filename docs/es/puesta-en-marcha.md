@@ -26,6 +26,7 @@ docker compose exec api python manage.py createsuperuser
 ```
 
 - App: `http://localhost:3000` · Admin: `http://localhost:8000/admin/`
+- La primera vez que entres en el admin te pedirá activar el doble factor con una app del móvil. Si pierdes el acceso: `docker compose exec api python manage.py restablecer_2fa <usuario>`. Ver [Doble factor](produccion.md#doble-factor-2fa).
 - El código está montado en los contenedores: al guardar un archivo, el backend y el frontend se recargan solos.
 - Las migraciones se aplican solas al arrancar el backend.
 - Cualquier comando de Django: `docker compose exec api python manage.py <comando>` (por ejemplo `test lugares.tests`).
