@@ -354,6 +354,16 @@ class Lugar(models.Model):
                   "Pasada la fecha, el lugar deja de estar verificado aunque «Suscripción activa» siga marcada.",
     )
 
+    # Lo pone signals.py al enviar el correo; impide que se envíe dos veces.
+    aviso_publicacion_enviado = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="Aviso de publicación enviado",
+        help_text="Cuándo se avisó por correo al gestor de que el lugar ya sale en la web. Se envía una sola vez. "
+                  "En los lugares que ya eran visibles al añadir este aviso, es la fecha de ese cambio.",
+    )
+
     objects = LugarQuerySet.as_manager()
 
     @property
@@ -438,7 +448,11 @@ class Lugar(models.Model):
         que tenga este objeto en memoria, que puede ser antiguo.
         """
         campos = ('nombre', 'cif', 'documentacion_revisada')
-        guardado = Lugar.objects.filter(pk=self.pk).values(*campos).first() if self.pk else None
+        guardado = Lugar.objects.filter(pk=self.pk).values(
+            *campos, 'aviso_publicacion_enviado').first() if self.pk else None
+        if guardado and guardado['aviso_publicacion_enviado']:
+            # El aviso se anota aparte, después de guardar: este objeto puede no saberlo y lo borraría.
+            self.aviso_publicacion_enviado = guardado['aviso_publicacion_enviado']
         datos = {
             campo: guardado[campo] if guardado and update_fields is not None and campo not in update_fields
             else getattr(self, campo)

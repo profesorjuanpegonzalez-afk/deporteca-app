@@ -40,6 +40,7 @@ A venue is a sports organisation that appears in the search.
 | `suscripcion_hasta` | Last day covered by the fee (optional; empty = no end date). After that date the venue is no longer verified |
 | `requiere_documentacion`, `motivo_documentacion` | Computed automatically on save (duplicate name or CIF); read-only in the admin |
 | `documentacion_revisada` | Ticked by staff once they've seen the documents: the duplicate no longer blocks the venue. Goes back to `False` if the name or CIF changes. Internal field: not in the API |
+| `aviso_publicacion_enviado` | When the manager was emailed that the venue is now on the site (empty = not yet). Set by the app; read-only in the admin and not in the API |
 | `direccion`, `latitud`, `longitud` | Location. An address without coordinates is geocoded on save |
 | `comunidad_autonoma`, `provincia` | Administrative location |
 | `telefono`, `email`, `web`, `instagram_link`, `x_link` | Contact |

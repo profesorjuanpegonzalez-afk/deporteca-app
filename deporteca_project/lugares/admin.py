@@ -75,7 +75,7 @@ class LugarAdmin(admin.ModelAdmin):
     search_fields = ('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
     # La documentación pendiente la calcula Lugar.save(); el personal la resuelve con «Documentación revisada».
-    readonly_fields = ('que_falta', 'requiere_documentacion', 'motivo_documentacion')
+    readonly_fields = ('que_falta', 'requiere_documentacion', 'motivo_documentacion', 'aviso_publicacion_enviado')
     autocomplete_fields = ('gestor',)
     
     fieldsets = (
@@ -83,7 +83,7 @@ class LugarAdmin(admin.ModelAdmin):
             'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion', 'motivo_documentacion', 'documentacion_revisada', 'descripcion', 'direccion', 'latitud', 'longitud')
         }),
         ('Gestor', {
-            'fields': ('gestor',),
+            'fields': ('gestor', 'aviso_publicacion_enviado'),
             'description': 'Cuenta que puede editar la ficha y las ofertas desde «Mi espacio».',
         }),
         ('Ubicación', {
