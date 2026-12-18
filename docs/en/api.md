@@ -191,4 +191,4 @@ On the website, these routes and the [venue manager accounts](#venue-manager-acc
 
 | Path | Description |
 |---|---|
-| `GET /api/address-suggestions/search/?query=…` | Up to 5 addresses with coordinates from Nominatim |
+| `GET /api/address-suggestions/search/?query=…` | Up to 5 addresses with coordinates from the configured provider (Nominatim by default) |

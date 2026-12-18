@@ -206,6 +206,7 @@ Each folder has a `.env.example` listing every variable. `.env` files are in `.g
 | `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | empty | Who receives new-request notices, comma-separated |
 | `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Address of the React site, for the links in account emails |
 | `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: only verified venues (fee up to date and CIF) appear on the map and in the search. `true`: all active venues (approved, no documentation pending) appear, verified ones first. See [Entity lifecycle](ciclo-de-vida-entidad.md#active-and-verified) |
+| `DEPORTECA_GEOCODER_URL` / `DEPORTECA_GEOCODER_USER_AGENT` / `DEPORTECA_GEOCODER_API_KEY` | No | `https://nominatim.openstreetmap.org` / `deporteca-app` / empty | Address search provider: Nominatim or a compatible service, the app's name and contact, and a key if it needs one. See [Production](produccion.md#address-search-geocoding) |
 | `DJANGO_THROTTLE_ANON` / `DJANGO_THROTTLE_FORMULARIOS` / `DJANGO_THROTTLE_DIRECCIONES` / `DJANGO_THROTTLE_INTERACCIONES` | No | `300/min` / `10/hour` / `30/min` / `60/min` | Per-IP rate limits: all anonymous requests, public forms, address suggestions and visits/clicks per venue (#46). See [Production](produccion.md) |
 
 ### Frontend (`deporteca_frontend/.env`)

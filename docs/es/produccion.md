@@ -17,7 +17,7 @@ Además, con `DEBUG=false`:
 - Cookies solo por HTTPS, redirección a HTTPS y cabeceras de seguridad (HSTS, `nosniff`, `X-Frame-Options`).
 - Límite de peticiones por IP: formularios públicos (alta de entidad, sugerencias) **10 por hora**, sugerencias de dirección 30 por minuto, visitas y clics contados por lugar (#46) 60 por minuto, el resto 300 por minuto. Se cambian con `DJANGO_THROTTLE_FORMULARIOS`, `DJANGO_THROTTLE_DIRECCIONES`, `DJANGO_THROTTLE_INTERACCIONES` y `DJANGO_THROTTLE_ANON`.
 - Los errores se registran en `docker logs`, nunca se muestran al visitante.
-- Redes separadas: la base de datos no tiene salida a internet; solo la API sale (para Nominatim).
+- Redes separadas: la base de datos no tiene salida a internet; solo la API sale (para [buscar direcciones](#busqueda-de-direcciones-geocodificacion)).
 
 ## Puesta en marcha
 
@@ -140,7 +140,22 @@ En cada pull request, la comprobación «Copias de seguridad» hace una copia, b
 
 ## Sin Google
 
-Sin `REACT_APP_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con Nominatim). Es lo que usa la demo.
+Sin `REACT_APP_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con el proveedor de la sección siguiente). Es lo que usa la demo.
+
+## Búsqueda de direcciones (geocodificación)
+
+Convertir una dirección en un punto del mapa lo hace siempre el backend, nunca el navegador (salvo el autocompletado de Google, si hay clave). Por defecto usa el **Nominatim público** de OpenStreetMap (#47), gratuito y sin clave, pero su [política de uso](https://operations.osmfoundation.org/policies/nominatim/) limita la app entera a una petición por segundo y no permite autocompletado. Nuestro formulario solo busca al pulsar un botón, así que sirve para la demo y las pruebas; con uso real hay que elegir otra opción:
+
+| Opción | Coste | Qué poner en el `.env` del backend |
+|---|---|---|
+| Nominatim público | Gratis, con los límites anteriores | `DEPORTECA_GEOCODER_USER_AGENT` con el nombre de la app y un contacto |
+| Servicio compatible con Nominatim (por ejemplo, LocationIQ) | Según el plan del proveedor | `DEPORTECA_GEOCODER_URL` y `DEPORTECA_GEOCODER_API_KEY` |
+| Nominatim propio | El servidor (necesita bastante memoria y disco) | `DEPORTECA_GEOCODER_URL` |
+
+- El servicio tiene que tener la misma API que Nominatim: `<URL>/search?q=…&format=json`, con la clave (si la pide) en el parámetro `key`. La URL se escribe sin `/search`. Un proveedor con otra API necesita cambios en `lugares/geocodificacion.py`.
+- Antes de elegir, comprueba sus condiciones: límites, si deja **guardar** las coordenadas (la app las guarda en cada lugar), la atribución y dónde trata los datos.
+- Después de cambiar las variables, vuelve a crear el contenedor de la API (`up -d api`) y busca una dirección en el alta de un lugar.
+- `compose.demo.yaml` todavía no pasa estas variables a la API: al elegir proveedor, añádelas en `environment` del servicio `api`.
 
 ## Comprobar que funciona
 

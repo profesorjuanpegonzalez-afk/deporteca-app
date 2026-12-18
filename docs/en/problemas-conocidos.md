@@ -18,5 +18,6 @@ The app no longer uses Firebase, but the Firebase project still exists with old 
 ## 🟡 Bugs and details
 
 - **OpenStreetMap tiles in production.** By default the map uses the OpenStreetMap tile servers, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) doesn't allow heavy use. That's fine for the pilot; with more traffic, configure another provider with `REACT_APP_MAP_TILE_URL`.
-- **Nominatim** is used for autocomplete and geocoding. Its usage policy forbids autocomplete and heavy use; production needs another provider or a self-hosted instance.
+- **The address provider for production still has to be chosen.** The default is the public Nominatim, which doesn't allow heavy use. It can now be changed with `DEPORTECA_GEOCODER_URL` (#47); the options are in [Production](produccion.md#address-search-geocoding).
+- **`address_query` on `/api/lugares/` repeats the address lookup.** It queries the provider several times per request, including once for each venue returned. The site doesn't use that parameter (it looks up the coordinates first), but it's worth fixing before paying for a provider.
 - **"Usar mi ubicación" needs HTTPS.** Browsers only share the location on secure pages (or `localhost`). On a plain-http development setup the button explains that you have to type an address instead.
