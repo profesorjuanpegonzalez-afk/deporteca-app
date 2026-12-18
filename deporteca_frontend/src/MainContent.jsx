@@ -295,7 +295,7 @@ function MainContent(props) {
                         </div>
                         </div>
                     </aside>
-                    <section ref={resultadosRef} className="lg:w-3/4 scroll-mt-20">
+                    <section ref={resultadosRef} className="lg:w-3/4 lg:flex lg:flex-col scroll-mt-20">
                         <div className="flex justify-between items-center gap-2 mb-4">
                             <h2 className="text-xl font-bold text-blue-900 uppercase">Lugares de Interés</h2>
                             {/* #44: cambiar de vista no toca la búsqueda ni los filtros (viven en App/useBusquedaLugares) */}
