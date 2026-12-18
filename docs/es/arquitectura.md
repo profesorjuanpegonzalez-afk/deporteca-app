@@ -73,4 +73,4 @@ Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 | Google Places (opcional, solo con clave) | Autocompletado de direcciones en «Cerca de» | Frontend (`PlaceAutocomplete.jsx`) |
 | Google Fonts | Tipos de letra | Frontend (`index.css`) |
 | OpenStreetMap (configurable) | Teselas del mapa | Frontend (`MapComponent.js`) |
-| SMTP (`EMAIL_HOST`, #51) | Aviso por email de nuevas solicitudes y mensajes, y códigos de las cuentas de gestores | Backend (`lugares/signals.py` y allauth) |
+| SMTP (`EMAIL_HOST`, #51) | Aviso por email de nuevas solicitudes y mensajes, aviso al gestor cuando su lugar sale en la web y códigos de las cuentas de gestores | Backend (`lugares/signals.py` y allauth) |

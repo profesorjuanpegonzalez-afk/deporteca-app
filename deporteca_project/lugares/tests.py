@@ -4,10 +4,12 @@ import os
 import subprocess
 import sys
 import time
+from importlib import import_module
 from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
@@ -1123,6 +1125,142 @@ class AvisoAltasTests(APITestCase):
             respuesta = self.client.post('/api/contactos/', self.datos_alta, format='json')
         self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Contacto.objects.count(), 1)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', FRONTEND_URL='https://web.example.org')
+class AvisoLugarPublicadoTests(APITestCase):
+    """El gestor recibe un correo, una sola vez, cuando su lugar sale en la web."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.lugar = crear_lugar_publicable('Club Nuevo', estado_aprobacion='pending', gestor=cls.gestora)
+
+    def _guardar(self, lugar=None, update_fields=None, **cambios):
+        lugar = lugar or self.lugar
+        for campo, valor in cambios.items():
+            setattr(lugar, campo, valor)
+        with self.captureOnCommitCallbacks(execute=True):
+            lugar.save(update_fields=update_fields)
+
+    def _avisado(self):
+        return Lugar.objects.get(pk=self.lugar.pk).aviso_publicacion_enviado
+
+    def test_aprobar_envia_el_aviso_al_gestor(self):
+        self.client.force_authenticate(self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(f'/api/lugares/{self.lugar.pk}/aprobar/')
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ['gestora@example.org'])
+        self.assertEqual(correo.subject, '«Club Nuevo» ya sale en Deporteca')
+        self.assertIn(f'https://web.example.org/lugar/{self.lugar.pk}\n', correo.body)
+        self.assertIn('https://web.example.org/cuenta\n', correo.body)
+        self.assertIsNotNone(self._avisado())
+
+    def test_desde_las_secciones_por_tipo_del_admin(self):
+        """LugarOtro y las demás son modelos proxy: la señal llega con su clase."""
+        entrar_como_personal(self.client, self.admin)
+        datos = {'nombre': 'Club Nuevo', 'tipo': 'otro', 'cif': self.lugar.cif, 'estado_aprobacion': 'approved',
+                 'suscripcion_activa': 'on', 'gestor': self.gestora.pk}
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(f'/admin/lugares/lugarotro/{self.lugar.pk}/change/', datos)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_no_se_envia_hasta_que_termina_la_transaccion(self):
+        with self.captureOnCommitCallbacks() as pendientes:
+            self.lugar.estado_aprobacion = 'approved'
+            self.lugar.save()
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(pendientes), 1)
+
+    def test_dos_guardados_seguidos_un_solo_correo(self):
+        antigua = Lugar.objects.get(pk=self.lugar.pk)
+        # En la misma transacción…
+        with self.captureOnCommitCallbacks(execute=True):
+            self.lugar.estado_aprobacion = 'approved'
+            self.lugar.save()
+            self.lugar.save()
+        self.assertEqual(len(mail.outbox), 1)
+        fecha = self._avisado()
+        # …después, y con un objeto leído antes del aviso, que no puede borrar la anotación.
+        self._guardar()
+        self._guardar(antigua, estado_aprobacion='approved')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(self._avisado(), fecha)
+
+    def test_ocultarlo_y_volver_a_aprobarlo_no_repite(self):
+        for estado in ('approved', 'inactive', 'approved'):
+            self._guardar(update_fields=['estado_aprobacion'], estado_aprobacion=estado)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_aprobado_pero_oculto_espera_a_ser_visible(self):
+        self._guardar(estado_aprobacion='approved', suscripcion_activa=False)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIsNone(self._avisado())
+        self._guardar(suscripcion_activa=True)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_sin_cuota_si_el_interruptor_los_muestra(self):
+        self._guardar(estado_aprobacion='approved', suscripcion_activa=False)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_sin_gestor_o_sin_correo_espera_a_tenerlo(self):
+        sin_correo = get_user_model().objects.create_user('sincorreo')
+        for gestor in (None, sin_correo):
+            with self.subTest(gestor=gestor):
+                self._guardar(estado_aprobacion='approved', gestor=gestor)
+                self.assertEqual(len(mail.outbox), 0)
+                self.assertIsNone(self._avisado())
+        self._guardar(gestor=self.gestora)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_si_falla_el_correo_se_guarda_y_se_reintenta(self):
+        with mock.patch('lugares.signals.send_mail', side_effect=OSError('smtp caído')), \
+                self.assertLogs('lugares.signals', level='ERROR'):
+            self._guardar(estado_aprobacion='approved')
+        self.assertEqual(Lugar.objects.get(pk=self.lugar.pk).estado_aprobacion, 'approved')
+        self.assertIsNone(self._avisado())
+        self._guardar()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_asunto_sin_saltos_de_linea(self):
+        self._guardar(nombre='Club\r\nBcc: otra@example.org', estado_aprobacion='approved')
+        self.assertEqual(mail.outbox[0].subject, '«Club Bcc: otra@example.org» ya sale en Deporteca')
+
+    def test_campo_interno_y_de_solo_lectura(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(
+            f'/api/mi-lugar/{self.lugar.pk}/', {'aviso_publicacion_enviado': '2026-01-01T00:00:00Z'}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('aviso_publicacion_enviado', respuesta.json())
+        self.assertIsNone(self._avisado())
+        self.client.force_authenticate(None)
+        entrar_como_personal(self.client, self.admin)
+        pagina = self.client.get(f'/admin/lugares/lugar/{self.lugar.pk}/change/')
+        self.assertContains(pagina, 'Aviso de publicación enviado')
+        self.assertNotContains(pagina, 'name="aviso_publicacion_enviado')
+
+    def test_la_migracion_da_por_avisados_solo_los_visibles(self):
+        migracion = import_module('lugares.migrations.0032_lugar_aviso_publicacion_enviado')
+        ayer = timezone.localdate() - datetime.timedelta(days=1)
+        crear_lugar_publicable('Visible')
+        crear_lugar_publicable('Vencido', suscripcion_hasta=ayer)
+        crear_lugar_publicable('Sin cuota', suscripcion_activa=False)
+        crear_lugar_publicable('Sin CIF', cif='')
+        for mostrar in (False, True):
+            with self.subTest(mostrar=mostrar), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=mostrar):
+                Lugar.objects.update(aviso_publicacion_enviado=None)
+                migracion.dar_por_avisados_los_visibles(apps, None)
+                self.assertEqual(
+                    set(Lugar.objects.filter(aviso_publicacion_enviado__isnull=False)),
+                    set(Lugar.objects.publicables()))
 
 
 class ConfiguracionDelCorreoTests(SimpleTestCase):

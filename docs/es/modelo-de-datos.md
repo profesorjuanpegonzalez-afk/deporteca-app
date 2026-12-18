@@ -37,6 +37,7 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 | `suscripcion_hasta` | Último día cubierto por la cuota (opcional; vacío = sin fecha de fin). Pasada la fecha, el lugar deja de estar verificado |
 | `requiere_documentacion`, `motivo_documentacion` | Se calculan solos al guardar (nombre o CIF duplicado); solo lectura en el admin |
 | `documentacion_revisada` | La marca el personal cuando ha visto los documentos: el duplicado deja de bloquear el lugar. Vuelve a `False` si cambian el nombre o el CIF. Campo interno: no sale en la API |
+| `aviso_publicacion_enviado` | Cuándo se avisó por correo al gestor de que el lugar ya sale en la web (vacío = todavía no). Lo pone la app; solo lectura en el admin y no sale en la API |
 | `direccion`, `latitud`, `longitud` | Ubicación. Si hay dirección sin coordenadas, se geocodifica al guardar |
 | `comunidad_autonoma`, `provincia` | Ubicación administrativa |
 | `telefono`, `email`, `web`, `instagram_link`, `x_link` | Contacto |

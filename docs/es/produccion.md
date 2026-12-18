@@ -159,7 +159,7 @@ Convertir una dirección en un punto del mapa lo hace siempre el backend, nunca 
 
 ## Correo
 
-La app envía dos tipos de correo: el **aviso al personal** de cada alta y mensaje de contacto, y los **códigos de las cuentas** de los gestores (confirmar el correo, cambiar la contraseña). Sin configurar nada se imprimen en la consola (`docker logs`) y no le llegan a nadie: sin correo real, los gestores no pueden terminar el registro (#51).
+La app envía tres tipos de correo: el **aviso al personal** de cada alta y mensaje de contacto, los **códigos de las cuentas** de los gestores (confirmar el correo, cambiar la contraseña) y el **aviso al gestor** cuando su lugar sale en la web por primera vez. Sin configurar nada se imprimen en la consola (`docker logs`) y no le llegan a nadie: sin correo real, los gestores no pueden terminar el registro (#51).
 
 Hace falta una cuenta SMTP (la del proveedor del dominio o un servicio de envío). En el entorno del backend:
 
