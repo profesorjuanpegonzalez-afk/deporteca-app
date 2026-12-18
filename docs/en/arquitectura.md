@@ -60,8 +60,12 @@ Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12
 |---|---|---|
 | Search, map and cards | — | **Django** |
 | Create, edit and delete venues, catalogues and logos | **Django admin** (`/admin/`) | Django |
-| Contact form / organisation sign-up | **Django** (`/api/contactos/`) | Django admin |
-| Suggest a place | **Django** (`/api/sugerencias/`) | Django admin |
+| Contact page | **Django** (`/api/contactos/`) | Django admin |
+| Manager accounts | **Django** (`/api/auth/`) | Django |
+| Venue sign-up with an account | **Django** (`/api/altas/`) | Django admin and «Mi espacio» |
+| Profile, logo and offers, by the venue's manager | **Django** (`/api/mi-lugar/`) | Django |
+| Searches, visits and clicks (no personal data) | **Django** (`SearchLog`, `InteraccionLugar`) | Django (`/api/ranking/`) and Django admin |
+| Suggest a place (API only, no form on the website) | **Django** (`/api/sugerencias/`) | Django admin |
 | Articles (draft / published) | **Django admin** (`/admin/`) | Django (`/api/articulos/`, published only) |
 
 ## External services
@@ -69,6 +73,7 @@ Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12
 | Service | What for | Where |
 |---|---|---|
 | Nominatim (OpenStreetMap) or a compatible service (`DEPORTECA_GEOCODER_URL`, #47) | Geocoding addresses to coordinates | Backend only (`lugares/geocodificacion.py`): `Lugar.save()`, `/api/address-suggestions/search/` and the `address_query` filter. The site uses it through the API |
-| Google Places | Address autocomplete | Frontend (`PlaceAutocomplete.jsx`) |
+| Google Places (optional, only with a key) | Address autocomplete in «Cerca de» | Frontend (`PlaceAutocomplete.jsx`) |
+| Google Fonts | Typefaces | Frontend (`index.css`) |
 | OpenStreetMap (configurable) | Map tiles | Frontend (`MapComponent.js`) |
 | SMTP (`EMAIL_HOST`, #51) | Email notice for new requests and messages, and the managers' account codes | Backend (`lugares/signals.py` and allauth) |

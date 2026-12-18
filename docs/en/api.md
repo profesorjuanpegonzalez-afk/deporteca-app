@@ -124,8 +124,8 @@ Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `f
 
 | Path | Creates |
 |---|---|
-| `/api/contactos/` | A `Contacto`, and sends an email notice. `tipo`: `alta` (organisation request, the default) or `consulta` (contact page) |
-| `/api/sugerencias/` | A place `Sugerencia` (suggestion) |
+| `/api/contactos/` | A `Contacto`, and sends an email notice. `tipo`: `alta` (organisation request, the default) or `consulta` (contact page). The website only sends `consulta`: sign-ups go through [`/api/altas/`](#venue-sign-up-with-an-account-apialtas) |
+| `/api/sugerencias/` | A place `Sugerencia` (suggestion). The website has no form for it yet |
 
 ## Venue manager accounts (`/api/auth/`)
 
