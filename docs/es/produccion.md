@@ -196,3 +196,6 @@ Si algo está mal (contraseña, puerto, remitente), el error sale ahí mismo. De
 - `https://<dominio>/api/salud/` devuelve `{"estado": "ok"}`.
 - `https://<dominio>/admin/` devuelve 404.
 - Arriba de la web aparece el aviso «Versión de demostración» (se quita con `DEMO_AVISO=false`).
+- La web se puede instalar (#54). Necesita HTTPS. En Android (Chrome): menú ⋮ → *Instalar aplicación* o *Añadir a pantalla de inicio*. En iPhone (Safari): *Compartir* → *Añadir a pantalla de inicio*. Con el modo avión, la app se abre y avisa de que no hay conexión.
+
+Después de actualizar, quien ya tenía la web abierta o instalada puede ver la versión anterior una vez más: la nueva aparece al recargar o volver a abrirla.
