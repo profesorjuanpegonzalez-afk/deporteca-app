@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
-from django.db.models import Case, When, Value, IntegerField, Count
+from django.db.models import Case, When, Value, IntegerField, Count, Exists, OuterRef
 from geopy.distance import geodesic # pyright: ignore[reportMissingImports]
 from geopy.exc import GeopyError # pyright: ignore[reportMissingImports]
 
@@ -176,7 +176,7 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     def busqueda_avanzada(self, request):
         """
         Endpoint principal de busqueda para frontend.
-        Combina q (nombre) con filtros exactos de oferta deportiva y ubicacion.
+        Combina q (nombre, descripcion, direccion o deporte) con filtros exactos de oferta deportiva y ubicacion.
         """
         qs = Lugar.objects.all()
 
@@ -210,17 +210,34 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
 
         include_not_publishable = request.query_params.get('include_not_publishable', 'false').lower() == 'true'
 
+        filtros_oferta = {
+            'deporte_id': deporte_id,
+            'sexo_permitido_id': sexo_id,
+            'categoria_edad_id': categoria_edad_id,
+            'tipo_competicion_id': tipo_competicion_id,
+            'tipo_servicio_id': tipo_servicio_oferta_id,
+        }
+        filtros_oferta = {campo: valor for campo, valor in filtros_oferta.items() if valor}
+
         if q:
+            # El texto también encuentra el deporte de una oferta visible (las pausadas no cuentan).
+            # Esa misma oferta tiene que cumplir los filtros de oferta (#43): «fútbol» + femenino no
+            # devuelve un lugar con fútbol masculino y baloncesto femenino. Con Exists no se une la
+            # tabla de ofertas, así que ningún lugar sale repetido.
+            oferta_con_el_deporte = OfertaDeportiva.objects.filter(
+                lugar=OuterRef('pk'), activa=True, deporte__nombre__icontains=q, **filtros_oferta,
+            )
             qs = qs.annotate(
                 relevance=Case(
                     When(nombre__istartswith=q, then=Value(3)),
                     When(nombre__icontains=q, then=Value(2)),
-                    When(descripcion__icontains=q, then=Value(1)),
-                    When(direccion__icontains=q, then=Value(1)),
-                    default=Value(0),
+                    default=Value(1),
                     output_field=IntegerField(),
                 )
-            ).filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(direccion__icontains=q))
+            ).filter(
+                Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(direccion__icontains=q)
+                | Exists(oferta_con_el_deporte)
+            )
 
         if provincia_id:
             qs = qs.filter(provincia_id=provincia_id)
@@ -240,16 +257,8 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         # Filtros de la oferta deportiva (#43): todos en un solo filter() para que los cumpla una
         # misma oferta. Con un filter() por campo, Django une la tabla una vez por filtro y un lugar
         # con «fútbol masculino» y «baloncesto femenino» salía al buscar «fútbol femenino».
-        filtros_oferta = {
-            'deporte_id': deporte_id,
-            'sexo_permitido_id': sexo_id,
-            'categoria_edad_id': categoria_edad_id,
-            'tipo_competicion_id': tipo_competicion_id,
-            'tipo_servicio_id': tipo_servicio_oferta_id,
-        }
-        filtros_oferta = {f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items() if valor}
         if filtros_oferta:
-            qs = qs.filter(**filtros_oferta)
+            qs = qs.filter(**{f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items()})
         if tipo_evento_id:
             qs = qs.filter(eventos__tipo_evento_id=tipo_evento_id)
         if con_eventos:
