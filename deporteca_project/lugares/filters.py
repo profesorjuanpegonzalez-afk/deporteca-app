@@ -4,9 +4,8 @@ import django_filters
 from django.db.models import Q
 from geopy.distance import geodesic
 from geopy.point import Point
-from geopy.geocoders import Nominatim
-from geopy.exc import GeocoderTimedOut, GeocoderServiceError
 
+from .geocodificacion import punto_de_la_peticion
 from .models import Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provincia, ComunidadAutonoma, TipoEvento, Evento # Importar Evento y TipoEvento
 
 logger = logging.getLogger(__name__)
@@ -37,30 +36,30 @@ class LugarFilter(django_filters.FilterSet):
         help_text="Filtra lugares por el nombre del lugar (búsqueda parcial). Ej: /api/lugares/?nombre=polideportivo"
     )
 
-    # Filtros para oferta deportiva (sin cambios)
+    # Filtros para oferta deportiva: solo cuentan las ofertas activas (ver filtrar_por_oferta)
     deporte_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__deporte__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del deporte ofrecido. Ej: /api/lugares/?deporte_id=1 (Baloncesto)"
     )
     sexo_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__sexo_permitido__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del sexo permitido en la oferta. Ej: /api/lugares/?sexo_id=1 (Masculino)"
     )
     categoria_edad_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__categoria_edad__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID de la categoría de edad en la oferta. Ej: /api/lugares/?categoria_edad_id=11 (Sénior)"
     )
     tipo_competicion_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__tipo_competicion__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del tipo de competición. Ej: /api/lugares/?tipo_competicion_id=1"
     )
     tipo_servicio_oferta_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__tipo_servicio__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del tipo de servicio deportivo. Ej: /api/lugares/?tipo_servicio_oferta_id=1"
     )
 
@@ -111,6 +110,10 @@ class LugarFilter(django_filters.FilterSet):
             'tipo_evento_id', # Añadir el nuevo filtro aquí
         ]
 
+    def filtrar_por_oferta(self, queryset, name, value):
+        """Lugares con una oferta activa que cumple el filtro; las pausadas no se ven en la ficha."""
+        return queryset.filter(**{name: value, 'ofertas_deportivas__activa': True}).distinct()
+
     def filter_by_radius(self, queryset, name, value):
         user_lat = self.data.get('latitud')
         user_lon = self.data.get('longitud')
@@ -122,19 +125,13 @@ class LugarFilter(django_filters.FilterSet):
 
         if address_query and radius_km:
             try:
-                geolocator = Nominatim(user_agent="deporteca-app")
-                location = geolocator.geocode(address_query, timeout=5)
-                if location:
-                    user_point = Point(location.latitude, location.longitude)
-                    current_radius_km = float(radius_km)
-                else:
-                    # Sin la dirección buscada: puede ser un dato personal (#83).
-                    logger.warning("Dirección no encontrada; no se aplica el filtro de radio.")
-                    return queryset
-            except (GeocoderTimedOut, GeocoderServiceError, ValueError, TypeError) as e:
-                # Solo el tipo de error: el texto de geopy puede incluir la dirección buscada.
-                logger.warning("Error geocodificando la dirección (%s); no se aplica el filtro de radio.", type(e).__name__)
+                current_radius_km = float(radius_km)
+            except (ValueError, TypeError):
+                logger.warning("Radio no válido; no se aplica el filtro de radio.")
                 return queryset
+            user_point = punto_de_la_peticion(self.request, address_query)
+            if user_point is None:
+                return queryset  # sin resultado o con error (ya está en el log): no se filtra
         elif user_lat and user_lon and radius_km:
             try:
                 user_point = Point(float(user_lat), float(user_lon))

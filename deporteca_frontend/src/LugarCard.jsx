@@ -37,7 +37,7 @@ const LugarCard = ({ lugar, onPlaceClick }) => {
                     onError={e => { e.target.onerror = null; e.target.src = appLogo; }}
                 />
             </div>
-            <h3 className="text-lg font-bold text-blue-900 text-center mb-2">{lugar.nombre}</h3>
+            <h3 className="text-lg font-bold text-blue-900 text-center mb-2 max-w-full break-words">{lugar.nombre}</h3>
             {distancia && <p className="text-sm text-gray-700 mb-2">{distancia}</p>}
             {verificado && <SelloVerificado />}
         </div>

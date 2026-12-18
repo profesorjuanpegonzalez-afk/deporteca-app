@@ -34,10 +34,10 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 
 | Parámetro | Tipo | Efecto |
 |---|---|---|
-| `q` | texto | Busca en nombre, descripción y dirección. Ordena por relevancia |
+| `q` | texto | Busca en nombre, descripción, dirección y deporte de las ofertas activas (no las pausadas). Ordena por relevancia: primero los nombres que empiezan por el texto, luego los que lo contienen y después el resto. Con filtros de oferta, la oferta que coincide por su deporte también tiene que cumplirlos. Distingue las tildes (#155) |
 | `provincia_id`, `comunidad_autonoma_id` | id | Ubicación |
 | `tipo_lugar` | texto | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino) |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino). Las ofertas pausadas no cuentan |
 | `accesible` | `true` | Solo lugares accesibles |
 | `servicio_id` | id | Solo lugares con ese servicio de la instalación (`/api/servicios/`: vestuarios, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Filtros de eventos |
@@ -89,7 +89,7 @@ Respuesta:
 - `periodo`: `dias` (`null` con `todo`), `desde`, `hasta`.
 - `total_busquedas`: búsquedas del periodo que usaron esos filtros.
 - `deportes_mas_buscados` y `tipos_lugar_mas_buscados`: los 10 primeros, con id (o clave), `…_nombre` y `total`. Las búsquedas sin deporte (o sin tipo) cuentan en el total pero no aquí.
-- `lugares_mas_vistos`: los 10 lugares **publicables** con más visitas a la ficha en el periodo (a igualdad, más clics), que cumplen los filtros: provincia y tipo del lugar; deporte, tipo de servicio y género en **una misma oferta** (como en la búsqueda, #43). Cada fila: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` y `clics` (teléfono, correo, web, redes y «Cómo llegar» sumados).
+- `lugares_mas_vistos`: los 10 lugares **publicables** con más visitas a la ficha en el periodo (a igualdad, más clics), que cumplen los filtros: provincia y tipo del lugar; deporte, tipo de servicio y género en **una misma oferta** activa (como en la búsqueda, #43). Cada fila: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` y `clics` (teléfono, correo, web, redes y «Cómo llegar» sumados).
 
 No devuelve nada de quién busca o visita. Los lugares no publicables no salen, tampoco para el personal.
 
@@ -121,12 +121,12 @@ Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), 
 
 | Ruta | Crea |
 |---|---|
-| `/api/contactos/` | Un `Contacto` y avisa por email. `tipo`: `alta` (solicitud de entidad, por defecto) o `consulta` (página de contacto) |
-| `/api/sugerencias/` | Una `Sugerencia` de lugar |
+| `/api/contactos/` | Un `Contacto` y avisa por email. `tipo`: `alta` (solicitud de entidad, por defecto) o `consulta` (página de contacto). La web solo envía `consulta`: las altas van por [`/api/altas/`](#alta-de-un-lugar-con-cuenta-apialtas) |
+| `/api/sugerencias/` | Una `Sugerencia` de lugar. La web todavía no tiene formulario |
 
 ## Cuentas de gestores (`/api/auth/`)
 
-Registro, confirmación de correo, inicio de sesión y cambio de contraseña de los **gestores de lugares**, con [django-allauth](https://docs.allauth.org/en/latest/headless/) en modo API (#71). Los visitantes no tienen cuenta; el personal sigue entrando en `/admin/`.
+Registro, confirmación de correo, inicio de sesión y cambio de contraseña de los **gestores de lugares**, con [django-allauth](https://docs.allauth.org/en/latest/headless/) en modo API (#71). Los visitantes no tienen cuenta; el personal entra en `/admin/`, con [doble factor](produccion.md#doble-factor-2fa). Una cuenta del personal que entre por aquí sin el doble factor cuenta como anónima en toda la API (#68): para gestionar un lugar, usa otra cuenta.
 
 Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 
@@ -144,7 +144,7 @@ Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 - **Códigos, no enlaces**: los correos de confirmación y de contraseña llevan un código de 8 caracteres (por ejemplo `HTSV-LMDM`) que se escribe en la web.
 - **Límites**: tras 5 inicios de sesión fallidos con el mismo correo en 5 minutos (o 10 por minuto desde la misma IP), la respuesta es `too_many_login_attempts`. También hay límites para registros y para pedir códigos.
 - **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
-- Los correos salen con `DJANGO_EMAIL_BACKEND` (por defecto, en la consola) y enlazan a `DJANGO_FRONTEND_URL`.
+- Los correos salen por SMTP si está puesta `EMAIL_HOST` (si no, en la consola; ver [Correo](produccion.md#correo)) y enlazan a `DJANGO_FRONTEND_URL`.
 
 ## Alta de un lugar con cuenta (`/api/altas/`)
 
@@ -188,4 +188,4 @@ En la web, estas rutas y las de [Cuentas de gestores](#cuentas-de-gestores-apiau
 
 | Ruta | Descripción |
 |---|---|
-| `GET /api/address-suggestions/search/?query=…` | Hasta 5 direcciones con coordenadas desde Nominatim |
+| `GET /api/address-suggestions/search/?query=…` | Hasta 5 direcciones con coordenadas desde el proveedor configurado (Nominatim por defecto) |

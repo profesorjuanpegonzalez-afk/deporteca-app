@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Campo, Mensaje, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Pantallas de acceso de los gestores (#73), sobre la API de allauth (/api/auth/browser/v1):
@@ -42,6 +42,9 @@ export function Entrar() {
                 navigate(destino(location), { replace: true });
             } else if (respuesta.status === 401 && pasoPendiente(respuesta.datos, 'verify_email')) {
                 navigate('/cuenta/confirmar', { state: { email, siguiente: location.state?.siguiente } });
+            } else if (respuesta.status === 401 && pasoPendiente(respuesta.datos, 'mfa_authenticate')) {
+                // Cuenta con doble factor: es del personal, que entra por /admin/ (#68)
+                setMensaje({ tipo: 'error', texto: 'Esta cuenta es del personal de Deporteca y entra por el panel de administración. Para gestionar un lugar, usa una cuenta con otro correo.' });
             } else if (respuesta.status === 409) {
                 await actualizar();
                 navigate('/cuenta', { replace: true });
@@ -69,7 +72,7 @@ export function Entrar() {
                 <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Entrando…' : 'Entrar'}</button>
             </form>
             <div className="flex flex-col gap-2 text-sm">
-                <Link to="/cuenta/recuperar" className={claseEnlace}>¿Has olvidado la contraseña?</Link>
+                <Link to="/cuenta/recuperar" className={claseEnlaceSuelto}>¿Has olvidado la contraseña?</Link>
                 <span className="text-gray-700">¿No tienes cuenta? <Link to="/cuenta/registro" className={claseEnlace}>Crear una cuenta</Link></span>
             </div>
         </TarjetaCuenta>
@@ -195,7 +198,7 @@ export function Confirmar() {
     return (
         <TarjetaCuenta titulo="Confirma tu correo">
             <p className="text-gray-700">
-                {email ? <>Hemos enviado un código a <strong>{email}</strong>.</> : 'Te hemos enviado un código por correo.'}
+                {email ? <>Hemos enviado un código a <strong className="break-all">{email}</strong>.</> : 'Te hemos enviado un código por correo.'}
                 {' '}Escríbelo aquí, en este mismo navegador.
             </p>
             <form onSubmit={enviar} className="flex flex-col gap-3">
@@ -212,7 +215,7 @@ export function Confirmar() {
                 <Mensaje mensaje={mensaje} />
                 <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Comprobando…' : 'Confirmar'}</button>
             </form>
-            <button type="button" onClick={reenviar} className={`${claseEnlace} self-start text-sm`}>Enviar otro código</button>
+            <button type="button" onClick={reenviar} className={`${claseEnlaceSuelto} self-start text-sm`}>Enviar otro código</button>
         </TarjetaCuenta>
     );
 }
@@ -297,12 +300,12 @@ export function Recuperar() {
                         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
                     </Campo>
                     <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Guardando…' : 'Cambiar contraseña'}</button>
-                    <button type="button" onClick={() => { setPaso('correo'); setMensaje(null); }} className={`${claseEnlace} self-start text-sm`}>
+                    <button type="button" onClick={() => { setPaso('correo'); setMensaje(null); }} className={`${claseEnlaceSuelto} self-start text-sm`}>
                         Pedir otro código
                     </button>
                 </form>
             )}
-            <Link to="/cuenta/entrar" className={`${claseEnlace} text-sm`}>Volver a entrar</Link>
+            <Link to="/cuenta/entrar" className={`${claseEnlaceSuelto} text-sm`}>Volver a entrar</Link>
         </TarjetaCuenta>
     );
 }

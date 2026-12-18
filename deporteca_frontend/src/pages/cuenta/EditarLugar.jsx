@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import appLogo from '../../assets/logo.png';
 import { api, erroresPorCampo, textoError } from '../../cuenta/api';
 import { BloqueEstado } from '../../cuenta/EstadoLugar';
-import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 import { FichaContenido } from '../FichaLugar';
 import { CabeceraMiEspacio } from './MisLugares';
 
@@ -34,7 +34,7 @@ function DatoFijo({ etiqueta, valor }) {
     return (
         <div className="flex flex-col sm:flex-row sm:gap-2">
             <dt className="font-semibold text-gray-700 sm:w-28 shrink-0">{etiqueta}</dt>
-            <dd className="text-gray-900 break-words">{valor}</dd>
+            <dd className="min-w-0 text-gray-900 break-words">{valor}</dd>
         </div>
     );
 }
@@ -169,7 +169,7 @@ function EditarLugar({ catalogos }) {
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
             <CabeceraMiEspacio>
-                <Link to="/cuenta" className={claseEnlace}>← Mis lugares</Link>
+                <Link to="/cuenta" className={claseEnlaceSuelto}>← Mis lugares</Link>
             </CabeceraMiEspacio>
 
             <Seccion titulo={lugar.nombre}>
@@ -187,7 +187,7 @@ function EditarLugar({ catalogos }) {
                         {verPrevia ? 'Ocultar vista previa' : 'Vista previa de la ficha'}
                     </button>
                     {lugar.puede_publicar_contenido && (
-                        <Link to={`/lugar/${lugar.id}`} className={`${claseEnlace} self-center`}>Ver ficha publicada</Link>
+                        <Link to={`/lugar/${lugar.id}`} className={`${claseEnlaceSuelto} self-center`}>Ver ficha publicada</Link>
                     )}
                 </div>
             </Seccion>
@@ -225,7 +225,7 @@ function EditarLugar({ catalogos }) {
                             <input name="x_link" type="url" value={form.x_link} onChange={cambiar} placeholder="https://x.com/…" className={claseCampo} />
                         </Campo>
                     </div>
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-2 py-2">
                         <input type="checkbox" name="accesible" checked={form.accesible} onChange={cambiar} className="h-5 w-5" />
                         <span className="font-semibold text-gray-700">Instalaciones accesibles</span>
                     </label>
@@ -234,7 +234,7 @@ function EditarLugar({ catalogos }) {
                             <legend className="font-semibold text-gray-700 mb-1">Servicios</legend>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 {serviciosCatalogo.map((servicio) => (
-                                    <label key={servicio.id} className="flex items-center gap-2">
+                                    <label key={servicio.id} className="flex items-center gap-2 py-2">
                                         <input type="checkbox" checked={form.servicios.includes(servicio.id)} onChange={() => cambiarServicio(servicio.id)} className="h-5 w-5" />
                                         <span>{servicio.nombre}</span>
                                     </label>
@@ -307,7 +307,7 @@ function Logo({ lugar, alCambiar }) {
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif"
                         onChange={(e) => setArchivo(e.target.files[0] || null)}
-                        className="text-sm max-w-full"
+                        className="text-sm max-w-full py-2"
                         aria-label="Elegir imagen del logo"
                     />
                     <span className="text-sm text-gray-500">Imagen PNG, JPG, WebP o GIF de hasta 2 MB. Mejor cuadrada.</span>

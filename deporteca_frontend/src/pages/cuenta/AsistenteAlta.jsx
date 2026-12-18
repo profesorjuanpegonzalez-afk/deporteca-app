@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, auth, erroresPorCampo, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Alta guiada de un lugar en 3 pasos (#32): cuenta del gestor → información deportiva → ubicación.
@@ -186,7 +186,7 @@ function PasoCuenta({ onSiguiente }) {
                 </Campo>
                 <Mensaje mensaje={mensaje} />
                 <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-3">
-                    <button type="button" onClick={reenviar} className={`${claseEnlace} self-start text-sm`}>Enviar otro código</button>
+                    <button type="button" onClick={reenviar} className={`${claseEnlaceSuelto} self-start text-sm`}>Enviar otro código</button>
                     <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Comprobando…' : 'Confirmar y seguir'}</button>
                 </div>
                 {enlaceEntrar}
@@ -279,7 +279,7 @@ function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente
                         return (
                             <label
                                 key={d.id}
-                                className={`cursor-pointer select-none rounded-full border px-3 py-1 text-sm ${marcado ? 'bg-blue-700 border-blue-700 text-white' : 'bg-white border-gray-300 text-gray-800 hover:border-blue-700'}`}
+                                className={`cursor-pointer select-none rounded-full border px-4 py-2.5 text-sm ${marcado ? 'bg-blue-700 border-blue-700 text-white' : 'bg-white border-gray-300 text-gray-800 hover:border-blue-700'}`}
                             >
                                 <input type="checkbox" className="sr-only" checked={marcado} onChange={() => alternarDeporte(d.id)} />
                                 {d.nombre}
@@ -410,7 +410,7 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
                             <button
                                 type="button"
                                 onClick={() => elegir(s)}
-                                className="w-full text-left rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm hover:border-blue-700 hover:bg-blue-50"
+                                className="w-full text-left rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm hover:border-blue-700 hover:bg-blue-50"
                             >
                                 {s.address}
                             </button>
@@ -563,7 +563,8 @@ export default function AsistenteAlta({ catalogos }) {
     }
 
     return (
-        <main className="container mx-auto max-w-2xl p-4" ref={arriba}>
+        // scroll-mt: al cambiar de paso, el título no queda debajo del menú fijo (#53)
+        <main className="container mx-auto max-w-2xl p-4 scroll-mt-20" ref={arriba}>
             <section className="bg-white rounded-3xl shadow-xl p-5 sm:p-6 flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
                     <h1 className="text-2xl font-bold text-blue-900">Registrar un lugar</h1>

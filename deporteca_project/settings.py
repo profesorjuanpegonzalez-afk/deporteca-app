@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'django_filters',
+    'allauth.mfa',  # doble factor del personal (#68); antes que lugares, que cambia su página del admin
     'lugares.apps.LugaresConfig',
     'corsheaders', # <-- ¡AÑADE ESTA LÍNEA AQUÍ!
     # Cuentas de gestores de lugares (#71), solo como API para la web React
@@ -84,6 +85,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'lugares.middleware.PersonalCon2FAMiddleware',  # el personal, solo con doble factor (#68)
     'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -239,16 +241,25 @@ CORS_ALLOW_HEADERS = [
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.getenv('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media'))
 
-# Email de notificaciones de nuevas solicitudes de entidad.
-# Configura SMTP real en produccion para entregas efectivas.
-EMAIL_BACKEND = os.getenv('DJANGO_EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@deporteca.local')
-EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', '25'))
+# Correo (#51): avisos al personal y códigos de las cuentas. Con EMAIL_HOST sale por SMTP; sin
+# él se imprime en la consola. DJANGO_EMAIL_BACKEND, si está puesta, manda sobre esa regla.
+# Variables vacías = valor por defecto. Ver docs/es/produccion.md.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_BACKEND = os.getenv('DJANGO_EMAIL_BACKEND') or (
+    'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend'
+)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL') or 'no-reply@deporteca.local'
+EMAIL_PORT = int(os.getenv('EMAIL_PORT') or '25')
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
 EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL')
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured('EMAIL_USE_TLS (puerto 587) y EMAIL_USE_SSL (puerto 465) no pueden ir a la vez.')
+# Segundos de espera: los correos se envían durante la petición y, sin límite, un servidor de
+# correo que no responde dejaría la web colgada.
+EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT') or '10')
 ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAILS')
 
 # Activo frente a verificado (#36). Activo = aprobado por administración y sin documentación
@@ -256,6 +267,14 @@ ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAIL
 # solo salen en el mapa y la búsqueda los lugares verificados (con CIF); con True salen todos
 # los activos y los verificados van primero.
 DEPORTECA_MOSTRAR_NO_VERIFICADOS = env_bool('DEPORTECA_MOSTRAR_NO_VERIFICADOS')
+
+# Búsqueda de direcciones (#47): Nominatim público por defecto, o cualquier servicio con la
+# misma API (URL sin el /search final). Ver lugares/geocodificacion.py. Vacías = por defecto.
+DEPORTECA_GEOCODER_URL = os.getenv('DEPORTECA_GEOCODER_URL') or 'https://nominatim.openstreetmap.org'
+if not DEPORTECA_GEOCODER_URL.startswith(('https://', 'http://')):
+    raise ImproperlyConfigured('DEPORTECA_GEOCODER_URL tiene que empezar por https:// o http://.')
+DEPORTECA_GEOCODER_USER_AGENT = os.getenv('DEPORTECA_GEOCODER_USER_AGENT') or 'deporteca-app'
+DEPORTECA_GEOCODER_API_KEY = os.getenv('DEPORTECA_GEOCODER_API_KEY', '')
 
 
 # Cuentas (#71): django-allauth en modo API («headless»), en /api/auth/.
@@ -277,7 +296,10 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Deporteca] '
 # respuesta es la misma, así que tampoco se puede saber si un correo está registrado.
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 # Límites de intentos de allauth (por IP, por correo...): se guardan en la caché de Django.
-# Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos.
+# Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos. El login
+# de /admin/ y sus códigos 2FA usan los mismos (#68).
+# La IP, como en REST_FRAMEWORK: sin esto, detrás de un proxy todos compartirían el mismo límite.
+ALLAUTH_TRUSTED_PROXY_COUNT = int(os.getenv('DJANGO_NUM_PROXIES', '0'))
 HEADLESS_ONLY = True          # sin las páginas HTML de allauth: solo la API
 HEADLESS_CLIENTS = ('browser',)  # sesión con cookie y CSRF, sin tokens
 # Páginas de la web React a las que enlazan algunos correos (p. ej. «¿olvidaste tu contraseña?»
@@ -289,6 +311,13 @@ HEADLESS_FRONTEND_URLS = {
     'account_reset_password_from_key': f'{FRONTEND_URL}/cuenta/recuperar/{{key}}',
     'account_signup': f'{FRONTEND_URL}/cuenta/registro',
 }
+
+# Doble factor del personal (#68), obligatorio en /admin/: ver lugares/acceso_personal.py.
+MFA_SUPPORTED_TYPES = ['totp', 'recovery_codes']
+MFA_TOTP_ISSUER = 'Deporteca'  # nombre que sale en la app de autenticación
+MFA_TOTP_TOLERANCE = 1  # acepta el código anterior y el siguiente (relojes algo desajustados)
+# Las cuentas del personal se crean con createsuperuser, sin confirmar el correo.
+MFA_ALLOW_UNVERIFIED_EMAIL = True
 
 # Producción (DJANGO_DEBUG=false): cookies solo por HTTPS y cabeceras de seguridad.
 # La web va detrás de un proxy que termina HTTPS y envía X-Forwarded-Proto.

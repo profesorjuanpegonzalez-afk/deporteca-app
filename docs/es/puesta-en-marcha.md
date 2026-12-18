@@ -26,6 +26,7 @@ docker compose exec api python manage.py createsuperuser
 ```
 
 - App: `http://localhost:3000` · Admin: `http://localhost:8000/admin/`
+- La primera vez que entres en el admin te pedirá activar el doble factor con una app del móvil. Si pierdes el acceso: `docker compose exec api python manage.py restablecer_2fa <usuario>`. Ver [Doble factor](produccion.md#doble-factor-2fa).
 - El código está montado en los contenedores: al guardar un archivo, el backend y el frontend se recargan solos.
 - Las migraciones se aplican solas al arrancar el backend.
 - Cualquier comando de Django: `docker compose exec api python manage.py <comando>` (por ejemplo `test lugares.tests`).
@@ -36,7 +37,7 @@ docker compose exec api python manage.py createsuperuser
 | Parar (se conservan los datos) | `docker compose down` |
 | Volver a arrancar | `docker compose up -d` |
 | Tras cambiar `requirements.txt` o `package.json` | `docker compose up -d --build` |
-| Borrar también la base de datos | `docker compose down -v` |
+| Borrar también la base de datos y las imágenes subidas | `docker compose down -v` |
 
 Ajustes propios de tu máquina (otros puertos, una red, un dominio local…) van en `compose.override.yaml`, que git ignora. Docker lo aplica automáticamente.
 
@@ -197,11 +198,16 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `DJANGO_ALLOWED_HOSTS` | No | `localhost,127.0.0.1` | Dominios desde los que se sirve la API, separados por comas |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | No | `http://localhost:3000` | Orígenes del frontend permitidos, separados por comas |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_HOST` / `POSTGRES_PORT` | No | `deporteca` / `postgres` / vacío / `localhost` / `5432` | Conexión a PostgreSQL |
-| `DJANGO_EMAIL_BACKEND` | No | consola | Backend de email de Django |
-| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | — | SMTP para los avisos |
-| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes, separados por comas |
-| `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos de las cuentas |
+| `EMAIL_HOST` | No | vacío | Servidor SMTP. Vacío = los correos se imprimen en la consola. Ver [Producción](produccion.md#correo) |
+| `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | No | `25`, `false`, `false` | Puerto y cifrado: 587 con TLS o 465 con SSL, nunca los dos |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | No | vacío | Usuario y contraseña del servidor SMTP |
+| `EMAIL_TIMEOUT` | No | `10` | Segundos de espera al servidor de correo |
+| `DEFAULT_FROM_EMAIL` | No | `no-reply@deporteca.local` | Remitente de todos los correos |
+| `ENTITY_REQUEST_NOTIFICATION_EMAILS` | No | vacío | Quién recibe el aviso de nuevas solicitudes y mensajes de contacto, separados por comas. Vacío = nadie |
+| `DJANGO_EMAIL_BACKEND` | No | según `EMAIL_HOST` | Otro backend de email de Django; si se pone, manda sobre `EMAIL_HOST` |
+| `DJANGO_FRONTEND_URL` | No | `http://localhost:3000` | Dirección de la web React, para los enlaces de los correos a los gestores |
 | `DEPORTECA_MOSTRAR_NO_VERIFICADOS` | No | `false` | `false`: en el mapa y la búsqueda solo salen los lugares verificados (cuota al día y CIF). `true`: salen todos los activos (aprobados y sin documentación pendiente) y los verificados van primero. Ver [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#activo-y-verificado) |
+| `DEPORTECA_GEOCODER_URL` / `DEPORTECA_GEOCODER_USER_AGENT` / `DEPORTECA_GEOCODER_API_KEY` | No | `https://nominatim.openstreetmap.org` / `deporteca-app` / vacío | Proveedor de la búsqueda de direcciones: Nominatim o un servicio compatible, nombre y contacto de la app, y clave si la pide. Ver [Producción](produccion.md#busqueda-de-direcciones-geocodificacion) |
 | `DJANGO_THROTTLE_ANON` / `DJANGO_THROTTLE_FORMULARIOS` / `DJANGO_THROTTLE_DIRECCIONES` / `DJANGO_THROTTLE_INTERACCIONES` | No | `300/min` / `10/hour` / `30/min` / `60/min` | Límites de peticiones por IP: todo lo anónimo, formularios públicos, sugerencias de dirección y visitas/clics por lugar (#46). Ver [Producción](produccion.md) |
 
 ### Frontend (`deporteca_frontend/.env`)
@@ -232,12 +238,13 @@ En Windows, `deporteca_project/scripts/verify.ps1` ejecuta las comprobaciones de
 
 ### Comprobaciones automáticas (GitHub Actions)
 
-En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Comprobaciones** (`.github/workflows/comprobaciones.yml`), con tres trabajos en paralelo:
+En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Comprobaciones** (`.github/workflows/comprobaciones.yml`), con cuatro trabajos en paralelo:
 
 | Trabajo | Qué hace |
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal y `DJANGO_DEBUG=false` (por eso ejecuta antes `collectstatic`) |
 | Frontend (React) | `npm ci`, `npm run lint` y `npm run build` con `CI=true` (los avisos de ESLint cuentan como errores) |
+| Copias de seguridad | `shellcheck`, `docker compose -f compose.demo.yaml config -q` (valida el archivo de producción sin arrancarlo) y una copia y restauración reales con `scripts/copia.sh` y `scripts/restaurar.sh`, en un entorno temporal. Ver [Copias de seguridad](produccion.md#copias-de-seguridad) |
 | Documentación (ES y EN) | `zensical build` y después `zensical build -f zensical.en.toml` |
 
 El resultado aparece al final de cada PR y en la pestaña **Actions** del repositorio. También se puede lanzar a mano desde esa pestaña (*Run workflow*). No necesita secretos: la clave de Django y la contraseña de la base de datos del workflow son valores de prueba.

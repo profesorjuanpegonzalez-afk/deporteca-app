@@ -37,10 +37,10 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 
 | Parameter | Type | Effect |
 |---|---|---|
-| `q` | text | Searches name, description and address. Sorted by relevance |
+| `q` | text | Searches name, description, address and the sport of active offers (not paused ones). Sorted by relevance: names that start with the text first, then names that contain it, then the rest. With sports-offer filters, the offer whose sport matches must meet them too. Accent-sensitive (#155) |
 | `provincia_id`, `comunidad_autonoma_id` | id | Location |
 | `tipo_lugar` | text | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball) |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball). Paused offers don't count |
 | `accesible` | `true` | Accessible venues only |
 | `servicio_id` | id | Only venues with that facility service (`/api/servicios/`: changing rooms, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters |
@@ -92,7 +92,7 @@ Response:
 - `periodo`: `dias` (`null` with `todo`), `desde`, `hasta`.
 - `total_busquedas`: searches in the period that used those filters.
 - `deportes_mas_buscados` and `tipos_lugar_mas_buscados`: the top 10, with id (or key), `…_nombre` and `total`. Searches without a sport (or type) count in the total but not here.
-- `lugares_mas_vistos`: the 10 **publishable** venues with the most page visits in the period (ties: more clicks) that match the filters: the venue's province and type; sport, service type and gender in **one and the same offer** (as in the search, #43). Each row: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` and `clics` (phone, email, web, social and «Cómo llegar» added up).
+- `lugares_mas_vistos`: the 10 **publishable** venues with the most page visits in the period (ties: more clicks) that match the filters: the venue's province and type; sport, service type and gender in **one and the same active offer** (as in the search, #43). Each row: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` and `clics` (phone, email, web, social and «Cómo llegar» added up).
 
 Returns nothing about who searches or visits. Venues that aren't publishable never appear, not even for staff.
 
@@ -124,12 +124,12 @@ Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `f
 
 | Path | Creates |
 |---|---|
-| `/api/contactos/` | A `Contacto`, and sends an email notice. `tipo`: `alta` (organisation request, the default) or `consulta` (contact page) |
-| `/api/sugerencias/` | A place `Sugerencia` (suggestion) |
+| `/api/contactos/` | A `Contacto`, and sends an email notice. `tipo`: `alta` (organisation request, the default) or `consulta` (contact page). The website only sends `consulta`: sign-ups go through [`/api/altas/`](#venue-sign-up-with-an-account-apialtas) |
+| `/api/sugerencias/` | A place `Sugerencia` (suggestion). The website has no form for it yet |
 
 ## Venue manager accounts (`/api/auth/`)
 
-Sign-up, email confirmation, login and password change for **venue managers**, with [django-allauth](https://docs.allauth.org/en/latest/headless/) in API mode (#71). Visitors have no account; staff keep using `/admin/`.
+Sign-up, email confirmation, login and password change for **venue managers**, with [django-allauth](https://docs.allauth.org/en/latest/headless/) in API mode (#71). Visitors have no account; staff log in at `/admin/`, with [two-factor authentication](produccion.md#two-factor-authentication-2fa). A staff account that logs in here without the second factor counts as anonymous across the whole API (#68): to manage a venue, use a different account.
 
 Every route starts with `/api/auth/browser/v1`. The main ones:
 
@@ -147,7 +147,7 @@ Every route starts with `/api/auth/browser/v1`. The main ones:
 - **Codes, not links**: confirmation and password emails carry an 8-character code (for example `HTSV-LMDM`) that the user types on the site.
 - **Limits**: after 5 failed logins for the same email within 5 minutes (or 10 per minute from one IP), the response is `too_many_login_attempts`. Sign-ups and code requests are limited too.
 - **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
-- Emails go out through `DJANGO_EMAIL_BACKEND` (the console by default) and link to `DJANGO_FRONTEND_URL`.
+- Emails go out over SMTP if `EMAIL_HOST` is set (otherwise to the console; see [Email](produccion.md#email)) and link to `DJANGO_FRONTEND_URL`.
 
 ## Venue sign-up with an account (`/api/altas/`)
 
@@ -191,4 +191,4 @@ On the website, these routes and the [venue manager accounts](#venue-manager-acc
 
 | Path | Description |
 |---|---|
-| `GET /api/address-suggestions/search/?query=…` | Up to 5 addresses with coordinates from Nominatim |
+| `GET /api/address-suggestions/search/?query=…` | Up to 5 addresses with coordinates from the configured provider (Nominatim by default) |

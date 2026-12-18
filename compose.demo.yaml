@@ -7,7 +7,7 @@
 # Diferencias con compose.yaml (desarrollo): DEBUG apagado, gunicorn, web compilada
 # servida por nginx, sin código montado, base de datos propia y redes separadas:
 #   interno: sin salida a internet (base de datos, API y web).
-#   salida:  solo la API (sugerencias de dirección con Nominatim).
+#   salida:  solo la API (búsqueda de direcciones y correo).
 #   frontal: la web hacia fuera (puerto local o túnel).
 # Con el perfil "tunel" (--profile tunel) arranca cloudflared con TUNNEL_TOKEN;
 # en Cloudflare, el nombre público apunta a http://web:8080.
@@ -45,6 +45,21 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      # Opcionales: vacías = valor por defecto de settings.py. Ver docs/es/produccion.md.
+      DEPORTECA_MOSTRAR_NO_VERIFICADOS: ${DEPORTECA_MOSTRAR_NO_VERIFICADOS:-}
+      DEPORTECA_GEOCODER_URL: ${DEPORTECA_GEOCODER_URL:-}
+      DEPORTECA_GEOCODER_USER_AGENT: ${DEPORTECA_GEOCODER_USER_AGENT:-}
+      DEPORTECA_GEOCODER_API_KEY: ${DEPORTECA_GEOCODER_API_KEY:-}
+      ENTITY_REQUEST_NOTIFICATION_EMAILS: ${ENTITY_REQUEST_NOTIFICATION_EMAILS:-}
+      EMAIL_HOST: ${EMAIL_HOST:-}  # vacía = los correos se imprimen en docker logs
+      EMAIL_PORT: ${EMAIL_PORT:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND:-}
     command: sh -c "python manage.py migrate --noinput && python manage.py createcachetable && exec gunicorn wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"
     volumes:
       - media:/srv/media

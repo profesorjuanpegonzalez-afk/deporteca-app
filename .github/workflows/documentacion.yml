@@ -1,0 +1,86 @@
+# Publica la documentación (ES y EN) en GitHub Pages con cada cambio de docs/ en main (#22).
+# Necesita Settings → Pages → Source: GitHub Actions (#6). Mientras no esté activado,
+# el workflow compila, deja un aviso y termina bien, sin publicar nada.
+name: Publicar documentación
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/documentacion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una publicación cada vez; la que está en marcha se deja terminar.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    name: Compilar (ES y EN)
+    # Solo se publica main, también al lanzarlo a mano.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      activado: ${{ steps.pages.outputs.activado }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar Zensical
+        run: pip install zensical
+      # Siempre primero español: su compilación vacía docs/site/, incluida la carpeta en/.
+      - name: Compilar español
+        working-directory: docs
+        run: zensical build
+      - name: Compilar inglés
+        working-directory: docs
+        run: zensical build -f zensical.en.toml
+      - name: ¿Está activado GitHub Pages?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 404 = Pages sin activar. Cualquier otro error sí debe verse en rojo.
+          if tipo=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>error.txt); then
+            :
+          elif grep -q "HTTP 404" error.txt; then
+            tipo=ninguno
+          else
+            cat error.txt
+            exit 1
+          fi
+          if [ "$tipo" = workflow ]; then
+            echo "activado=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "activado=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No se ha publicado: falta activar Settings → Pages → Source: GitHub Actions (#6)."
+          fi
+      - name: Preparar los archivos
+        if: steps.pages.outputs.activado == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/site
+
+  publicar:
+    name: Publicar en GitHub Pages
+    needs: compilar
+    if: needs.compilar.outputs.activado == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - id: publicacion
+        uses: actions/deploy-pages@v4

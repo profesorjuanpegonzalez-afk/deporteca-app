@@ -5,8 +5,9 @@ from django.db.models import Case, Count, F, Q, Sum, Value, When
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.text import slugify
-from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # pyright: ignore[reportMissingImports]
+
+from .geocodificacion import crear_geocodificador
 
 TIPO_LUGAR_CHOICES = [
     ('gimnasio', 'Gimnasio'),
@@ -291,8 +292,15 @@ class Lugar(models.Model):
     cif = models.CharField(max_length=20, blank=True, null=True, db_index=True)
     estado_aprobacion = models.CharField(max_length=20, choices=ESTADO_APROBACION_CHOICES, default='pending')
     suscripcion_activa = models.BooleanField(default=False)
+    # Estos dos se calculan en save(); a mano solo se marca documentacion_revisada.
     requiere_documentacion = models.BooleanField(default=False)
     motivo_documentacion = models.CharField(max_length=255, blank=True, null=True)
+    documentacion_revisada = models.BooleanField(
+        default=False,
+        verbose_name="Documentación revisada",
+        help_text="Márcala cuando hayas visto los documentos de la entidad: aunque otra tenga el mismo nombre "
+                  "o CIF, este lugar deja de estar bloqueado. Se desmarca sola si cambian el nombre o el CIF.",
+    )
     descripcion = models.TextField(blank=True, null=True)
     direccion = models.CharField(max_length=255, blank=True, null=True)
 
@@ -344,6 +352,16 @@ class Lugar(models.Model):
         verbose_name="Cuota pagada hasta",
         help_text="Último día cubierto por la cuota. Vacío = sin fecha de fin. "
                   "Pasada la fecha, el lugar deja de estar verificado aunque «Suscripción activa» siga marcada.",
+    )
+
+    # Lo pone signals.py al enviar el correo; impide que se envíe dos veces.
+    aviso_publicacion_enviado = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="Aviso de publicación enviado",
+        help_text="Cuándo se avisó por correo al gestor de que el lugar ya sale en la web. Se envía una sola vez. "
+                  "En los lugares que ya eran visibles al añadir este aviso, es la fecha de ese cambio.",
     )
 
     objects = LugarQuerySet.as_manager()
@@ -415,29 +433,68 @@ class Lugar(models.Model):
             avisos.append(self.motivo_documentacion or "Se requiere verificación documental por concurrencia.")
         return avisos
 
-    def _calcular_motivos_documentacion(self):
+    def _calcular_motivos_documentacion(self, nombre, cif):
         motivos = []
-        if self.nombre and Lugar.objects.filter(nombre__iexact=self.nombre).exclude(pk=self.pk).exists():
+        if nombre and Lugar.objects.filter(nombre__iexact=nombre).exclude(pk=self.pk).exists():
             motivos.append("Existe otra entidad con el mismo nombre. Se requiere documento acreditativo.")
-        if self.cif and Lugar.objects.filter(cif__iexact=self.cif).exclude(pk=self.pk).exists():
+        if cif and Lugar.objects.filter(cif__iexact=cif).exclude(pk=self.pk).exists():
             motivos.append("Existe otra entidad con el mismo CIF. Se requiere documento acreditativo.")
         return motivos
 
+    def _actualizar_documentacion(self, update_fields=None):
+        """Recalcula si hace falta documentación, con los datos que quedarán en la base de datos.
+
+        Con `update_fields`, los campos que no se guardan cuentan con su valor guardado, no con el
+        que tenga este objeto en memoria, que puede ser antiguo.
+        """
+        campos = ('nombre', 'cif', 'documentacion_revisada')
+        guardado = Lugar.objects.filter(pk=self.pk).values(
+            *campos, 'aviso_publicacion_enviado').first() if self.pk else None
+        if guardado and guardado['aviso_publicacion_enviado']:
+            # El aviso se anota aparte, después de guardar: este objeto puede no saberlo y lo borraría.
+            self.aviso_publicacion_enviado = guardado['aviso_publicacion_enviado']
+        datos = {
+            campo: guardado[campo] if guardado and update_fields is not None and campo not in update_fields
+            else getattr(self, campo)
+            for campo in campos
+        }
+
+        # La revisión valía para el nombre y el CIF que vio el personal. Si se marca en el mismo
+        # guardado que los cambia, es una revisión de los datos nuevos y se respeta.
+        if guardado and guardado['documentacion_revisada'] and any(
+            (guardado[campo] or '').lower() != (datos[campo] or '').lower() for campo in ('nombre', 'cif')
+        ):
+            datos['documentacion_revisada'] = False
+
+        motivos = [] if datos['documentacion_revisada'] else self._calcular_motivos_documentacion(
+            datos['nombre'], datos['cif'])
+        self.documentacion_revisada = datos['documentacion_revisada']
+        self.requiere_documentacion = bool(motivos)
+        self.motivo_documentacion = " | ".join(motivos)
+
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and not update_fields:
+            return super().save(*args, **kwargs)  # lista vacía: Django no guarda nada
+
         if self.direccion and (self.latitud is None or self.longitud is None):
-            geolocator = Nominatim(user_agent="deporteca-app")
+            geolocator = crear_geocodificador()
             try:
                 location = geolocator.geocode(self.direccion, timeout=5)
                 if location:
                     self.latitud = round(location.latitude, 6)
                     self.longitud = round(location.longitude, 6)
+                    if update_fields is not None:
+                        update_fields = {*update_fields, 'latitud', 'longitud'}
             except (GeocoderTimedOut, GeocoderServiceError, ValueError, TypeError):
                 # Si falla la geocodificación no se bloquea el guardado.
                 pass
 
-        motivos = self._calcular_motivos_documentacion()
-        self.requiere_documentacion = bool(motivos)
-        self.motivo_documentacion = " | ".join(motivos) if motivos else ""
+        self._actualizar_documentacion(update_fields)
+        if update_fields is not None:
+            # Lo calculado aquí se guarda siempre, aunque quien llama solo pida otros campos.
+            kwargs['update_fields'] = {
+                *update_fields, 'documentacion_revisada', 'requiere_documentacion', 'motivo_documentacion'}
         super().save(*args, **kwargs)
         self._cerrar_solicitudes_de_alta()
 

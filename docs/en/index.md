@@ -9,18 +9,21 @@ Deporteca is a search engine for sports services in Spain: clubs, associations, 
 
 | Folder | What it is | Technology |
 |---|---|---|
-| `deporteca_frontend/` | Public web app and admin panel | React 18 (Create React App), Tailwind CSS, Leaflet |
-| `deporteca_project/` | API and database | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
+| `deporteca_frontend/` | Web app: public search and «Mi espacio» for venue managers | React 18 (Create React App), Tailwind CSS, Leaflet |
+| `deporteca_project/` | API, database and admin panel (`/admin/`) | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
 | `docs/` | This documentation | Zensical |
 
 ## Project status
 
 The project is in development and has no production deployment yet. It runs locally with the backend at `http://127.0.0.1:8000` and the frontend at `http://localhost:3000`.
 
-Several important points must be solved before deploying (venue manager accounts, real email, backups, etc.). They are listed in [Known issues](problemas-conocidos.md).
+The search with its map, the manager accounts, the 3-step sign-up, the articles and the ranking are done. What is missing to open the pilot (domain, real email, legal texts, content…) and the decisions that can be changed are in [Handover](traspaso.md). Pending technical details are in [Known issues](problemas-conocidos.md).
+
+The plan, with its phases and dates, is in the [GitHub milestones](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestones) (in Spanish).
 
 ## Where to start
 
+- **I want to know what is left to decide and do** → [Handover](traspaso.md)
 - **I want to run the project on my machine** → [Getting started](puesta-en-marcha.md)
 - **I want to understand how it works** → [Architecture](arquitectura.md)
 - **I want to know what data is stored** → [Data model](modelo-de-datos.md)

@@ -38,7 +38,9 @@ A venue is a sports organisation that appears in the search.
 | `estado_aprobacion` | `pending` / `approved` / `rejected` / `inactive` |
 | `suscripcion_activa` | Fee paid. Together with `suscripcion_hasta`, decides whether the venue is **verified** |
 | `suscripcion_hasta` | Last day covered by the fee (optional; empty = no end date). After that date the venue is no longer verified |
-| `requiere_documentacion`, `motivo_documentacion` | Computed automatically on save (duplicate name or CIF) |
+| `requiere_documentacion`, `motivo_documentacion` | Computed automatically on save (duplicate name or CIF); read-only in the admin |
+| `documentacion_revisada` | Ticked by staff once they've seen the documents: the duplicate no longer blocks the venue. Goes back to `False` if the name or CIF changes. Internal field: not in the API |
+| `aviso_publicacion_enviado` | When the manager was emailed that the venue is now on the site (empty = not yet). Set by the app; read-only in the admin and not in the API |
 | `direccion`, `latitud`, `longitud` | Location. An address without coordinates is geocoded on save |
 | `comunidad_autonoma`, `provincia` | Administrative location |
 | `telefono`, `email`, `web`, `instagram_link`, `x_link` | Contact |
@@ -64,7 +66,7 @@ What a venue offers: **a combination of sport × sex × age category × competit
 
 - Offers can be prepared before the venue is publishable; the public API only shows them once it is.
 - The venue's manager creates, edits and deletes its offers through `/api/mi-lugar/{id}/ofertas/`.
-- When the frontend saves a venue with several ages and sexes for the same sport, the backend creates one offer per combination (Cartesian product).
+- The account sign-up creates one offer per chosen sport; the manager fills in age, sex, competition and service later.
 - `activa`: only active offers are returned by the API.
 
 ## `Evento` (event)
@@ -75,9 +77,9 @@ A venue's events (tournaments, open days, etc.): `titulo`, `tipo_evento`, `descr
 
 | Model | What it is | How it's created |
 |---|---|---|
-| `Contacto` | An organisation's sign-up request (`tipo = alta`) or a message from the contact page (`tipo = consulta`). The admin's «Solicitudes pendientes» only lists sign-ups. Holds the organisation's data, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) and `lugar_vinculado` | Public form → `POST /api/contactos/` |
+| `Contacto` | An organisation's sign-up request (`tipo = alta`) or a message from the contact page (`tipo = consulta`). The admin's «Solicitudes pendientes» only lists sign-ups. Holds the organisation's data, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) and `lugar_vinculado` | Contact page (`consulta`) → `POST /api/contactos/`. Account sign-up (`alta`) → `POST /api/altas/`, which creates it along with the venue |
 | `ContactoPendiente` | Proxy of `Contacto` showing only pending requests in the admin | — |
-| `Sugerencia` | A user suggests a missing place: `name`, `address`, `description` | `POST /api/sugerencias/` |
+| `Sugerencia` | A user suggests a missing place: `name`, `address`, `description` | `POST /api/sugerencias/` (the website has no form for it yet) |
 
 ## `Articulo` (article)
 

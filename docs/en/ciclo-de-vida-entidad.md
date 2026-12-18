@@ -32,11 +32,12 @@ flowchart TD
 4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`. Approving or rejecting the venue from its own page also closes its sign-up request (`activated` or `rejected`), so it no longer counts in the «Solicitudes pendientes» (pending requests) notice.
 5. **Fee and CIF (verification).** With the default settings, to make the venue visible an administrator must also tick `suscripcion_activa` (once the payment arrives), optionally set the end date in `suscripcion_hasta` («Cuota pagada hasta», fee paid until) and check that it has a `cif`. Step 4 does **not** activate the fee: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «la cuota venció el…» (the fee expired on…), «falta el CIF», «documentación pendiente»). The venue list has the columns *Verificado*, *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map). With `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` this step isn't needed to appear on the map (see [Active and verified](#active-and-verified)).
 6. **Publication.** Once `puede_publicar_contenido` is `True`, the venue appears in `busqueda-avanzada` together with its sports offers and events. Offers and events can be prepared earlier, at any step: while the venue isn't publishable, the public API doesn't show them (neither inside the venue nor in `/api/eventos/`).
+7. **Notice to the manager.** The first time the venue is visible and has a `gestor` with an email address, the app emails them a link to its page and to «Mi espacio» (`lugares/signals.py`). It's one per venue: the date is stored in `aviso_publicacion_enviado` («Aviso de publicación enviado», in the *Gestor* section of the admin) and it isn't repeated if the venue is hidden and shown again. If the email fails, the venue is still saved, the error is logged and it's retried the next time the venue is saved. This is only checked **when the venue is saved**: if it becomes visible because `DEPORTECA_MOSTRAR_NO_VERIFICADOS` changes, or `suscripcion_hasta` is changed without a normal save (for example, directly in the database), the notice doesn't go out until the next save.
 
 ## Automatic rules when saving a `Lugar`
 
 - **Geocoding:** if it has a `direccion` but no coordinates, Nominatim is queried. If that fails, the venue is still saved without coordinates.
-- **Duplicate check:** if another organisation has the same name or the same CIF, `requiere_documentacion = True` is set with the reason. This prevents someone impersonating another organisation. The venue stays hidden until an administrator resolves it.
+- **Duplicate check:** if another organisation has the same name or the same CIF, `requiere_documentacion = True` is set with the reason. This prevents someone impersonating another organisation. The venue stays hidden until an administrator resolves it: they check the documents and tick **«Documentación revisada»** (documentation reviewed, `documentacion_revisada`) on the venue's page in the admin. From then on the duplicate no longer blocks it. The tick belongs to each venue: if both matching venues are legitimate, tick it on both, because the one that was already published also gets blocked the next time it's saved. It's cleared automatically if the name or CIF changes (upper/lower case doesn't count), unless it's ticked in that same save. `requiere_documentacion` and `motivo_documentacion` are read-only in the admin and are recalculated on every save, including when activating or approving.
 
 ## Active and verified
 
@@ -56,7 +57,7 @@ Which venues appear on the map and in the search is decided by the `DEPORTECA_MO
 | `false` (default) | Only active **and** verified venues, with a CIF | A venue that doesn't pay doesn't appear |
 | `true` | All active venues | Venues that don't pay appear with their basic profile, after the verified ones |
 
-To change it, set the variable in `deporteca_project/.env` and restart the API.
+To change it in development, set the variable in `deporteca_project/.env` and restart the API. With `compose.demo.yaml`, set it in `.env.demo` and recreate the API: a restart isn't enough (see [Handover](traspaso.md#decisions-taken-by-default)).
 
 ## Publication rule
 

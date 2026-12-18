@@ -6,18 +6,21 @@ Deporteca es un buscador de servicios deportivos en España: clubes, asociacione
 
 | Carpeta | Qué es | Tecnología |
 |---|---|---|
-| `deporteca_frontend/` | Aplicación web pública y panel de administración | React 18 (Create React App), Tailwind CSS, Leaflet |
-| `deporteca_project/` | API y base de datos | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
+| `deporteca_frontend/` | Aplicación web: buscador público y «Mi espacio» para los gestores de lugares | React 18 (Create React App), Tailwind CSS, Leaflet |
+| `deporteca_project/` | API, base de datos y panel de administración (`/admin/`) | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
 | `docs/` | Esta documentación | Zensical |
 
 ## Estado del proyecto
 
 El proyecto está en desarrollo y todavía no tiene despliegue en producción. Funciona en local con el backend en `http://127.0.0.1:8000` y el frontend en `http://localhost:3000`.
 
-Antes de desplegarlo hay que resolver varios puntos importantes (cuentas de gestores, correo real, copias de seguridad, etc.). Están recogidos en [Problemas conocidos](problemas-conocidos.md).
+Ya están hechos el buscador con mapa, las cuentas de gestores, el alta en 3 pasos, los artículos y el ranking. Lo que falta para abrir el piloto (dominio, correo real, textos legales, contenido…) y las decisiones que se pueden cambiar están en [Traspaso](traspaso.md). Los detalles técnicos pendientes, en [Problemas conocidos](problemas-conocidos.md).
+
+El plan, con sus fases y fechas, está en los [milestones de GitHub](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestones).
 
 ## Por dónde empezar
 
+- **Quiero saber qué queda por decidir y por hacer** → [Traspaso](traspaso.md)
 - **Quiero arrancar el proyecto en mi máquina** → [Puesta en marcha](puesta-en-marcha.md)
 - **Quiero entender cómo funciona** → [Arquitectura](arquitectura.md)
 - **Quiero saber qué datos se guardan** → [Modelo de datos](modelo-de-datos.md)

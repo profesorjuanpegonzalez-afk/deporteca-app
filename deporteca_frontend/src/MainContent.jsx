@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import LugarCard from './LugarCard';
 import MapComponent from './MapComponent';
 import OrigenBusqueda from './OrigenBusqueda';
@@ -71,6 +71,15 @@ function MainContent(props) {
         longitud: lugar.longitud ?? (lugar.coordenadas && lugar.coordenadas.longitude)
     })), [filteredLugares]);
 
+    // En móvil y tableta los filtros van plegados (#53): abiertos ocupan más de una pantalla y
+    // los resultados quedaban debajo. El botón dice cuántos hay puestos, para que no se olviden.
+    const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+    const filtrosPuestos = [
+        selectedDeportes[0], selectedComunidad, selectedProvincia, selectedTipoLugar, selectedTipoServicio,
+        selectedSexo, selectedAge, selectedTipoCompeticion, selectedServicioLugar, soloAccesibles,
+        selectedEventos, selectedTipoEvento, locationCoordinates,
+    ].filter(Boolean).length;
+
     const resultadosRef = useRef(null);
     const irAResultados = useRef(false);
     // Botón flotante del móvil: cambia de vista y lleva a los resultados (tras pintar la vista nueva).
@@ -90,7 +99,7 @@ function MainContent(props) {
         <>
             <div className="min-h-screen bg-gray-100 font-sans text-gray-900">
                 <main className="container mx-auto p-4 pb-24 lg:pb-4 flex flex-col lg:flex-row gap-8">
-                    <aside className="lg:w-1/4 bg-white p-6 rounded-3xl shadow-xl h-fit lg:sticky lg:top-20">
+                    <aside className="lg:w-1/4 bg-white p-4 sm:p-6 rounded-3xl shadow-xl h-fit lg:sticky lg:top-20">
                         <div className="mb-4">
                             <input
                                 type="text"
@@ -101,6 +110,17 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                             />
                         </div>
+                        <button
+                            type="button"
+                            className="lg:hidden w-full px-4 py-2 rounded-xl border border-blue-600 text-blue-700 font-semibold hover:bg-blue-50"
+                            aria-expanded={filtrosAbiertos}
+                            aria-controls="filtros-busqueda"
+                            onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
+                        >
+                            {filtrosAbiertos ? 'Ocultar filtros' : 'Mostrar filtros'}
+                            {filtrosPuestos > 0 && ` (${filtrosPuestos})`}
+                        </button>
+                        <div id="filtros-busqueda" className={`${filtrosAbiertos ? 'mt-4' : 'hidden'} lg:block lg:mt-0`}>
                         <div className="mb-4">
                             <select
                                 value={selectedDeportes[0] || ''}
@@ -226,13 +246,13 @@ function MainContent(props) {
                             </div>
                         )}
                         <div className="mb-4">
-                            <label className="flex items-center gap-2 text-gray-700 cursor-pointer">
+                            <label className="flex items-center gap-2 py-2 text-gray-700 cursor-pointer">
                                 <input
                                     type="checkbox"
                                     name="accesible"
                                     checked={soloAccesibles}
                                     onChange={handleFilterChange ? handleFilterChange : e => setSoloAccesibles(e.target.checked)}
-                                    className="h-4 w-4"
+                                    className="h-5 w-5"
                                 />
                                 Solo lugares accesibles
                             </label>
@@ -273,6 +293,7 @@ function MainContent(props) {
                         <div className="mb-4 flex justify-center">
                             <button onClick={resetFilters} className="bg-gray-200 text-gray-800 px-4 py-2 rounded-xl hover:bg-gray-300 transition-colors">Limpiar filtros</button>
                         </div>
+                        </div>
                     </aside>
                     <section ref={resultadosRef} className="lg:w-3/4 scroll-mt-20">
                         <div className="flex justify-between items-center gap-2 mb-4">
@@ -303,7 +324,7 @@ function MainContent(props) {
                                         />
                                     ))
                                 ) : (
-                                    <div className="col-span-3 text-center text-gray-500">No se encontraron lugares.</div>
+                                    <div className="col-span-full text-center text-gray-500">No se encontraron lugares.</div>
                                 )}
                             </div>
                         ) : (

@@ -23,6 +23,10 @@ build/
 ~$*
 backup*.txt
 
+# Copias de seguridad (scripts/copia.sh): llevan datos personales
+copias/
+*.dump
+
 # Docker: ajustes locales de cada máquina
 compose.override.yaml
 

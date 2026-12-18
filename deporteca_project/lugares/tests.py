@@ -1,15 +1,25 @@
 import datetime
+import json
+import os
+import subprocess
+import sys
+import time
+from importlib import import_module
+from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import status
-from geopy.exc import GeocoderServiceError
-from django.test import TestCase, override_settings
+from geopy.adapters import AdapterHTTPError
+from geopy.exc import GeocoderServiceError, GeocoderUnavailable
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from .filters import LugarFilter
 from .models import (
@@ -22,6 +32,15 @@ def crear_lugar_publicable(nombre, **campos):
     datos = {'estado_aprobacion': 'approved', 'cif': f'B{abs(hash(nombre)) % 10**8:08d}', 'suscripcion_activa': True}
     datos.update(campos)
     return Lugar.objects.create(nombre=nombre, **datos)
+
+
+def entrar_como_personal(cliente, usuario):
+    """force_login + la anotación de allauth de que la sesión pasó el doble factor (#68)."""
+    cliente.force_login(usuario)
+    sesion = cliente.session
+    sesion['account_authentication_methods'] = [{'method': 'mfa', 'at': time.time(), 'type': 'totp'}]
+    sesion['account_authentication_methods_user'] = str(usuario.pk)
+    sesion.save()
 
 
 class LugarApiSoloLecturaTests(APITestCase):
@@ -150,21 +169,21 @@ class FiltroRadioLogTests(APITestCase):
     DIRECCION = 'Calle Inventada 123, Madrid'
 
     def _filtrar(self, datos):
-        with self.assertLogs('lugares.filters', level='WARNING') as logs:
+        with self.assertLogs('lugares', level='WARNING') as logs:
             LugarFilter(datos, queryset=Lugar.objects.all()).qs.count()
         salida = '\n'.join(logs.output)
         self.assertNotIn(self.DIRECCION, salida)
         return salida
 
     def test_error_de_geocodificacion(self):
-        with mock.patch('lugares.filters.Nominatim') as nominatim:
-            nominatim.return_value.geocode.side_effect = GeocoderServiceError(f'fallo con {self.DIRECCION}')
+        with mock.patch('lugares.geocodificacion.crear_geocodificador') as crear:
+            crear.return_value.geocode.side_effect =GeocoderServiceError(f'fallo con {self.DIRECCION}')
             salida = self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
         self.assertIn('GeocoderServiceError', salida)
 
     def test_direccion_no_encontrada(self):
-        with mock.patch('lugares.filters.Nominatim') as nominatim:
-            nominatim.return_value.geocode.return_value = None
+        with mock.patch('lugares.geocodificacion.crear_geocodificador') as crear:
+            crear.return_value.geocode.return_value = None
             self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
 
     def test_coordenadas_no_validas(self):
@@ -231,12 +250,126 @@ class ErroresSinDetalleInternoTests(APITestCase):
     """Los errores no devuelven el texto interno de la excepción (#11)."""
 
     def test_sugerencias_direccion_error_generico(self):
-        with mock.patch('lugares.views.Nominatim') as nominatim, self.assertLogs('lugares.views', level='ERROR') as logs:
-            nominatim.return_value.geocode.side_effect = RuntimeError('detalle-interno-secreto')
+        with mock.patch('lugares.views.crear_geocodificador') as crear, self.assertLogs('lugares.views', level='ERROR') as logs:
+            crear.return_value.geocode.side_effect = RuntimeError('detalle-interno-secreto')
             respuesta = self.client.get('/api/address-suggestions/search/', {'query': 'Madrid'})
         self.assertEqual(respuesta.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertNotIn('detalle-interno-secreto', respuesta.content.decode())
         self.assertIn('detalle-interno-secreto', '\n'.join(logs.output))
+
+
+class GeocodificadorConfigurableTests(APITestCase):
+    """El proveedor de direcciones se elige con DEPORTECA_GEOCODER_* (#47). Sin salir a internet."""
+
+    RESULTADO = [{'lat': '40.4168', 'lon': '-3.7038', 'display_name': 'Puerta del Sol, Madrid'}]
+    PROPIO = {
+        'DEPORTECA_GEOCODER_URL': 'https://geo.example.org/v1/',
+        'DEPORTECA_GEOCODER_USER_AGENT': 'deporteca (contacto@example.org)',
+        'DEPORTECA_GEOCODER_API_KEY': 'clave-secreta',
+    }
+
+    def _peticion(self, **respuesta):
+        return mock.patch('geopy.adapters.URLLibAdapter.get_json', **respuesta)
+
+    def _buscar(self):
+        return self.client.get('/api/address-suggestions/search/', {'query': 'Puerta del Sol'})
+
+    def _url_y_cabeceras(self, get_json):
+        url = urlsplit(get_json.call_args.args[0])
+        return f'{url.scheme}://{url.netloc}{url.path}', parse_qs(url.query), get_json.call_args.kwargs['headers']
+
+    @override_settings(
+        DEPORTECA_GEOCODER_URL='https://nominatim.openstreetmap.org',
+        DEPORTECA_GEOCODER_USER_AGENT='deporteca-app', DEPORTECA_GEOCODER_API_KEY='',
+    )
+    def test_nominatim_publico_sin_clave(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            respuesta = self._buscar()
+        self.assertEqual(respuesta.json(), [
+            {'address': 'Puerta del Sol, Madrid', 'latitude': 40.4168, 'longitude': -3.7038},
+        ])
+        url, parametros, cabeceras = self._url_y_cabeceras(get_json)
+        self.assertEqual(url, 'https://nominatim.openstreetmap.org/search')
+        self.assertNotIn('key', parametros)
+        self.assertEqual(cabeceras['User-Agent'], 'deporteca-app')
+
+    @override_settings(**PROPIO)
+    def test_otro_proveedor_con_clave(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            self.assertEqual(self._buscar().status_code, status.HTTP_200_OK)
+        url, parametros, cabeceras = self._url_y_cabeceras(get_json)
+        self.assertEqual(url, 'https://geo.example.org/v1/search')
+        self.assertEqual(parametros['key'], ['clave-secreta'])
+        self.assertEqual(parametros['q'], ['Puerta del Sol'])
+        self.assertEqual(cabeceras['User-Agent'], 'deporteca (contacto@example.org)')
+
+    @override_settings(**PROPIO)
+    def test_el_resto_del_backend_usa_el_mismo_proveedor(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            lugar = crear_lugar_publicable('Club con dirección', direccion='Puerta del Sol')
+            self.assertTrue(get_json.call_args.args[0].startswith('https://geo.example.org/v1/search?'))
+            get_json.reset_mock()
+            datos = self.client.get('/api/lugares/', {'address_query': 'Puerta del Sol', 'radio_km': '5'}).json()
+        self.assertEqual(float(lugar.latitud), 40.4168)
+        filas = datos['results'] if isinstance(datos, dict) else datos
+        self.assertEqual([fila['distance_from_query_point'] for fila in filas], [0.0])
+        self.assertTrue(get_json.called)
+        for llamada in get_json.call_args_list:
+            self.assertTrue(llamada.args[0].startswith('https://geo.example.org/v1/search?'))
+
+    def _listar_por_direccion(self, **parametros):
+        respuesta = self.client.get('/api/lugares/', {'address_query': 'Puerta del Sol', **parametros})
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        datos = respuesta.json()
+        return datos['results'] if isinstance(datos, dict) else datos
+
+    def test_address_query_busca_la_direccion_una_vez_por_peticion(self):
+        for n in range(3):
+            crear_lugar_publicable(f'Club {n}', latitud=40.4168, longitud=-3.7038)
+        crear_lugar_publicable('Club lejano', latitud=41.3874, longitud=2.1686)
+        for parametros, total in [({'radio_km': '5'}, 3), ({}, 4)]:
+            with self.subTest(parametros=parametros), self._peticion(return_value=self.RESULTADO) as get_json:
+                filas = self._listar_por_direccion(**parametros)
+                self.assertEqual(len(filas), total)
+                self.assertTrue(all(fila['distance_from_query_point'] is not None for fila in filas))
+                self.assertEqual(get_json.call_count, 1)
+                # Otra petición vuelve a preguntar: el resultado no se guarda entre peticiones.
+                self._listar_por_direccion(**parametros)
+                self.assertEqual(get_json.call_count, 2)
+
+    def test_address_query_sin_resultado_o_con_error_tampoco_se_repite(self):
+        for n in range(3):
+            crear_lugar_publicable(f'Club {n}', latitud=40.4168, longitud=-3.7038)
+        for caso in [{'return_value': []}, {'side_effect': GeocoderUnavailable('fallo con Puerta del Sol')}]:
+            with self.subTest(caso=caso), self._peticion(**caso) as get_json, \
+                    self.assertLogs('lugares', level='WARNING') as logs:
+                filas = self._listar_por_direccion(radio_km='5')
+                self.assertEqual([fila['distance_from_query_point'] for fila in filas], [None] * 3)
+                self.assertEqual(get_json.call_count, 1)
+                self.assertNotIn('Puerta del Sol', '\n'.join(logs.output))
+
+    @override_settings(**PROPIO)
+    def test_404_sin_resultados_es_una_lista_vacia(self):
+        error = AdapterHTTPError('404', status_code=404, headers={}, text='{"error": "Unable to geocode"}')
+        with self._peticion(side_effect=error):
+            respuesta = self._buscar()
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertEqual(respuesta.json(), [])
+
+    @override_settings(**PROPIO)
+    def test_errores_sin_clave_ni_direccion_en_el_log(self):
+        errores = [
+            AdapterHTTPError('404', status_code=404, headers={}, text='Not found'),
+            GeocoderUnavailable('fallo en /v1/search?q=Puerta+del+Sol&key=clave-secreta'),
+        ]
+        for error in errores:
+            with self.subTest(error=type(error).__name__), self._peticion(side_effect=error), \
+                    self.assertLogs('lugares.views', level='ERROR') as logs:
+                respuesta = self._buscar()
+                self.assertEqual(respuesta.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+            salida = '\n'.join(logs.output) + respuesta.content.decode()
+            self.assertNotIn('clave-secreta', salida)
+            self.assertNotIn('Puerta', salida)
 
 
 class DatosDemoTests(APITestCase):
@@ -335,7 +468,7 @@ class MotivosNoVisibleTests(APITestCase):
                                     lugar_vinculado=lugar, estado_solicitud='converted').id
             for lugar in (oculto, completo)
         ]
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': ids,
         }, follow=True)
@@ -363,7 +496,7 @@ class MotivosNoVisibleTests(APITestCase):
 
     def test_paginas_del_admin(self):
         lugar = Lugar.objects.create(nombre='Club sin cuota', cif='B33333333', estado_aprobacion='approved')
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         for url in ['/admin/lugares/lugar/', '/admin/lugares/lugar/add/',
                     f'/admin/lugares/lugar/{lugar.id}/change/', '/admin/lugares/lugarclubasociacion/']:
             with self.subTest(url=url):
@@ -376,6 +509,143 @@ class MotivosNoVisibleTests(APITestCase):
         datos = self.client.post(f'/api/lugares/{lugar.id}/aprobar/').json()
         self.assertFalse(datos['visible'])
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
+
+
+class DocumentacionRevisadaTests(APITestCase):
+    """Nombre o CIF duplicado: el personal puede darlo por revisado y el aviso nunca se queda anticuado."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.primero = crear_lugar_publicable('Club Repetido', cif='B10000001')
+        cls.segundo = crear_lugar_publicable('Club repetido', cif='B10000002', gestor=cls.gestora)
+
+    def _visible(self, lugar):
+        return Lugar.objects.publicables().filter(pk=lugar.pk).exists()
+
+    def _guardar_en_admin(self, lugar, **cambios):
+        datos = {
+            'nombre': lugar.nombre, 'tipo': lugar.tipo, 'cif': lugar.cif,
+            'estado_aprobacion': lugar.estado_aprobacion, 'suscripcion_activa': 'on',
+        }
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        datos.update(cambios)
+        entrar_como_personal(self.client, self.admin)
+        respuesta = self.client.post(f'/admin/lugares/lugar/{lugar.pk}/change/', datos)
+        self.assertEqual(respuesta.status_code, 302)
+        lugar.refresh_from_db()
+
+    def test_sin_revisar_el_duplicado_bloquea(self):
+        self.assertTrue(self.segundo.requiere_documentacion)
+        self.assertFalse(self._visible(self.segundo))
+
+    def test_los_dos_visibles_tras_la_revision(self):
+        for lugar in (self.primero, self.segundo):
+            self._guardar_en_admin(lugar, documentacion_revisada='on')
+            self.assertFalse(lugar.requiere_documentacion)
+            self.assertEqual(lugar.motivo_documentacion, '')
+        # Los guardados posteriores no vuelven a bloquearlos.
+        self.primero.save()
+        self.segundo.save()
+        self.assertTrue(self._visible(self.primero))
+        self.assertTrue(self._visible(self.segundo))
+
+    def test_cambiar_cif_o_nombre_anula_la_revision(self):
+        for campo, valor in (('cif', 'b10000001'), ('nombre', 'CLUB REPETIDO SUR')):
+            with self.subTest(campo=campo):
+                Lugar.objects.filter(pk=self.segundo.pk).update(
+                    nombre='Club repetido', cif='B10000002', documentacion_revisada=True)
+                self.segundo.refresh_from_db()
+                # La casilla sigue marcada en el formulario: era la revisión de los datos anteriores.
+                self._guardar_en_admin(self.segundo, documentacion_revisada='on', **{campo: valor})
+                self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertFalse(self.segundo.requiere_documentacion)  # el nombre nuevo ya no está repetido
+
+    def test_cif_duplicado_tras_la_revision_vuelve_a_bloquear(self):
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        self.segundo.cif = self.primero.cif
+        self.segundo.save(update_fields=['cif'])
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertIn('mismo CIF', self.segundo.motivo_documentacion)
+        self.assertFalse(self._visible(self.segundo))
+
+    def test_cambiar_datos_y_marcar_la_revision_a_la_vez(self):
+        self._guardar_en_admin(self.segundo, cif=self.primero.cif, documentacion_revisada='on')
+        self.assertTrue(self.segundo.documentacion_revisada)
+        self.assertFalse(self.segundo.requiere_documentacion)
+
+    def test_cambiar_solo_mayusculas_conserva_la_revision(self):
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on', nombre='CLUB REPETIDO')
+        self.assertTrue(self.segundo.documentacion_revisada)
+
+    def test_update_fields_usa_lo_guardado_y_no_lo_que_hay_en_memoria(self):
+        antigua = Lugar.objects.get(pk=self.segundo.pk)
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        antigua.nombre = 'Sin guardar'
+        antigua.save(update_fields=['estado_aprobacion'])
+        self.segundo.refresh_from_db()
+        self.assertEqual(self.segundo.nombre, 'Club repetido')
+        self.assertTrue(self.segundo.documentacion_revisada)
+        self.assertTrue(self._visible(self.segundo))
+
+    def test_update_fields_vacio_no_guarda(self):
+        Lugar.objects.filter(pk=self.segundo.pk).update(requiere_documentacion=False)
+        self.segundo.save(update_fields=[])
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.requiere_documentacion)
+
+    def test_gestora_no_puede_marcarla_ni_la_ve(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(
+            f'/api/mi-lugar/{self.segundo.pk}/', {'documentacion_revisada': True}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('documentacion_revisada', respuesta.json())
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertTrue(self.segundo.requiere_documentacion)
+
+    def test_la_api_publica_no_la_muestra(self):
+        self.client.force_authenticate(None)
+        datos = self.client.get(f'/api/lugares/{self.primero.pk}/').json()
+        self.assertNotIn('documentacion_revisada', datos)
+
+    def test_admin_los_campos_calculados_son_de_solo_lectura(self):
+        entrar_como_personal(self.client, self.admin)
+        pagina = self.client.get(f'/admin/lugares/lugar/{self.segundo.pk}/change/')
+        self.assertContains(pagina, 'name="documentacion_revisada"')
+        self.assertNotContains(pagina, 'name="requiere_documentacion"')
+        self.assertNotContains(pagina, 'name="motivo_documentacion"')
+
+    def _aprobar_por_api(self, lugar):
+        self.client.force_authenticate(self.admin)
+        visible = self.client.post(f'/api/lugares/{lugar.pk}/aprobar/').json()['visible']
+        self.client.force_authenticate(None)
+        return visible
+
+    def _activar_en_admin(self, lugar):
+        contacto = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
+                                           lugar_vinculado=lugar, estado_solicitud='converted')
+        entrar_como_personal(self.client, self.admin)
+        respuesta = self.client.post('/admin/lugares/contacto/', {
+            'action': 'activar_lugar_vinculado', '_selected_action': [contacto.pk],
+        }, follow=True)
+        return '1 lugar(es) activados y visibles en el mapa.' in [str(m) for m in respuesta.context['messages']]
+
+    def test_aprobar_y_activar_dicen_la_visibilidad_real(self):
+        """El aviso guardado puede estar anticuado en los dos sentidos: aprobar lo pone al día."""
+        for aprobar in (self._aprobar_por_api, self._activar_en_admin):
+            for nombre, anticuado in (('Club único', True), ('Club Repetido', False)):
+                with self.subTest(accion=aprobar.__name__, nombre=nombre):
+                    Lugar.objects.filter(pk=self.segundo.pk).update(
+                        nombre=nombre, estado_aprobacion='pending', requiere_documentacion=anticuado)
+                    dice_visible = aprobar(self.segundo)
+                    self.assertEqual(dice_visible, nombre == 'Club único')
+                    self.assertEqual(self._visible(self.segundo), dice_visible)
 
 
 class ActivoVerificadoTests(APITestCase):
@@ -490,7 +760,7 @@ class ActivoVerificadoTests(APITestCase):
         lugar = Lugar.objects.create(nombre='Club recién dado de alta', cif='B44444444', estado_aprobacion='pending')
         contacto = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
                                            lugar_vinculado=lugar, estado_solicitud='converted')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
         }, follow=True)
@@ -541,9 +811,21 @@ class ActivoVerificadoTests(APITestCase):
         self.assertEqual(fila['telefono'], '600111222')
         self.assertIs(fila['verificado'], False)
 
+    def test_gestor_distingue_cuota_vencida(self):
+        # «Mi espacio» muestra «Cuota vencida» cuando la cuota sigue marcada pero ya no está verificado.
+        gestor = get_user_model().objects.create_user('gestora', password='x')
+        Lugar.objects.filter(pk=self.vencido.pk).update(gestor=gestor)
+        self.client.force_authenticate(gestor)
+        detalle = self.client.get(f'/api/mi-lugar/{self.vencido.id}/').json()
+        lista = self.client.get('/api/mi-lugar/').json()
+        self.assertEqual(len(lista), 1)
+        for fila in (detalle, lista[0]):
+            self.assertIs(fila['suscripcion_activa'], True)
+            self.assertIs(fila['verificado'], False)
+
     def test_admin_muestra_columnas_y_campo(self):
         admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         self.assertContains(self.client.get('/admin/lugares/lugar/'), 'Verificado (cuota al día)')
         self.assertContains(self.client.get(f'/admin/lugares/lugar/{self.vencido.id}/change/'),
                             'name="suscripcion_hasta"')
@@ -669,6 +951,177 @@ class CuentasTests(TestCase):
         self.assertEqual(respuesta.status_code, 401)  # registrada, pendiente de confirmar
 
 
+class DobleFactorPersonalTests(TestCase):
+    """/admin/ pide contraseña y doble factor, con límite de intentos (#68)."""
+
+    clave = 'Clave-del-personal-2026'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # límites de intentos y códigos ya usados
+        self.usuario = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', self.clave)
+
+    def _codigo(self, secreto, desfase=0):
+        from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value
+        return format_hotp_value(hotp_value(secreto, int(time.time()) // 30 + desfase))
+
+    def _contrasena(self, clave=None, cliente=None, usuario='jefa', url='/admin/login/'):
+        return (cliente or self.client).post(url, {'username': usuario, 'password': clave or self.clave})
+
+    def _activar(self):
+        """Primer acceso completo. Devuelve el secreto de la app y los códigos de respaldo."""
+        self._contrasena()
+        secreto = self.client.get('/admin/2fa/activar/').context['secreto']
+        respuesta = self.client.post('/admin/2fa/activar/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/2fa/codigos/', fetch_redirect_response=False)
+        return secreto, self.client.get('/admin/2fa/codigos/').context['codigos']
+
+    def test_la_contrasena_sola_no_abre_sesion(self):
+        respuesta = self._contrasena()
+        self.assertRedirects(respuesta, '/admin/2fa/', fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertRedirects(self.client.get('/admin/2fa/'), '/admin/2fa/activar/')
+
+    def test_primer_acceso_activa_la_app_y_da_codigos(self):
+        _, codigos = self._activar()
+        self.assertEqual(len(codigos), 10)
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+        # Los códigos se ven una sola vez
+        segunda = self.client.get('/admin/2fa/codigos/')
+        self.assertIsNone(segunda.context['codigos'])
+        self.assertNotContains(segunda, codigos[0])
+
+    def test_activar_con_codigo_malo(self):
+        self._contrasena()
+        secreto = self.client.get('/admin/2fa/activar/').context['secreto']
+        respuesta = self.client.post('/admin/2fa/activar/', {'code': 'nada'})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context['secreto'], secreto)  # el QR escaneado sigue valiendo
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+
+    def test_accesos_siguientes_piden_codigo(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro, url='/admin/login/?next=/admin/lugares/lugar/')
+        # Ya activado: no se puede volver a dar de alta otra app solo con la contraseña
+        self.assertRedirects(otro.get('/admin/2fa/activar/'), '/admin/2fa/')
+        self.assertContains(otro.post('/admin/2fa/', {'code': '000'}), 'errornote')
+        self.assertEqual(otro.get('/admin/').status_code, 302)
+        respuesta = otro.post('/admin/2fa/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/lugares/lugar/')
+
+    def test_next_a_otra_web_se_ignora(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro, url='/admin/login/?next=https://malo.example/')
+        self.assertRedirects(otro.post('/admin/2fa/', {'code': self._codigo(secreto)}), '/admin/')
+
+    def test_codigo_de_respaldo_sirve_una_vez(self):
+        _, codigos = self._activar()
+        for esperado in (302, 200):  # entra; la segunda vez, error en la misma página
+            otro = self.client_class()
+            self._contrasena(cliente=otro)
+            self.assertEqual(otro.post('/admin/2fa/', {'code': codigos[0]}).status_code, esperado)
+
+    def test_codigos_nuevos_invalidan_los_anteriores(self):
+        _, codigos = self._activar()
+        self.assertEqual(self.client.post('/admin/2fa/codigos/', {'code': 'nada'}).status_code, 200)
+        respuesta = self.client.post('/admin/2fa/codigos/', {'code': codigos[0]}, follow=True)
+        nuevos = respuesta.context['codigos']
+        self.assertEqual(len(nuevos), 10)
+        self.assertFalse(set(nuevos) & set(codigos))
+
+    def test_limite_de_contrasenas_fallidas(self):
+        for _ in range(5):
+            self.assertEqual(self._contrasena('mal').status_code, 200)
+        # También con la buena, hasta que pase el tiempo
+        respuesta = self._contrasena()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('too_many_login_attempts',
+                      [e.code for e in respuesta.context['form'].non_field_errors().as_data()])
+
+    def test_limite_de_codigos_fallidos(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        for _ in range(5):
+            otro.post('/admin/2fa/', {'code': '000'})
+        self.assertEqual(otro.post('/admin/2fa/', {'code': self._codigo(secreto)}).status_code, 200)
+        self.assertEqual(otro.get('/admin/').status_code, 302)
+
+    def test_la_espera_del_codigo_caduca(self):
+        secreto, _ = self._activar()
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        with mock.patch('lugares.acceso_personal.time.time', return_value=time.time() + 11 * 60):
+            respuesta = otro.post('/admin/2fa/', {'code': self._codigo(secreto)})
+        self.assertRedirects(respuesta, '/admin/login/')
+
+    def test_un_gestor_no_entra(self):
+        get_user_model().objects.create_user('gestora', 'gestora@example.org', self.clave)
+        self.assertEqual(self._contrasena(usuario='gestora').status_code, 200)
+        self.assertRedirects(self.client.get('/admin/2fa/'), '/admin/login/')
+
+    def test_paginas_2fa_sin_haber_entrado(self):
+        for ruta in ('', 'activar/', 'codigos/'):
+            with self.subTest(ruta=ruta):
+                self.assertRedirects(self.client.get(f'/admin/2fa/{ruta}'), '/admin/login/')
+
+    def test_sesion_de_personal_sin_2fa_es_anonima(self):
+        # P. ej. una sesión abierta por otro camino o de antes de este cambio
+        self.client.force_login(self.usuario)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 403)
+        entrar_como_personal(self.client, self.usuario)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 200)
+
+    def test_entrar_por_la_api_de_cuentas_no_da_permisos(self):
+        import json
+        from allauth.account.models import EmailAddress
+        EmailAddress.objects.create(user=self.usuario, email=self.usuario.email, verified=True, primary=True)
+        datos = json.dumps({'email': self.usuario.email, 'password': self.clave})
+        self.client.post('/api/auth/browser/v1/auth/login', datos, content_type='application/json')
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get('/api/lugares/panel-estado/').status_code, 403)
+        # Con la app activada, la API pide además el código
+        self._activar()
+        respuesta = self.client_class().post('/api/auth/browser/v1/auth/login', datos, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertIn('mfa_authenticate', [f['id'] for f in respuesta.json()['data']['flows'] if f.get('is_pending')])
+
+    def test_restablecer_2fa(self):
+        from io import StringIO
+        from allauth.mfa.models import Authenticator
+        from django.core.management import CommandError, call_command
+        self._activar()
+        call_command('restablecer_2fa', 'jefa', stdout=StringIO())
+        self.assertFalse(Authenticator.objects.exists())
+        otro = self.client_class()
+        self._contrasena(cliente=otro)
+        self.assertRedirects(otro.get('/admin/2fa/'), '/admin/2fa/activar/')
+        with self.assertRaises(CommandError):
+            call_command('restablecer_2fa', 'nadie', stdout=StringIO())
+
+    def test_el_admin_no_ensena_los_secretos(self):
+        from allauth.mfa.models import Authenticator
+        secreto, _ = self._activar()
+        totp = Authenticator.objects.get(type='totp')
+        respuesta = self.client.get(f'/admin/mfa/authenticator/{totp.pk}/change/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, secreto)
+
+    @override_settings(ALLAUTH_TRUSTED_PROXY_COUNT=1)
+    def test_el_limite_por_ip_usa_la_del_visitante(self):
+        def entrar(ip, usuario, clave='mal'):
+            return self.client_class().post('/admin/login/', {'username': usuario, 'password': clave},
+                                            HTTP_X_FORWARDED_FOR=ip)
+        for n in range(11):
+            entrar('203.0.113.1', f'nadie{n}')
+        self.assertEqual(entrar('203.0.113.1', 'jefa', self.clave).status_code, 200)  # IP frenada
+        self.assertEqual(entrar('203.0.113.2', 'jefa', self.clave).status_code, 302)
+
+
 class AvisoAltasTests(APITestCase):
     """Cada alta nueva se ve en el admin y se avisa por correo (#34)."""
 
@@ -678,7 +1131,7 @@ class AvisoAltasTests(APITestCase):
         from .models import Contacto
         Contacto.objects.create(**self.datos_alta)
         admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
-        self.client.force_login(admin)
+        entrar_como_personal(self.client, admin)
         respuesta = self.client.get('/admin/')
         self.assertContains(respuesta, 'Revisar ahora')
         self.assertContains(respuesta, '/admin/lugares/contactopendiente/')
@@ -705,6 +1158,192 @@ class AvisoAltasTests(APITestCase):
         self.assertEqual(Contacto.objects.count(), 1)
 
 
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', FRONTEND_URL='https://web.example.org')
+class AvisoLugarPublicadoTests(APITestCase):
+    """El gestor recibe un correo, una sola vez, cuando su lugar sale en la web."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.lugar = crear_lugar_publicable('Club Nuevo', estado_aprobacion='pending', gestor=cls.gestora)
+
+    def _guardar(self, lugar=None, update_fields=None, **cambios):
+        lugar = lugar or self.lugar
+        for campo, valor in cambios.items():
+            setattr(lugar, campo, valor)
+        with self.captureOnCommitCallbacks(execute=True):
+            lugar.save(update_fields=update_fields)
+
+    def _avisado(self):
+        return Lugar.objects.get(pk=self.lugar.pk).aviso_publicacion_enviado
+
+    def test_aprobar_envia_el_aviso_al_gestor(self):
+        self.client.force_authenticate(self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(f'/api/lugares/{self.lugar.pk}/aprobar/')
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ['gestora@example.org'])
+        self.assertEqual(correo.subject, '«Club Nuevo» ya sale en Deporteca')
+        self.assertIn(f'https://web.example.org/lugar/{self.lugar.pk}\n', correo.body)
+        self.assertIn('https://web.example.org/cuenta\n', correo.body)
+        self.assertIsNotNone(self._avisado())
+
+    def test_desde_las_secciones_por_tipo_del_admin(self):
+        """LugarOtro y las demás son modelos proxy: la señal llega con su clase."""
+        entrar_como_personal(self.client, self.admin)
+        datos = {'nombre': 'Club Nuevo', 'tipo': 'otro', 'cif': self.lugar.cif, 'estado_aprobacion': 'approved',
+                 'suscripcion_activa': 'on', 'gestor': self.gestora.pk}
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(f'/admin/lugares/lugarotro/{self.lugar.pk}/change/', datos)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_no_se_envia_hasta_que_termina_la_transaccion(self):
+        with self.captureOnCommitCallbacks() as pendientes:
+            self.lugar.estado_aprobacion = 'approved'
+            self.lugar.save()
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(pendientes), 1)
+
+    def test_dos_guardados_seguidos_un_solo_correo(self):
+        antigua = Lugar.objects.get(pk=self.lugar.pk)
+        # En la misma transacción…
+        with self.captureOnCommitCallbacks(execute=True):
+            self.lugar.estado_aprobacion = 'approved'
+            self.lugar.save()
+            self.lugar.save()
+        self.assertEqual(len(mail.outbox), 1)
+        fecha = self._avisado()
+        # …después, y con un objeto leído antes del aviso, que no puede borrar la anotación.
+        self._guardar()
+        self._guardar(antigua, estado_aprobacion='approved')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(self._avisado(), fecha)
+
+    def test_ocultarlo_y_volver_a_aprobarlo_no_repite(self):
+        for estado in ('approved', 'inactive', 'approved'):
+            self._guardar(update_fields=['estado_aprobacion'], estado_aprobacion=estado)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_aprobado_pero_oculto_espera_a_ser_visible(self):
+        self._guardar(estado_aprobacion='approved', suscripcion_activa=False)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIsNone(self._avisado())
+        self._guardar(suscripcion_activa=True)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_sin_cuota_si_el_interruptor_los_muestra(self):
+        self._guardar(estado_aprobacion='approved', suscripcion_activa=False)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_sin_gestor_o_sin_correo_espera_a_tenerlo(self):
+        sin_correo = get_user_model().objects.create_user('sincorreo')
+        for gestor in (None, sin_correo):
+            with self.subTest(gestor=gestor):
+                self._guardar(estado_aprobacion='approved', gestor=gestor)
+                self.assertEqual(len(mail.outbox), 0)
+                self.assertIsNone(self._avisado())
+        self._guardar(gestor=self.gestora)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_si_falla_el_correo_se_guarda_y_se_reintenta(self):
+        with mock.patch('lugares.signals.send_mail', side_effect=OSError('smtp caído')), \
+                self.assertLogs('lugares.signals', level='ERROR'):
+            self._guardar(estado_aprobacion='approved')
+        self.assertEqual(Lugar.objects.get(pk=self.lugar.pk).estado_aprobacion, 'approved')
+        self.assertIsNone(self._avisado())
+        self._guardar()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_asunto_sin_saltos_de_linea(self):
+        self._guardar(nombre='Club\r\nBcc: otra@example.org', estado_aprobacion='approved')
+        self.assertEqual(mail.outbox[0].subject, '«Club Bcc: otra@example.org» ya sale en Deporteca')
+
+    def test_campo_interno_y_de_solo_lectura(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(
+            f'/api/mi-lugar/{self.lugar.pk}/', {'aviso_publicacion_enviado': '2026-01-01T00:00:00Z'}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('aviso_publicacion_enviado', respuesta.json())
+        self.assertIsNone(self._avisado())
+        self.client.force_authenticate(None)
+        entrar_como_personal(self.client, self.admin)
+        pagina = self.client.get(f'/admin/lugares/lugar/{self.lugar.pk}/change/')
+        self.assertContains(pagina, 'Aviso de publicación enviado')
+        self.assertNotContains(pagina, 'name="aviso_publicacion_enviado')
+
+    def test_la_migracion_da_por_avisados_solo_los_visibles(self):
+        migracion = import_module('lugares.migrations.0032_lugar_aviso_publicacion_enviado')
+        ayer = timezone.localdate() - datetime.timedelta(days=1)
+        crear_lugar_publicable('Visible')
+        crear_lugar_publicable('Vencido', suscripcion_hasta=ayer)
+        crear_lugar_publicable('Sin cuota', suscripcion_activa=False)
+        crear_lugar_publicable('Sin CIF', cif='')
+        for mostrar in (False, True):
+            with self.subTest(mostrar=mostrar), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=mostrar):
+                Lugar.objects.update(aviso_publicacion_enviado=None)
+                migracion.dar_por_avisados_los_visibles(apps, None)
+                self.assertEqual(
+                    set(Lugar.objects.filter(aviso_publicacion_enviado__isnull=False)),
+                    set(Lugar.objects.publicables()))
+
+
+class ConfiguracionDelCorreoTests(SimpleTestCase):
+    """El correo se configura con variables de entorno (#51). Carga settings.py en otro proceso."""
+
+    vacias = dict.fromkeys(['DJANGO_EMAIL_BACKEND', 'DEFAULT_FROM_EMAIL', 'EMAIL_HOST', 'EMAIL_PORT', 'EMAIL_TIMEOUT',
+                            'EMAIL_HOST_USER', 'EMAIL_HOST_PASSWORD', 'EMAIL_USE_TLS', 'EMAIL_USE_SSL'], '')
+
+    def _cargar(self, **variables):
+        programa = ('import json, settings as s; print(json.dumps([s.EMAIL_BACKEND.split(".")[-2], s.EMAIL_HOST, '
+                    's.EMAIL_PORT, s.EMAIL_USE_TLS, s.EMAIL_USE_SSL, s.EMAIL_TIMEOUT, s.DEFAULT_FROM_EMAIL]))')
+        return self._ejecutar(programa, **variables)
+
+    def _ejecutar(self, programa, **variables):
+        # Las variables vacías ganan al .env de quien ejecuta los tests.
+        entorno = {**os.environ, 'DJANGO_SECRET_KEY': 'x', **self.vacias, **variables}
+        return subprocess.run([sys.executable, '-c', programa], env=entorno, capture_output=True, text=True,
+                              cwd=Path(__file__).resolve().parent.parent)
+
+    def test_sin_servidor_sale_por_la_consola(self):
+        self.assertEqual(json.loads(self._cargar().stdout),
+                         ['console', '', 25, False, False, 10, 'no-reply@deporteca.local'])
+
+    def test_con_servidor_sale_por_smtp(self):
+        resultado = self._cargar(EMAIL_HOST='smtp.example.org', EMAIL_PORT='587', EMAIL_USE_TLS='true',
+                                 EMAIL_TIMEOUT='5', DEFAULT_FROM_EMAIL='avisos@example.org')
+        self.assertEqual(json.loads(resultado.stdout),
+                         ['smtp', 'smtp.example.org', 587, True, False, 5, 'avisos@example.org'])
+
+    def test_el_backend_explicito_manda(self):
+        resultado = self._cargar(EMAIL_HOST='localhost',
+                                 DJANGO_EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend')
+        self.assertEqual(json.loads(resultado.stdout)[0], 'console')
+
+    def test_tls_y_ssl_a_la_vez_no_arranca(self):
+        resultado = self._cargar(EMAIL_HOST='smtp.example.org', EMAIL_USE_TLS='true', EMAIL_USE_SSL='true')
+        self.assertNotEqual(resultado.returncode, 0)
+        self.assertIn('no pueden ir a la vez', resultado.stderr)
+
+    def test_las_demas_opcionales_vacias_valen_como_sin_poner(self):
+        """compose.demo.yaml pasa vacías las variables que no están en .env.demo."""
+        programa = ('import json, settings as s; print(json.dumps([s.DEPORTECA_MOSTRAR_NO_VERIFICADOS, '
+                    's.DEPORTECA_GEOCODER_URL, s.DEPORTECA_GEOCODER_USER_AGENT, s.DEPORTECA_GEOCODER_API_KEY, '
+                    's.ENTITY_REQUEST_NOTIFICATION_EMAILS]))')
+        vacias = dict.fromkeys(['DEPORTECA_MOSTRAR_NO_VERIFICADOS', 'DEPORTECA_GEOCODER_URL',
+                                'DEPORTECA_GEOCODER_USER_AGENT', 'DEPORTECA_GEOCODER_API_KEY',
+                                'ENTITY_REQUEST_NOTIFICATION_EMAILS'], '')
+        resultado = self._ejecutar(programa, **vacias)
+        self.assertEqual(json.loads(resultado.stdout),
+                         [False, 'https://nominatim.openstreetmap.org', 'deporteca-app', '', []])
+
+
 @override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class MensajesDeContactoTests(APITestCase):
@@ -725,6 +1364,24 @@ class MensajesDeContactoTests(APITestCase):
         self.assertEqual(mail.outbox[0].subject, 'Nuevo mensaje de contacto: Duda horarios')
         self.assertIn('¿Abrís en agosto?', mail.outbox[0].body)
 
+    def test_sin_sesion_no_hace_falta_csrf(self):
+        cliente = APIClient(enforce_csrf_checks=True)
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+
+    def test_con_sesion_hace_falta_el_token_csrf(self):
+        gestor = get_user_model().objects.create_user('gestora', 'gestora@example.org', 'x')
+        cliente = APIClient(enforce_csrf_checks=True)
+        cliente.force_login(gestor)
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Contacto.objects.exists())
+        # Lo que hace la web: cookie csrftoken + cabecera X-CSRFToken
+        cliente.get('/api/auth/browser/v1/auth/session')
+        respuesta = cliente.post('/api/contactos/', self.consulta, format='json',
+                                 HTTP_X_CSRFTOKEN=cliente.cookies['csrftoken'].value)
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+
     def test_sin_tipo_es_alta(self):
         self.client.post('/api/contactos/', self.alta, format='json')
         self.assertEqual(Contacto.objects.get().tipo, 'alta')
@@ -737,7 +1394,7 @@ class MensajesDeContactoTests(APITestCase):
     def test_pendientes_solo_muestra_altas(self):
         Contacto.objects.create(**self.alta)
         Contacto.objects.create(**{**self.consulta, 'name': 'Luis Consulta'})
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.get('/admin/lugares/contactopendiente/')
         self.assertContains(respuesta, 'Club Ana')
         self.assertNotContains(respuesta, 'Luis Consulta')
@@ -746,7 +1403,7 @@ class MensajesDeContactoTests(APITestCase):
     def test_crear_lugar_omite_consultas(self):
         alta = Contacto.objects.create(**self.alta)
         consulta = Contacto.objects.create(**self.consulta)
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/contacto/', {
             'action': 'crear_lugar_pendiente',
             '_selected_action': [alta.id, consulta.id],
@@ -1071,7 +1728,7 @@ class AltaConCuentaTests(APITestCase):
         self.client.force_authenticate(self.gestora)
         self.client.post('/api/altas/', self.datos(), format='json')
         self.client.force_authenticate(None)
-        self.client.force_login(staff)
+        entrar_como_personal(self.client, staff)
         self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
         contacto = Contacto.objects.get()
         self.client.post('/admin/lugares/contacto/', {
@@ -1329,7 +1986,7 @@ class ArticuloAdminTests(TestCase):
         self.assertIn('/admin/login/', respuesta['Location'])
 
     def test_crear_editar_y_borrar(self):
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.assertEqual(self.client.get('/admin/lugares/articulo/').status_code, 200)
         self.assertEqual(self.client.get('/admin/lugares/articulo/add/').status_code, 200)
 
@@ -1354,7 +2011,7 @@ class ArticuloAdminTests(TestCase):
         self.assertFalse(Articulo.objects.exists())
 
     def test_formulario_rechaza_propio_y_externo_a_la_vez(self):
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         respuesta = self.client.post('/admin/lugares/articulo/add/', self._datos(url_externa='https://example.org'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'no las dos cosas')
@@ -1364,14 +2021,14 @@ class ArticuloAdminTests(TestCase):
         articulo = Articulo.objects.create(titulo='Acción', resumen='r', contenido='x')
         self.assertEqual(self.client.get('/api/articulos/').json(), [])
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'publicar', '_selected_action': [articulo.pk]})
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'publicado')
         self.client.logout()
         self.assertEqual([a['titulo'] for a in self.client.get('/api/articulos/').json()], ['Acción'])
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'pasar_a_borrador', '_selected_action': [articulo.pk]})
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'borrador')
@@ -1385,7 +2042,7 @@ class ArticuloAdminTests(TestCase):
         self.assertEqual(propio.get_absolute_url(), 'https://web.example.org/articulos/ver-en-la-web')
         self.assertEqual(externo.get_absolute_url(), 'https://example.org/fuera')
 
-        self.client.force_login(self.admin)
+        entrar_como_personal(self.client, self.admin)
         self.assertContains(
             self.client.get(f'/admin/lugares/articulo/{propio.pk}/change/'), 'Ver en el sitio',
         )
@@ -1438,6 +2095,22 @@ class FiltrosPorPerfilTests(APITestCase):
         self.assertEqual(self._ids(sexo_id=self.femenino.id), [self.mezcla.id, self.femenino_lugar.id])
         self.assertEqual(self._ids(tipo_competicion_id=self.federada.id), [self.mezcla.id])
 
+    def test_una_oferta_en_pausa_no_cumple_los_filtros(self):
+        # El público no ve esa oferta en la ficha, así que el lugar tampoco sale al filtrar por ella.
+        OfertaDeportiva.objects.filter(lugar=self.mezcla, deporte=self.futbol).update(activa=False)
+        for params, esperado in (
+            ({'deporte_id': self.futbol.id}, [self.femenino_lugar.id]),
+            ({'sexo_id': self.masculino.id}, []),
+            ({'tipo_competicion_id': self.federada.id}, []),
+            ({'deporte_id': self.baloncesto.id}, [self.mezcla.id]),  # su otra oferta sigue activa
+            ({}, [self.mezcla.id, self.femenino_lugar.id]),  # sin filtros de oferta sale igual
+        ):
+            with self.subTest(params=params):
+                self.assertEqual(self._ids(**params), esperado)
+                filas = self.client.get('/api/lugares/', params).json()
+                filas = filas['results'] if isinstance(filas, dict) else filas
+                self.assertEqual([f['id'] for f in filas], esperado)
+
     def test_accesible_y_servicio(self):
         self.assertEqual(self._ids(accesible='true'), [self.femenino_lugar.id])
         self.assertEqual(self._ids(servicio_id=self.parking.id), [self.femenino_lugar.id])
@@ -1451,6 +2124,74 @@ class FiltrosPorPerfilTests(APITestCase):
                 filas = self.client.get('/api/lugares/', params).json()
                 filas = filas['results'] if isinstance(filas, dict) else filas
                 self.assertEqual([f['id'] for f in filas], [self.femenino_lugar.id])
+
+
+class BusquedaPorTextoTests(APITestCase):
+    """El texto (q) busca en nombre, descripción, dirección y deporte de las ofertas públicas."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.rugby = Deporte.objects.create(nombre='Rugby')
+        cls.tenis = Deporte.objects.create(nombre='Tenis')
+        cls.masculino = Sexo.objects.create(opcion='Masculino')
+        cls.femenino = Sexo.objects.create(opcion='Femenino')
+
+        # «A Norte»: dos ofertas de rugby (masculino y sin sexo) y tenis femenino.
+        cls.norte = crear_lugar_publicable('A Norte')
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.rugby, sexo_permitido=cls.masculino)
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.rugby)
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.tenis, sexo_permitido=cls.femenino)
+        # «B Sur»: rugby femenino.
+        cls.sur = crear_lugar_publicable('B Sur')
+        OfertaDeportiva.objects.create(lugar=cls.sur, deporte=cls.rugby, sexo_permitido=cls.femenino)
+        # «C Pausado»: su oferta de rugby está en pausa, el público no la ve.
+        cls.pausado = crear_lugar_publicable('C Pausado')
+        OfertaDeportiva.objects.create(lugar=cls.pausado, deporte=cls.rugby, activa=False)
+        # Coinciden por el nombre o la descripción, sin ofertas.
+        cls.contiene = crear_lugar_publicable('D Club de Rugby')
+        cls.empieza = crear_lugar_publicable('Rugby Este')
+        cls.descripcion = crear_lugar_publicable('A Descripción', descripcion='Campo de rugby')
+
+    def _datos(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        return respuesta.json()
+
+    def _ids(self, **params):
+        return [f['id'] for f in self._datos(**params)['results']]
+
+    def test_encuentra_por_deporte_sin_repetir_y_en_orden(self):
+        # Nombre que empieza por el texto, nombre que lo contiene y el resto por orden alfabético.
+        esperado = [self.empieza.id, self.contiene.id, self.descripcion.id, self.norte.id, self.sur.id]
+        self.assertEqual(self._ids(q='rugby'), esperado)
+        self.assertEqual(self._ids(q='RUG'), esperado)
+        self.assertEqual(self._ids(q='tenis'), [self.norte.id])
+
+    def test_una_oferta_en_pausa_no_cuenta(self):
+        self.assertNotIn(self.pausado.id, self._ids(q='rugby'))
+        self.assertEqual(self._ids(q='pausado'), [self.pausado.id])
+
+    def test_total_y_paginas(self):
+        paginas = [self._datos(q='rugby', page=n, page_size=2) for n in (1, 2, 3)]
+        self.assertEqual([p['count'] for p in paginas], [5, 5, 5])
+        ids = [f['id'] for p in paginas for f in p['results']]
+        self.assertEqual(ids, self._ids(q='rugby'))
+
+    def test_el_deporte_del_texto_y_los_filtros_son_de_la_misma_oferta(self):
+        # «A Norte» tiene rugby masculino y tenis femenino: no es rugby femenino.
+        self.assertEqual(self._ids(q='rugby', sexo_id=self.femenino.id), [self.sur.id])
+        self.assertEqual(self._ids(q='rugby', sexo_id=self.masculino.id), [self.norte.id])
+        self.assertEqual(self._ids(q='rugby', deporte_id=self.rugby.id), [self.norte.id, self.sur.id])
+        self.assertEqual(self._ids(q='rugby', deporte_id=self.tenis.id), [])
+        # Si el texto coincide con el nombre del lugar, los filtros se aplican como siempre.
+        self.assertEqual(self._ids(q='norte', sexo_id=self.femenino.id), [self.norte.id])
+
+    def test_un_lugar_no_publicable_no_sale_por_su_deporte(self):
+        oculto = crear_lugar_publicable('E Oculto', estado_aprobacion='pending')
+        OfertaDeportiva.objects.create(lugar=oculto, deporte=self.rugby)
+        self.assertNotIn(oculto.id, self._ids(q='rugby'))
 
 
 class RegistroDeBusquedasTests(APITestCase):
@@ -1725,6 +2466,12 @@ class RankingTests(APITestCase):
 
     def _lugares(self, **params):
         return [(f['nombre'], f['visitas'], f['clics']) for f in self._get(**params)['lugares_mas_vistos']]
+
+    def test_una_oferta_en_pausa_no_cumple_los_filtros(self):
+        self.assertEqual(self._lugares(deporte_id=self.tenis.id), [('Club Fútbol', 5, 2)])
+        OfertaDeportiva.objects.filter(lugar=self.club, deporte=self.tenis).update(activa=False)
+        self.assertEqual(self._lugares(deporte_id=self.tenis.id), [])
+        self.assertEqual(self._lugares(), [('Piscina Sur', 8, 1), ('Club Fútbol', 5, 2)])
 
     def test_anonimo_ve_el_ranking_de_los_ultimos_30_dias(self):
         datos = self._get()

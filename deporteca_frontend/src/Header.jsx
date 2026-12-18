@@ -62,17 +62,17 @@ function Header({ onInicio = () => {} }) {
                     <span className="text-2xl font-bold text-blue-900">DEPORTECA</span>
                 </Link>
 
-                {/* Escritorio */}
-                <nav className="hidden md:flex items-center gap-2" aria-label="Menú principal">
+                {/* Escritorio. Desde lg: en una tableta (768 px) las entradas no caben y tapaban el logo (#53) */}
+                <nav className="hidden lg:flex items-center gap-2 whitespace-nowrap" aria-label="Menú principal">
                     <ul className="flex items-center gap-1">{entradas}</ul>
                     {enlaceCuenta}
                     {botonAlta}
                 </nav>
 
-                {/* Móvil */}
+                {/* Móvil y tableta */}
                 <button
                     type="button"
-                    className="md:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100"
+                    className="lg:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100"
                     aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
                     aria-expanded={abierto}
                     aria-controls="menu-movil"
@@ -87,7 +87,7 @@ function Header({ onInicio = () => {} }) {
             </div>
 
             {abierto && (
-                <nav id="menu-movil" className="md:hidden border-t border-gray-100 px-4 pb-4" aria-label="Menú principal">
+                <nav id="menu-movil" className="lg:hidden border-t border-gray-100 px-4 pb-4" aria-label="Menú principal">
                     <ul className="flex flex-col gap-1 py-2">{entradas}</ul>
                     <div className="flex flex-col gap-2">
                         {enlaceCuenta}

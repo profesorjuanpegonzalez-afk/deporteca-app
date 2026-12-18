@@ -9,10 +9,11 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
-from django.db.models import Case, When, Value, IntegerField, Count
-from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
+from django.db.models import Case, When, Value, IntegerField, Count, Exists, OuterRef
 from geopy.distance import geodesic # pyright: ignore[reportMissingImports]
+from geopy.exc import GeopyError # pyright: ignore[reportMissingImports]
 
+from .geocodificacion import crear_geocodificador
 from .models import (
     Lugar, Deporte, Sexo, CategoriaEdad,
     ComunidadAutonoma, Provincia,
@@ -175,7 +176,7 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
     def busqueda_avanzada(self, request):
         """
         Endpoint principal de busqueda para frontend.
-        Combina q (nombre) con filtros exactos de oferta deportiva y ubicacion.
+        Combina q (nombre, descripcion, direccion o deporte) con filtros exactos de oferta deportiva y ubicacion.
         """
         qs = Lugar.objects.all()
 
@@ -209,17 +210,34 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
 
         include_not_publishable = request.query_params.get('include_not_publishable', 'false').lower() == 'true'
 
+        filtros_oferta = {
+            'deporte_id': deporte_id,
+            'sexo_permitido_id': sexo_id,
+            'categoria_edad_id': categoria_edad_id,
+            'tipo_competicion_id': tipo_competicion_id,
+            'tipo_servicio_id': tipo_servicio_oferta_id,
+        }
+        filtros_oferta = {campo: valor for campo, valor in filtros_oferta.items() if valor}
+
         if q:
+            # El texto también encuentra el deporte de una oferta visible (las pausadas no cuentan).
+            # Esa misma oferta tiene que cumplir los filtros de oferta (#43): «fútbol» + femenino no
+            # devuelve un lugar con fútbol masculino y baloncesto femenino. Con Exists no se une la
+            # tabla de ofertas, así que ningún lugar sale repetido.
+            oferta_con_el_deporte = OfertaDeportiva.objects.filter(
+                lugar=OuterRef('pk'), activa=True, deporte__nombre__icontains=q, **filtros_oferta,
+            )
             qs = qs.annotate(
                 relevance=Case(
                     When(nombre__istartswith=q, then=Value(3)),
                     When(nombre__icontains=q, then=Value(2)),
-                    When(descripcion__icontains=q, then=Value(1)),
-                    When(direccion__icontains=q, then=Value(1)),
-                    default=Value(0),
+                    default=Value(1),
                     output_field=IntegerField(),
                 )
-            ).filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(direccion__icontains=q))
+            ).filter(
+                Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(direccion__icontains=q)
+                | Exists(oferta_con_el_deporte)
+            )
 
         if provincia_id:
             qs = qs.filter(provincia_id=provincia_id)
@@ -239,16 +257,12 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         # Filtros de la oferta deportiva (#43): todos en un solo filter() para que los cumpla una
         # misma oferta. Con un filter() por campo, Django une la tabla una vez por filtro y un lugar
         # con «fútbol masculino» y «baloncesto femenino» salía al buscar «fútbol femenino».
-        filtros_oferta = {
-            'deporte_id': deporte_id,
-            'sexo_permitido_id': sexo_id,
-            'categoria_edad_id': categoria_edad_id,
-            'tipo_competicion_id': tipo_competicion_id,
-            'tipo_servicio_id': tipo_servicio_oferta_id,
-        }
-        filtros_oferta = {f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items() if valor}
+        # Las ofertas en pausa no cuentan: el público no las ve en la ficha.
         if filtros_oferta:
-            qs = qs.filter(**filtros_oferta)
+            qs = qs.filter(
+                ofertas_deportivas__activa=True,
+                **{f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items()},
+            )
         if tipo_evento_id:
             qs = qs.filter(eventos__tipo_evento_id=tipo_evento_id)
         if con_eventos:
@@ -466,10 +480,10 @@ class ProvinciaViewSet(viewsets.ReadOnlyModelViewSet):
 
 class AddressSuggestionView(viewsets.ViewSet):
     """
-    Vista para obtener sugerencias de dirección utilizando Nominatim.
+    Vista para obtener sugerencias de dirección con el geocodificador configurado (#47).
     """
     permission_classes = [AllowAny]
-    throttle_scope = 'direcciones'  # cada petición llama a Nominatim
+    throttle_scope = 'direcciones'  # cada petición llama al proveedor
 
     @action(detail=False, methods=['get'])
     def search(self, request):
@@ -477,7 +491,11 @@ class AddressSuggestionView(viewsets.ViewSet):
         if not query:
             return Response({"error": "Parámetro 'query' es requerido."}, status=status.HTTP_400_BAD_REQUEST)
 
-        geolocator = Nominatim(user_agent="deporteca-app")
+        geolocator = crear_geocodificador()
+        error_generico = Response(
+            {"error": "No se pudieron obtener sugerencias de dirección. Inténtalo de nuevo más tarde."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
         try:
             # Limitar a 5 resultados para eficiencia y relevancia
             locations = geolocator.geocode(query, exactly_one=False, limit=5, timeout=5)
@@ -493,13 +511,14 @@ class AddressSuggestionView(viewsets.ViewSet):
                 return Response(suggestions)
             else:
                 return Response([]) # Devolver una lista vacía si no hay resultados
+        except GeopyError as e:
+            # Solo el tipo: el texto de geopy puede llevar la URL, con la dirección buscada y la clave.
+            logger.error("Error del proveedor de direcciones (%s)", type(e).__name__)
+            return error_generico
         except Exception:
             # El detalle va al log del servidor, nunca al cliente (#11).
             logger.exception("Error al obtener sugerencias de dirección")
-            return Response(
-                {"error": "No se pudieron obtener sugerencias de dirección. Inténtalo de nuevo más tarde."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return error_generico
 
 class TipoEventoViewSet(viewsets.ReadOnlyModelViewSet):
     """
@@ -638,7 +657,7 @@ class RankingView(APIView):
             return filas[:self.LIMITE]
 
         # Lo que se mira: visitas y clics (#46) de los lugares publicables que cumplen los filtros.
-        # Los de la oferta, en un solo filter() para que los cumpla una misma oferta (como en #43).
+        # Los de la oferta, en un solo filter() para que los cumpla una misma oferta activa (como en #43).
         lugares = Lugar.objects.publicables()
         if 'provincia' in valores:
             lugares = lugares.filter(provincia_id=valores['provincia'])
@@ -651,7 +670,7 @@ class RankingView(APIView):
         }
         filtros_oferta = {campo: valor for campo, valor in filtros_oferta.items() if valor}
         if filtros_oferta:
-            lugares = lugares.filter(**filtros_oferta)
+            lugares = lugares.filter(ofertas_deportivas__activa=True, **filtros_oferta)
 
         filas = list(
             InteraccionLugar.objects.entre(desde, hasta)

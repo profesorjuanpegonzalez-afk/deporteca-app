@@ -2,6 +2,8 @@
 # La versión inglesa (zensical.en.toml + en/) es un espejo de esta; ver es/documentacion.md.
 site_name = "Deporteca"
 site_description = "Documentación técnica de Deporteca"
+# Dirección en GitHub Pages: sin ella, la página 404 publicada pierde los estilos y los enlaces.
+site_url = "https://profesorjuanpegonzalez-afk.github.io/deporteca-app/"
 docs_dir = "es"
 site_dir = "site"
 
@@ -13,6 +15,7 @@ nav = [
   {"API" = "api.md"},
   {"Puesta en marcha" = "puesta-en-marcha.md"},
   {"Producción y demo" = "produccion.md"},
+  {"Traspaso" = "traspaso.md"},
   {"Problemas conocidos" = "problemas-conocidos.md"},
   {"Sobre esta documentación" = "documentacion.md"}
 ]

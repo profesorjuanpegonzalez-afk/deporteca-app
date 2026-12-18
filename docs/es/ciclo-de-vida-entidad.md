@@ -29,11 +29,12 @@ flowchart TD
 4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`. Aprobar o rechazar el lugar desde su propia ficha también cierra su solicitud de alta (`activated` o `rejected`), para que no siga contando en el aviso de «Solicitudes pendientes».
 5. **Cuota y CIF (verificación).** Con la configuración por defecto, para que el lugar sea visible la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago), poner si quiere la fecha de fin en `suscripcion_hasta` («Cuota pagada hasta») y comprobar que tiene `cif`. El paso 4 **no** activa la cuota: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «la cuota venció el…», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Verificado*, *Visible* y *Qué falta para salir en el mapa*. Con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` este paso no hace falta para salir en el mapa (ver [Activo y verificado](#activo-y-verificado)).
 6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` junto con sus ofertas deportivas y eventos. Las ofertas y los eventos se pueden preparar antes, en cualquier paso: mientras el lugar no es publicable, la API pública no los muestra (ni dentro del lugar ni en `/api/eventos/`).
+7. **Aviso al gestor.** La primera vez que el lugar es visible y tiene un `gestor` con correo, la app le envía un email con el enlace a la ficha y a «Mi espacio» (`lugares/signals.py`). Es uno por lugar: la fecha queda en `aviso_publicacion_enviado` («Aviso de publicación enviado», en el apartado *Gestor* del admin) y no se repite aunque el lugar se oculte y vuelva a salir. Si el correo falla, el lugar se guarda igual, el error queda en el registro y se reintenta la próxima vez que se guarde. Solo se comprueba **al guardar el lugar**: si se hace visible porque cambia `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, o cambia `suscripcion_hasta` sin pasar por el guardado normal (por ejemplo, directamente en la base de datos), el aviso no sale hasta el siguiente guardado.
 
 ## Reglas automáticas al guardar un `Lugar`
 
 - **Geocodificación:** si tiene `direccion` pero no coordenadas, se consultan a Nominatim. Si falla, se guarda igualmente sin coordenadas.
-- **Control de duplicados:** si otra entidad tiene el mismo nombre o el mismo CIF, se marca `requiere_documentacion = True` con el motivo. Así se evita que alguien suplante a otra entidad. El lugar queda oculto hasta que la administración lo resuelva.
+- **Control de duplicados:** si otra entidad tiene el mismo nombre o el mismo CIF, se marca `requiere_documentacion = True` con el motivo. Así se evita que alguien suplante a otra entidad. El lugar queda oculto hasta que la administración lo resuelva: comprueba los documentos y marca **«Documentación revisada»** (`documentacion_revisada`) en la ficha del lugar, en el admin. Desde entonces el duplicado ya no lo bloquea. La marca es de cada lugar: si los dos que coinciden son correctos, hay que marcarla en ambos, porque el que ya estaba publicado también se bloquea la próxima vez que se guarde. Se desmarca sola si cambian el nombre o el CIF (no cuentan las mayúsculas), salvo que se marque en ese mismo guardado. `requiere_documentacion` y `motivo_documentacion` son de solo lectura en el admin y se recalculan en cada guardado, también al activar o aprobar.
 
 ## Activo y verificado
 
@@ -53,7 +54,7 @@ Qué lugares salen en el mapa y la búsqueda lo decide la variable de entorno `D
 | `false` (por defecto) | Solo los activos **y** verificados, con CIF | Un lugar que no paga no aparece |
 | `true` | Todos los activos | Los que no pagan aparecen con su ficha básica, detrás de los verificados |
 
-Para cambiarlo, pon la variable en `deporteca_project/.env` y reinicia la API.
+Para cambiarlo en desarrollo, pon la variable en `deporteca_project/.env` y reinicia la API. Con `compose.demo.yaml`, ponla en `.env.demo` y vuelve a crear la API: reiniciarla no basta (ver [Traspaso](traspaso.md#decisiones-tomadas-por-defecto)).
 
 ## Regla de publicación
 

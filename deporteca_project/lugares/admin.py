@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib import messages
-from django import forms 
+from django import forms
+from allauth.mfa.models import Authenticator
 from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
     TipoEvento, Evento, TipoCompeticion, TipoServicioOferta, SearchLog, Contacto, Sugerencia,
@@ -73,15 +74,16 @@ class LugarAdmin(admin.ModelAdmin):
     )
     search_fields = ('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
-    readonly_fields = ('que_falta',)
+    # La documentación pendiente la calcula Lugar.save(); el personal la resuelve con «Documentación revisada».
+    readonly_fields = ('que_falta', 'requiere_documentacion', 'motivo_documentacion', 'aviso_publicacion_enviado')
     autocomplete_fields = ('gestor',)
     
     fieldsets = (
         (None, {
-            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion', 'motivo_documentacion', 'descripcion', 'direccion', 'latitud', 'longitud')
+            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion', 'motivo_documentacion', 'documentacion_revisada', 'descripcion', 'direccion', 'latitud', 'longitud')
         }),
         ('Gestor', {
-            'fields': ('gestor',),
+            'fields': ('gestor', 'aviso_publicacion_enviado'),
             'description': 'Cuenta que puede editar la ficha y las ofertas desde «Mi espacio».',
         }),
         ('Ubicación', {
@@ -263,6 +265,26 @@ class InteraccionLugarAdmin(admin.ModelAdmin):
     list_select_related = ('lugar',)
 
     # Son contadores que suma la web: se consultan y se pueden borrar, no se crean ni se editan a mano.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+admin.site.unregister(Authenticator)
+
+
+@admin.register(Authenticator)
+class DobleFactorAdmin(admin.ModelAdmin):
+    """Doble factor de cada cuenta (#68). Sustituye a la página de allauth, que enseña los secretos.
+
+    Borrar las filas de una persona le restablece el 2FA: lo activará de nuevo al entrar.
+    """
+    list_display = ('user', 'type', 'created_at', 'last_used_at')
+    list_filter = ('type',)
+    exclude = ('data',)
+
     def has_add_permission(self, request):
         return False
 
