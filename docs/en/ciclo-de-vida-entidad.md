@@ -36,7 +36,7 @@ flowchart TD
 ## Automatic rules when saving a `Lugar`
 
 - **Geocoding:** if it has a `direccion` but no coordinates, Nominatim is queried. If that fails, the venue is still saved without coordinates.
-- **Duplicate check:** if another organisation has the same name or the same CIF, `requiere_documentacion = True` is set with the reason. This prevents someone impersonating another organisation. The venue stays hidden until an administrator resolves it.
+- **Duplicate check:** if another organisation has the same name or the same CIF, `requiere_documentacion = True` is set with the reason. This prevents someone impersonating another organisation. The venue stays hidden until an administrator resolves it: they check the documents and tick **«Documentación revisada»** (documentation reviewed, `documentacion_revisada`) on the venue's page in the admin. From then on the duplicate no longer blocks it. The tick belongs to each venue: if both matching venues are legitimate, tick it on both, because the one that was already published also gets blocked the next time it's saved. It's cleared automatically if the name or CIF changes (upper/lower case doesn't count), unless it's ticked in that same save. `requiere_documentacion` and `motivo_documentacion` are read-only in the admin and are recalculated on every save, including when activating or approving.
 
 ## Active and verified
 
