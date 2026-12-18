@@ -157,6 +157,36 @@ Convertir una dirección en un punto del mapa lo hace siempre el backend, nunca 
 - Después de cambiar las variables, vuelve a crear el contenedor de la API (`up -d api`) y busca una dirección en el alta de un lugar.
 - `compose.demo.yaml` todavía no pasa estas variables a la API: al elegir proveedor, añádelas en `environment` del servicio `api`.
 
+## Correo
+
+La app envía dos tipos de correo: el **aviso al personal** de cada alta y mensaje de contacto, y los **códigos de las cuentas** de los gestores (confirmar el correo, cambiar la contraseña). Sin configurar nada se imprimen en la consola (`docker logs`) y no le llegan a nadie: sin correo real, los gestores no pueden terminar el registro (#51).
+
+Hace falta una cuenta SMTP (la del proveedor del dominio o un servicio de envío). En el entorno del backend:
+
+```ini
+EMAIL_HOST=smtp.tu-proveedor.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=true
+EMAIL_HOST_USER=usuario
+EMAIL_HOST_PASSWORD=contraseña
+DEFAULT_FROM_EMAIL=Deporteca <avisos@tu-dominio.es>
+ENTITY_REQUEST_NOTIFICATION_EMAILS=persona1@tu-dominio.es,persona2@tu-dominio.es
+DJANGO_FRONTEND_URL=https://tu-dominio.es
+```
+
+- Si el proveedor usa el puerto 465, pon `EMAIL_PORT=465`, `EMAIL_USE_TLS=false` y `EMAIL_USE_SSL=true`.
+- Si tu `.env` viene de una versión anterior, borra la línea `DJANGO_EMAIL_BACKEND=…console…`: manda sobre `EMAIL_HOST` y los correos seguirían en la consola.
+- El remitente tiene que ser una dirección que el proveedor permita. Para que los correos no acaben en spam, añade al DNS del dominio los registros SPF y DKIM que indique el proveedor, y uno DMARC.
+- `compose.demo.yaml` todavía no pasa estas variables a la API: añádelas en `environment` del servicio `api`, con los valores en `.env.demo`.
+
+Para probarlo, vuelve a crear el contenedor de la API (`up -d api`) y, dentro de él:
+
+```bash
+python manage.py sendtestemail tu-correo@example.org
+```
+
+Si algo está mal (contraseña, puerto, remitente), el error sale ahí mismo. Después registra un lugar de prueba y comprueba que llegan el código al gestor y el aviso al personal. Si falla el aviso de un alta, el alta se guarda igual, aparece en el admin y el error queda en `docker logs`.
+
 ## Comprobar que funciona
 
 - `https://<dominio>/api/salud/` devuelve `{"estado": "ok"}`.

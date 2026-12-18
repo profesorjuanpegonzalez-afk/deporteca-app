@@ -144,7 +144,7 @@ Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 - **Códigos, no enlaces**: los correos de confirmación y de contraseña llevan un código de 8 caracteres (por ejemplo `HTSV-LMDM`) que se escribe en la web.
 - **Límites**: tras 5 inicios de sesión fallidos con el mismo correo en 5 minutos (o 10 por minuto desde la misma IP), la respuesta es `too_many_login_attempts`. También hay límites para registros y para pedir códigos.
 - **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
-- Los correos salen con `DJANGO_EMAIL_BACKEND` (por defecto, en la consola) y enlazan a `DJANGO_FRONTEND_URL`.
+- Los correos salen por SMTP si está puesta `EMAIL_HOST` (si no, en la consola; ver [Correo](produccion.md#correo)) y enlazan a `DJANGO_FRONTEND_URL`.
 
 ## Alta de un lugar con cuenta (`/api/altas/`)
 

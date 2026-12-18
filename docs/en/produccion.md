@@ -157,6 +157,36 @@ Turning an address into a point on the map is always done by the backend, never 
 - After changing the variables, recreate the API container (`up -d api`) and search for an address in the venue sign-up.
 - `compose.demo.yaml` doesn't pass these variables to the API yet: once a provider is chosen, add them under `environment` in the `api` service.
 
+## Email
+
+The app sends two kinds of email: the **notice to staff** for each sign-up and contact message, and the **account codes** for managers (confirming the email, changing the password). With nothing configured they are printed to the console (`docker logs`) and reach nobody: without real email, managers can't finish signing up (#51).
+
+You need an SMTP account (from the domain provider or a sending service). In the backend environment:
+
+```ini
+EMAIL_HOST=smtp.your-provider.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=true
+EMAIL_HOST_USER=username
+EMAIL_HOST_PASSWORD=password
+DEFAULT_FROM_EMAIL=Deporteca <avisos@your-domain.es>
+ENTITY_REQUEST_NOTIFICATION_EMAILS=person1@your-domain.es,person2@your-domain.es
+DJANGO_FRONTEND_URL=https://your-domain.es
+```
+
+- If the provider uses port 465, set `EMAIL_PORT=465`, `EMAIL_USE_TLS=false` and `EMAIL_USE_SSL=true`.
+- If your `.env` comes from an earlier version, delete the `DJANGO_EMAIL_BACKEND=…console…` line: it takes precedence over `EMAIL_HOST`, so emails would stay in the console.
+- The sender must be an address the provider allows. To keep emails out of spam, add the SPF and DKIM records the provider gives you to the domain's DNS, plus a DMARC one.
+- `compose.demo.yaml` doesn't pass these variables to the API yet: add them under `environment` in the `api` service, with the values in `.env.demo`.
+
+To test it, recreate the API container (`up -d api`) and, inside it:
+
+```bash
+python manage.py sendtestemail your-email@example.org
+```
+
+If something is wrong (password, port, sender), the error shows right there. Then register a test venue and check that the manager gets the code and staff get the notice. If the notice for a sign-up fails, the sign-up is still saved, it shows in the admin and the error is in `docker logs`.
+
 ## Checking it works
 
 - `https://<domain>/api/salud/` returns `{"estado": "ok"}`.
