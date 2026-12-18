@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import appLogo from './assets/logo.png';
 import { useSesion } from './cuenta/sesion';
 
-// Entradas del menú superior (#24). Las páginas se añaden en src/pages/ y en las rutas de App.js.
+// Entradas del menú superior (#24). Las páginas se añaden en src/pages/ y en las rutas de App.jsx.
 const ENTRADAS = [
     { to: '/', label: 'Inicio' },
     { to: '/ranking', label: 'Ranking' },

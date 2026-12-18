@@ -32,13 +32,18 @@ updates:
       frontend-menores:
         update-types: [minor, patch]
     ignore:
-      # React 19 y Tailwind 4 no funcionan con Create React App: van con el paso a Vite (#80).
-      # react y react-dom siempre en la misma versión.
+      # React 18 y Tailwind 3 se quedan hasta después del piloto: cambiar de versión mayor obliga a
+      # revisar toda la web. react y react-dom siempre en la misma versión.
       - dependency-name: react
         update-types: [version-update:semver-major]
       - dependency-name: react-dom
         update-types: [version-update:semver-major]
       - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
+      # ESLint 10: eslint-plugin-react, -jsx-a11y y -import todavía piden ESLint 9 como máximo.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
         update-types: [version-update:semver-major]
 
   - package-ecosystem: docker

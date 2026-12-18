@@ -6,7 +6,7 @@ Deporteca es un buscador de servicios deportivos en España: clubes, asociacione
 
 | Carpeta | Qué es | Tecnología |
 |---|---|---|
-| `deporteca_frontend/` | Aplicación web: buscador público y «Mi espacio» para los gestores de lugares | React 18 (Create React App), Tailwind CSS, Leaflet |
+| `deporteca_frontend/` | Aplicación web: buscador público y «Mi espacio» para los gestores de lugares | React 18 (Vite), Tailwind CSS, Leaflet |
 | `deporteca_project/` | API, base de datos y panel de administración (`/admin/`) | Django 5.2, Django REST Framework, django-filter, PostgreSQL |
 | `docs/` | Esta documentación | Zensical |
 

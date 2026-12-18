@@ -3,12 +3,12 @@
 Buscador de servicios deportivos (clubes, gimnasios, piscinas, centros deportivos) con mapa y filtros.
 
 - `deporteca_project/` — backend Django + Django REST Framework + PostgreSQL
-- `deporteca_frontend/` — frontend React (Create React App) + Tailwind + Leaflet
+- `deporteca_frontend/` — frontend React (Vite) + Tailwind + Leaflet
 
 ## Requisitos
 
 - Python 3.12+
-- Node.js 18+
+- Node.js 22.12+
 - PostgreSQL con una base de datos `deporteca`. Con Docker:
   `docker run -d --name deporteca-pg -e POSTGRES_DB=deporteca -e POSTGRES_PASSWORD=<contraseña> -p 127.0.0.1:5432:5432 postgres:15`
 

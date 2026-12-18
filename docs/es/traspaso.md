@@ -110,4 +110,4 @@ Si usas el túnel de Cloudflare, añade `--profile tunel` antes de `up`. Los cam
 
 ## Para después del piloto
 
-Está en el milestone [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13): app instalable, eventos destacados, reclamar un perfil y pagar la cuota, valoraciones y cambio de Create React App a Vite. Los detalles técnicos pendientes están en [Problemas conocidos](problemas-conocidos.md).
+Está en el milestone [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13): app instalable, eventos destacados, reclamar un perfil y pagar la cuota, y valoraciones. Los detalles técnicos pendientes están en [Problemas conocidos](problemas-conocidos.md).

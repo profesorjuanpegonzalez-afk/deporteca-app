@@ -113,4 +113,4 @@ If you use the Cloudflare tunnel, add `--profile tunel` before `up`. Database ch
 
 ## After the pilot
 
-This is in the [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13) milestone: installable app, featured events, claiming a profile and paying the fee, reviews, and moving from Create React App to Vite. Pending technical details are in [Known issues](problemas-conocidos.md).
+This is in the [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13) milestone: installable app, featured events, claiming a profile and paying the fee, and reviews. Pending technical details are in [Known issues](problemas-conocidos.md).

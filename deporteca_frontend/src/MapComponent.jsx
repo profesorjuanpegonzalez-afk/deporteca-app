@@ -6,9 +6,7 @@ import { registrarInteraccion } from './interacciones';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix for default icon issues with Webpack/React.
-// This is a common workaround to ensure Leaflet icons load correctly
-// in a React environment.
+// Leaflet busca sus iconos por defecto junto a su CSS, y al compilar cambian de sitio.
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
     iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
@@ -18,8 +16,8 @@ L.Icon.Default.mergeOptions({
 
 // Teselas del mapa: OpenStreetMap por defecto. Para usar otro proveedor
 // (por ejemplo, con clave en producción) define las variables en .env.
-const MAP_TILE_URL = process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const MAP_TILE_ATTRIBUTION = process.env.REACT_APP_MAP_TILE_ATTRIBUTION
+const MAP_TILE_URL = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const MAP_TILE_ATTRIBUTION = import.meta.env.VITE_MAP_TILE_ATTRIBUTION
     || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 // Los marcadores se construyen como HTML: todo dato del lugar se escapa antes de insertarlo,

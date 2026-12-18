@@ -51,7 +51,7 @@ function PlaceAutocomplete({ value = '', onChange, placeholder = 'Dirección (so
   };
 
   // Sin clave de Google: campo de texto normal (el backend busca la dirección con Nominatim).
-  if (!process.env.REACT_APP_GOOGLE_MAPS_API_KEY) {
+  if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) {
     return (
       <input
         type="text"
@@ -71,7 +71,7 @@ function PlaceAutocomplete({ value = '', onChange, placeholder = 'Dirección (so
   return (
     <div>
       <GooglePlacesAutocomplete
-        apiKey={process.env.REACT_APP_GOOGLE_MAPS_API_KEY}
+        apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
         selectProps={{
           value: inputValue ? { label: inputValue, value: inputValue } : null,
           onChange: handleSelect,
