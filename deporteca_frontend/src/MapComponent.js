@@ -53,6 +53,10 @@ function MapComponent({
     origenEsMiUbicacion = false,
     origenTexto = '',
     radioKm = '',
+    // En móvil la columna de resultados no tiene alto propio (el mapa quedaba a 0 px): 70vh.
+    // Dentro de una caja con alto fijo (la ficha), pasar 'h-full': si el mapa es más alto que
+    // la caja, su centro, donde está el marcador, queda recortado (#53).
+    alto = 'h-[70vh] lg:h-full lg:min-h-[70vh]',
 }) {
 
     // Función para obtener el logo igual que en la vista lista
@@ -157,7 +161,12 @@ function MapComponent({
                     if (enlaceRuta && typeof openPlaceDetail === 'function') {
                         enlaceRuta.addEventListener('click', () => registrarInteraccion(lugar.id, 'como_llegar'));
                     }
-                    popupRef.current = L.popup({ closeOnClick: false, autoClose: false })
+                    popupRef.current = L.popup({
+                        closeOnClick: false,
+                        autoClose: false,
+                        maxWidth: 200,  // que quepa en el mapa de un móvil de 320 px (#53)
+                        autoPanPaddingTopLeft: [10, 60],  // sin quedar bajo «Centrar en…»
+                    })
                         .setLatLng([lugar.latitud, lugar.longitud])
                         .setContent(contenido)
                         .openOn(mapRef.current);
@@ -214,15 +223,14 @@ function MapComponent({
 
     const lugaresConCoordenadas = lugares.filter(l => l.latitud && l.longitud);
     return (
-        // En móvil la columna no tiene alto propio (el mapa quedaba a 0 px): alto fijo de 70vh.
         // `isolate`: las capas de Leaflet (z-index 400-1000) no tapan el menú fijo ni el botón de vista.
-        <div className="relative isolate w-full h-[70vh] lg:h-full lg:min-h-[70vh]">
+        <div className={`relative isolate w-full ${alto}`}>
             <div id="map-container" style={{ height: '100%', width: '100%' }}></div>
             {origen && (
                 <button
                     type="button"
                     onClick={centrarEnOrigen}
-                    className="absolute top-3 right-3 bg-white text-blue-700 font-semibold text-sm px-3 py-2 rounded-xl shadow-md border border-blue-600 hover:bg-blue-50"
+                    className="absolute top-3 right-3 bg-white text-blue-700 font-semibold text-sm px-3 py-2.5 rounded-xl shadow-md border border-blue-600 hover:bg-blue-50"
                     style={{ zIndex: 1000 }}
                 >
                     <span aria-hidden="true">◎ </span>

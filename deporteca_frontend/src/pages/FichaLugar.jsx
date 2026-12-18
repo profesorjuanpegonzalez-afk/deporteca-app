@@ -35,7 +35,7 @@ function Dato({ etiqueta, children }) {
     return (
         <div className="flex flex-col sm:flex-row sm:gap-2">
             <dt className="font-semibold text-gray-700 sm:w-28 shrink-0">{etiqueta}</dt>
-            <dd className="text-gray-900 break-words">{children}</dd>
+            <dd className="min-w-0 text-gray-900 break-words">{children}</dd>
         </div>
     );
 }
@@ -121,7 +121,7 @@ function FichaLugar() {
                         ? 'Puede que el enlace no sea correcto o que el lugar ya no esté publicado.'
                         : 'Inténtalo de nuevo en unos minutos.'}
                 </p>
-                <Link to="/" className="text-blue-700 font-semibold hover:underline">Ir al inicio</Link>
+                <Link to="/" className="py-2 text-blue-700 font-semibold hover:underline">Ir al inicio</Link>
             </div>
         );
     }
@@ -131,12 +131,11 @@ function FichaLugar() {
 
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
-            <div className="flex items-center justify-between gap-2">
-                <button type="button" onClick={volver} className="text-blue-700 font-semibold hover:underline">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={volver} className="py-2 text-blue-700 font-semibold hover:underline whitespace-nowrap">
                     ← Volver
                 </button>
-                <div className="flex items-center gap-2">
-                    {aviso && <span className="text-sm text-gray-600 break-all">{aviso}</span>}
+                <div className="flex items-center gap-2 whitespace-nowrap">
                     {comoLlegar && (
                         <a
                             href={comoLlegar}
@@ -152,6 +151,7 @@ function FichaLugar() {
                         Compartir
                     </button>
                 </div>
+                {aviso && <p role="status" className="w-full text-right text-sm text-gray-600 break-all">{aviso}</p>}
             </div>
 
             <FichaContenido lugar={lugar} onContacto={contarClic} />
@@ -226,7 +226,8 @@ export function FichaContenido({ lugar, onContacto }) {
                     className="h-28 w-28 rounded-full object-cover border border-gray-200 shrink-0"
                     onError={(e) => { e.target.onerror = null; e.target.src = appLogo; }}
                 />
-                <div className="flex flex-col gap-2 text-center sm:text-left">
+                {/* Nombres y enlaces largos se parten en vez de ensanchar la página (#53) */}
+                <div className="flex flex-col gap-2 w-full min-w-0 break-words text-center sm:text-left">
                     <h1 className="text-2xl md:text-3xl font-bold text-blue-900">{lugar.nombre}</h1>
                     {verificado && <div><SelloVerificado /></div>}
                     <p className="text-gray-600">
@@ -264,7 +265,7 @@ export function FichaContenido({ lugar, onContacto }) {
             {tieneCoordenadas && (
                 <section className="bg-white rounded-3xl shadow-xl overflow-hidden">
                     <div className="h-72">
-                        <MapComponent lugares={[lugar]} selectedPlace={lugar} />
+                        <MapComponent lugares={[lugar]} selectedPlace={lugar} alto="h-full" />
                     </div>
                 </section>
             )}
@@ -294,7 +295,7 @@ export function FichaContenido({ lugar, onContacto }) {
                     <h2 className="text-lg font-bold text-blue-900 mb-3">Eventos</h2>
                     <ul className="flex flex-col gap-3">
                         {eventos.map((evento) => (
-                            <li key={evento.id} className="border border-gray-100 rounded-xl p-3">
+                            <li key={evento.id} className="border border-gray-100 rounded-xl p-3 break-words">
                                 <p className="font-semibold text-gray-900">{evento.titulo}</p>
                                 <p className="text-sm text-gray-600">
                                     {[evento.tipo_evento?.nombre, formatoFecha(evento.fecha_inicio),

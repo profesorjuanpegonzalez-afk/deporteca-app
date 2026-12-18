@@ -46,6 +46,37 @@ code {
   color: #333;
 }
 
+/* En pantallas táctiles, controles del mapa fáciles de pulsar con el dedo (#53).
+   leaflet.css se carga después: .leaflet-container da más peso a la regla del zoom. */
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+}
+
+.leaflet-touch .leaflet-popup-content a {
+  display: inline-block;
+  padding: 0.75rem 0;
+}
+
+.leaflet-touch .leaflet-popup-content a + br {
+  display: none;
+}
+
+.leaflet-touch .leaflet-popup-content a + br + a {
+  margin-left: 1rem;
+}
+
+.leaflet-touch .leaflet-popup a.leaflet-popup-close-button {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+}
+
+.leaflet-touch .leaflet-popup-content {
+  margin-right: 40px;
+}
+
 /* Estilos para los modales */
 .fixed.inset-0 {
     z-index: 50; /* Tailwind z-50 */

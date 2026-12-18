@@ -45,7 +45,7 @@ function ListaConBarras({ filas, nombre, total, unidad }) {
             {filas.map((fila, i) => (
                 <li key={nombre(fila)} className="flex flex-col gap-1">
                     <div className="flex justify-between gap-3">
-                        <span className="font-semibold text-gray-800">
+                        <span className="min-w-0 break-words font-semibold text-gray-800">
                             <span className="text-gray-500 mr-2">{i + 1}.</span>{nombre(fila)}
                         </span>
                         <span className="text-gray-700 whitespace-nowrap">{numero(total(fila))} {unidad(total(fila))}</span>
@@ -133,13 +133,13 @@ function Ranking({ catalogos }) {
         const busquedas = (n) => (n === 1 ? 'búsqueda' : 'búsquedas');
         cuerpo = (
             <div className="grid gap-6 lg:grid-cols-3" aria-live="polite">
-                <div className="lg:col-span-2">
+                <div className="min-w-0 lg:col-span-2">
                     <Tarjeta titulo="Lugares más vistos">
                         <p className="text-sm text-gray-600">Ordenados por visitas a su ficha; los clics son en teléfono, correo, web, redes y «Cómo llegar».</p>
                         <LugaresMasVistos lugares={datos.lugares_mas_vistos} />
                     </Tarjeta>
                 </div>
-                <div className="flex flex-col gap-6">
+                <div className="min-w-0 flex flex-col gap-6">
                     <Tarjeta titulo="Deportes más buscados">
                         {datos.deportes_mas_buscados.length === 0 ? (
                             <Vacio>Todavía no hay búsquedas por deporte con estos filtros.</Vacio>
@@ -185,7 +185,7 @@ function Ranking({ catalogos }) {
                         <label key={filtro.parametro} className="flex flex-col gap-1 text-sm font-semibold text-gray-700">
                             {filtro.etiqueta}
                             <select
-                                className={`${claseCampo} font-normal`}
+                                className={`${claseCampo} text-base font-normal`}
                                 value={parametros.get(filtro.parametro) || ''}
                                 onChange={(e) => cambiar(filtro.parametro, e.target.value)}
                             >
@@ -199,7 +199,7 @@ function Ranking({ catalogos }) {
                     <label className="flex flex-col gap-1 text-sm font-semibold text-gray-700">
                         Periodo
                         <select
-                            className={`${claseCampo} font-normal`}
+                            className={`${claseCampo} text-base font-normal`}
                             value={parametros.get('dias') || PERIODO_POR_DEFECTO}
                             onChange={(e) => cambiar('dias', e.target.value === PERIODO_POR_DEFECTO ? '' : e.target.value)}
                         >
@@ -209,7 +209,7 @@ function Ranking({ catalogos }) {
                     {hayFiltros && (
                         <button
                             type="button"
-                            className="sm:col-span-2 lg:col-span-6 justify-self-start font-semibold text-blue-700 hover:underline"
+                            className="sm:col-span-2 lg:col-span-6 justify-self-start py-2 font-semibold text-blue-700 hover:underline"
                             onClick={() => {
                                 const nuevos = new URLSearchParams();
                                 if (parametros.get('dias')) nuevos.set('dias', parametros.get('dias'));

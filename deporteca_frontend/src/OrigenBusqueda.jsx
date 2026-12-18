@@ -88,7 +88,7 @@ function OrigenBusqueda({
                     Ordenado por distancia.{' '}
                     <button
                         type="button"
-                        className="underline text-blue-700"
+                        className="underline text-blue-700 text-sm px-2 py-3 -my-3"
                         onClick={() => {
                             setEstado({ cargando: false, error: '' });
                             setOrigen({ coords: null, texto: '' });

@@ -24,7 +24,7 @@ function TarjetaArticulo({ articulo }) {
                     {articulo.titulo.charAt(0).toUpperCase()}
                 </div>
             )}
-            <div className="p-4 flex flex-col gap-2 flex-1">
+            <div className="p-4 flex flex-col gap-2 flex-1 break-words">
                 <p className="text-sm text-gray-500">
                     <time dateTime={articulo.fecha}>{fechaArticulo(articulo.fecha)}</time>
                     {externo && <span> · Enlace externo</span>}
