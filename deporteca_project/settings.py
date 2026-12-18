@@ -259,6 +259,14 @@ ENTITY_REQUEST_NOTIFICATION_EMAILS = env_list('ENTITY_REQUEST_NOTIFICATION_EMAIL
 # los activos y los verificados van primero.
 DEPORTECA_MOSTRAR_NO_VERIFICADOS = env_bool('DEPORTECA_MOSTRAR_NO_VERIFICADOS')
 
+# Búsqueda de direcciones (#47): Nominatim público por defecto, o cualquier servicio con la
+# misma API (URL sin el /search final). Ver lugares/geocodificacion.py. Vacías = por defecto.
+DEPORTECA_GEOCODER_URL = os.getenv('DEPORTECA_GEOCODER_URL') or 'https://nominatim.openstreetmap.org'
+if not DEPORTECA_GEOCODER_URL.startswith(('https://', 'http://')):
+    raise ImproperlyConfigured('DEPORTECA_GEOCODER_URL tiene que empezar por https:// o http://.')
+DEPORTECA_GEOCODER_USER_AGENT = os.getenv('DEPORTECA_GEOCODER_USER_AGENT') or 'deporteca-app'
+DEPORTECA_GEOCODER_API_KEY = os.getenv('DEPORTECA_GEOCODER_API_KEY', '')
+
 
 # Cuentas (#71): django-allauth en modo API («headless»), en /api/auth/.
 # El personal sigue entrando en /admin/ con su usuario; los gestores usan su correo.

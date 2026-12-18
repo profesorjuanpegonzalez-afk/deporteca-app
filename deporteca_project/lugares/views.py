@@ -10,9 +10,10 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count
-from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.distance import geodesic # pyright: ignore[reportMissingImports]
+from geopy.exc import GeopyError # pyright: ignore[reportMissingImports]
 
+from .geocodificacion import crear_geocodificador
 from .models import (
     Lugar, Deporte, Sexo, CategoriaEdad,
     ComunidadAutonoma, Provincia,
@@ -466,10 +467,10 @@ class ProvinciaViewSet(viewsets.ReadOnlyModelViewSet):
 
 class AddressSuggestionView(viewsets.ViewSet):
     """
-    Vista para obtener sugerencias de dirección utilizando Nominatim.
+    Vista para obtener sugerencias de dirección con el geocodificador configurado (#47).
     """
     permission_classes = [AllowAny]
-    throttle_scope = 'direcciones'  # cada petición llama a Nominatim
+    throttle_scope = 'direcciones'  # cada petición llama al proveedor
 
     @action(detail=False, methods=['get'])
     def search(self, request):
@@ -477,7 +478,11 @@ class AddressSuggestionView(viewsets.ViewSet):
         if not query:
             return Response({"error": "Parámetro 'query' es requerido."}, status=status.HTTP_400_BAD_REQUEST)
 
-        geolocator = Nominatim(user_agent="deporteca-app")
+        geolocator = crear_geocodificador()
+        error_generico = Response(
+            {"error": "No se pudieron obtener sugerencias de dirección. Inténtalo de nuevo más tarde."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
         try:
             # Limitar a 5 resultados para eficiencia y relevancia
             locations = geolocator.geocode(query, exactly_one=False, limit=5, timeout=5)
@@ -493,13 +498,14 @@ class AddressSuggestionView(viewsets.ViewSet):
                 return Response(suggestions)
             else:
                 return Response([]) # Devolver una lista vacía si no hay resultados
+        except GeopyError as e:
+            # Solo el tipo: el texto de geopy puede llevar la URL, con la dirección buscada y la clave.
+            logger.error("Error del proveedor de direcciones (%s)", type(e).__name__)
+            return error_generico
         except Exception:
             # El detalle va al log del servidor, nunca al cliente (#11).
             logger.exception("Error al obtener sugerencias de dirección")
-            return Response(
-                {"error": "No se pudieron obtener sugerencias de dirección. Inténtalo de nuevo más tarde."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return error_generico
 
 class TipoEventoViewSet(viewsets.ReadOnlyModelViewSet):
     """

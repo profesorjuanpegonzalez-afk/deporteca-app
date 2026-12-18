@@ -1,13 +1,15 @@
 import datetime
 import time
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import status
-from geopy.exc import GeocoderServiceError
+from geopy.adapters import AdapterHTTPError
+from geopy.exc import GeocoderServiceError, GeocoderUnavailable
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -167,14 +169,14 @@ class FiltroRadioLogTests(APITestCase):
         return salida
 
     def test_error_de_geocodificacion(self):
-        with mock.patch('lugares.filters.Nominatim') as nominatim:
-            nominatim.return_value.geocode.side_effect = GeocoderServiceError(f'fallo con {self.DIRECCION}')
+        with mock.patch('lugares.filters.crear_geocodificador') as crear:
+            crear.return_value.geocode.side_effect =GeocoderServiceError(f'fallo con {self.DIRECCION}')
             salida = self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
         self.assertIn('GeocoderServiceError', salida)
 
     def test_direccion_no_encontrada(self):
-        with mock.patch('lugares.filters.Nominatim') as nominatim:
-            nominatim.return_value.geocode.return_value = None
+        with mock.patch('lugares.filters.crear_geocodificador') as crear:
+            crear.return_value.geocode.return_value = None
             self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
 
     def test_coordenadas_no_validas(self):
@@ -241,12 +243,95 @@ class ErroresSinDetalleInternoTests(APITestCase):
     """Los errores no devuelven el texto interno de la excepción (#11)."""
 
     def test_sugerencias_direccion_error_generico(self):
-        with mock.patch('lugares.views.Nominatim') as nominatim, self.assertLogs('lugares.views', level='ERROR') as logs:
-            nominatim.return_value.geocode.side_effect = RuntimeError('detalle-interno-secreto')
+        with mock.patch('lugares.views.crear_geocodificador') as crear, self.assertLogs('lugares.views', level='ERROR') as logs:
+            crear.return_value.geocode.side_effect = RuntimeError('detalle-interno-secreto')
             respuesta = self.client.get('/api/address-suggestions/search/', {'query': 'Madrid'})
         self.assertEqual(respuesta.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertNotIn('detalle-interno-secreto', respuesta.content.decode())
         self.assertIn('detalle-interno-secreto', '\n'.join(logs.output))
+
+
+class GeocodificadorConfigurableTests(APITestCase):
+    """El proveedor de direcciones se elige con DEPORTECA_GEOCODER_* (#47). Sin salir a internet."""
+
+    RESULTADO = [{'lat': '40.4168', 'lon': '-3.7038', 'display_name': 'Puerta del Sol, Madrid'}]
+    PROPIO = {
+        'DEPORTECA_GEOCODER_URL': 'https://geo.example.org/v1/',
+        'DEPORTECA_GEOCODER_USER_AGENT': 'deporteca (contacto@example.org)',
+        'DEPORTECA_GEOCODER_API_KEY': 'clave-secreta',
+    }
+
+    def _peticion(self, **respuesta):
+        return mock.patch('geopy.adapters.URLLibAdapter.get_json', **respuesta)
+
+    def _buscar(self):
+        return self.client.get('/api/address-suggestions/search/', {'query': 'Puerta del Sol'})
+
+    def _url_y_cabeceras(self, get_json):
+        url = urlsplit(get_json.call_args.args[0])
+        return f'{url.scheme}://{url.netloc}{url.path}', parse_qs(url.query), get_json.call_args.kwargs['headers']
+
+    @override_settings(
+        DEPORTECA_GEOCODER_URL='https://nominatim.openstreetmap.org',
+        DEPORTECA_GEOCODER_USER_AGENT='deporteca-app', DEPORTECA_GEOCODER_API_KEY='',
+    )
+    def test_nominatim_publico_sin_clave(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            respuesta = self._buscar()
+        self.assertEqual(respuesta.json(), [
+            {'address': 'Puerta del Sol, Madrid', 'latitude': 40.4168, 'longitude': -3.7038},
+        ])
+        url, parametros, cabeceras = self._url_y_cabeceras(get_json)
+        self.assertEqual(url, 'https://nominatim.openstreetmap.org/search')
+        self.assertNotIn('key', parametros)
+        self.assertEqual(cabeceras['User-Agent'], 'deporteca-app')
+
+    @override_settings(**PROPIO)
+    def test_otro_proveedor_con_clave(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            self.assertEqual(self._buscar().status_code, status.HTTP_200_OK)
+        url, parametros, cabeceras = self._url_y_cabeceras(get_json)
+        self.assertEqual(url, 'https://geo.example.org/v1/search')
+        self.assertEqual(parametros['key'], ['clave-secreta'])
+        self.assertEqual(parametros['q'], ['Puerta del Sol'])
+        self.assertEqual(cabeceras['User-Agent'], 'deporteca (contacto@example.org)')
+
+    @override_settings(**PROPIO)
+    def test_el_resto_del_backend_usa_el_mismo_proveedor(self):
+        with self._peticion(return_value=self.RESULTADO) as get_json:
+            lugar = crear_lugar_publicable('Club con dirección', direccion='Puerta del Sol')
+            self.assertTrue(get_json.call_args.args[0].startswith('https://geo.example.org/v1/search?'))
+            get_json.reset_mock()
+            datos = self.client.get('/api/lugares/', {'address_query': 'Puerta del Sol', 'radio_km': '5'}).json()
+        self.assertEqual(float(lugar.latitud), 40.4168)
+        filas = datos['results'] if isinstance(datos, dict) else datos
+        self.assertEqual([fila['distance_from_query_point'] for fila in filas], [0.0])
+        self.assertTrue(get_json.called)
+        for llamada in get_json.call_args_list:
+            self.assertTrue(llamada.args[0].startswith('https://geo.example.org/v1/search?'))
+
+    @override_settings(**PROPIO)
+    def test_404_sin_resultados_es_una_lista_vacia(self):
+        error = AdapterHTTPError('404', status_code=404, headers={}, text='{"error": "Unable to geocode"}')
+        with self._peticion(side_effect=error):
+            respuesta = self._buscar()
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertEqual(respuesta.json(), [])
+
+    @override_settings(**PROPIO)
+    def test_errores_sin_clave_ni_direccion_en_el_log(self):
+        errores = [
+            AdapterHTTPError('404', status_code=404, headers={}, text='Not found'),
+            GeocoderUnavailable('fallo en /v1/search?q=Puerta+del+Sol&key=clave-secreta'),
+        ]
+        for error in errores:
+            with self.subTest(error=type(error).__name__), self._peticion(side_effect=error), \
+                    self.assertLogs('lugares.views', level='ERROR') as logs:
+                respuesta = self._buscar()
+                self.assertEqual(respuesta.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+            salida = '\n'.join(logs.output) + respuesta.content.decode()
+            self.assertNotIn('clave-secreta', salida)
+            self.assertNotIn('Puerta', salida)
 
 
 class DatosDemoTests(APITestCase):
