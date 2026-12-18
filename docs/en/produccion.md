@@ -78,6 +78,66 @@ After **5 wrong passwords** for the same username within 5 minutes (or 10 per mi
 
 `compose.demo.yaml` already sets both.
 
+## Backups
+
+`scripts/copia.sh` saves two files with the same date in `copias/` (#52):
+
+- `deporteca-<date>.dump`: the whole database.
+- `deporteca-<date>.media.tar.gz`: the uploaded images (venue logos).
+
+The scripts run on the server, from the repository folder, with the same `docker compose` options you started the app with. On Windows, use WSL or Git Bash.
+
+```bash
+scripts/copia.sh -p deporteca-demo -f compose.demo.yaml --env-file .env.demo   # production
+scripts/copia.sh                                                               # development
+```
+
+When it finishes it deletes backups older than 14 days, only if the new one succeeded. Change that with `COPIAS_DIAS` (`0` = never delete), and the folder with `COPIAS_DIR`.
+
+!!! warning "Keep them off the server too, and encrypted"
+    If the server is lost, so are the backups on it. They contain personal data and the two-factor keys: don't commit them to the repository or send them by email. Keep `.env.demo` separately: it isn't in the backup and you need it to set the app up again.
+
+### Automatic backup
+
+Once there is a server, schedule it once a day with `cron` (`crontab -e`, as a user allowed to use Docker):
+
+```cron
+30 4 * * * cd /path/to/deporteca-app && scripts/copia.sh -p deporteca-demo -f compose.demo.yaml --env-file .env.demo >> copias/copia.log 2>&1
+```
+
+Create the folder first with `mkdir -p copias`. Then schedule sending `copias/` somewhere else (another server or cloud storage; `restic` and `rclone` encrypt) and check now and then that there is a backup from today. If the hosting already offers database backups, they work as a second copy.
+
+### Rehearsing a restore
+
+A backup that has never been restored can't be trusted. Do this once a month, and always before a big update:
+
+```bash
+scripts/restaurar.sh --probar copias/deporteca-<date>.dump -p deporteca-demo -f compose.demo.yaml --env-file .env.demo
+```
+
+It restores the backup into a separate database, shows how many venues, accounts and requests it holds, and deletes it. It doesn't stop the site or touch the current data.
+
+### Restoring
+
+```bash
+scripts/restaurar.sh copias/deporteca-<date>.dump -p deporteca-demo -f compose.demo.yaml --env-file .env.demo
+```
+
+1. It asks you to type the database name (`deporteca`) to confirm.
+2. It restores the backup into a new database. If that fails, the current data stays as it was.
+3. It stops the API for a moment and swaps one database for the other. When it starts, the API applies any missing migrations.
+4. It brings back the images from the backup. Images uploaded later aren't deleted.
+
+Anything saved after the backup is no longer visible, but it isn't lost: the previous database is kept as `deporteca_anterior_<date>`. Once you have checked the site and the admin, delete it (using the name the script showed):
+
+```bash
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec db dropdb -U deporteca deporteca_anterior_<date>
+```
+
+**On a new server**: copy `.env.demo`, start the app with the steps in [Getting it running](#getting-it-running) (without `seed_demo_lugares`) and restore.
+
+On every pull request, the «Copias de seguridad» check makes a backup, deletes the data and restores it in a test environment.
+
 ## Without Google
 
 Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with Nominatim). The demo works this way.
