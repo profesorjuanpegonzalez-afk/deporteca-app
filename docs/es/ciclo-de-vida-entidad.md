@@ -54,7 +54,7 @@ Qué lugares salen en el mapa y la búsqueda lo decide la variable de entorno `D
 | `false` (por defecto) | Solo los activos **y** verificados, con CIF | Un lugar que no paga no aparece |
 | `true` | Todos los activos | Los que no pagan aparecen con su ficha básica, detrás de los verificados |
 
-Para cambiarlo, pon la variable en `deporteca_project/.env` y reinicia la API.
+Para cambiarlo en desarrollo, pon la variable en `deporteca_project/.env` y reinicia la API. Con `compose.demo.yaml`, ponla en `.env.demo` y vuelve a crear la API: reiniciarla no basta (ver [Traspaso](traspaso.md#decisiones-tomadas-por-defecto)).
 
 ## Regla de publicación
 

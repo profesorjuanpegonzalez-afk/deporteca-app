@@ -16,6 +16,8 @@ A behaviour was chosen in each case so work could go on. All of them can be chan
 | **Does a venue that doesn't pay appear on the map?** | No: only approved venues with a CIF (tax ID) and an up-to-date fee appear | Set `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` and recreate the API | Every approved venue appears. Those that don't pay come last, with a basic profile without phone, email or website. See [Active and verified](ciclo-de-vida-entidad.md#active-and-verified) |
 | **End of the fee** | Ticked by hand in the admin. The «Cuota pagada hasta» date is optional; empty = no expiry | In the admin, on the venue's page | After that date the venue is no longer verified and, with the setting above, no longer appears |
 | **Managers' changes** | Published immediately. Only staff change the name, CIF, type and location | New issue (review first) | With a review, changes would take longer to show |
+| **Repeated name or CIF** | The venue stays hidden until staff see the documents and tick «Documentación revisada» (documentation reviewed) | In the admin, on each venue's page. See [the rules](ciclo-de-vida-entidad.md#automatic-rules-when-saving-a-lugar) | Once ticked, the duplicate no longer hides the venue |
+| **Notice to the manager** | A single email, the first time their venue appears on the site | New issue | Other changes, such as the end of the fee, could be notified too |
 | **«Género» in the ranking** | The audience of the venue's offers (male, female, mixed), never data about the person searching | New issue | — |
 | **«Femenino» or «Masculino» filter** | Exact match: «Mixto» offers are not included | New issue | Including them would show more results |
 | **Ranking order** | Most profile visits and, when tied, most clicks. Last 30 days, no minimum number of visits | New issue (`RankingView` in `lugares/views.py`) | At the beginning, a venue with a single visit may appear |
@@ -80,6 +82,8 @@ This describes what the app does, for whoever writes the texts. It is not legal 
 | Contact person, email, phone, CIF, address and social media | Venue sign-up | Manager and organisation. A verified venue's phone, email and website are published |
 | Filters and text of each search, number of results and date | Every search | Nobody's: no user, IP or browser is stored. The text is free, so it could contain whatever someone types |
 | **Count of visits and clicks** per venue and day | When a venue page is opened or a contact clicked | Nobody's: only venue, type, day and total. The privacy text must mention it |
+
+The email address of a manager's account is used to send them access codes and to tell them, once, that their venue is now on the site.
 
 The server also uses the IP to limit the number of requests, and it may appear in its technical logs.
 

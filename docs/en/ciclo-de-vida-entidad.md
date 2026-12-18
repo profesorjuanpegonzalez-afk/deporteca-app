@@ -57,7 +57,7 @@ Which venues appear on the map and in the search is decided by the `DEPORTECA_MO
 | `false` (default) | Only active **and** verified venues, with a CIF | A venue that doesn't pay doesn't appear |
 | `true` | All active venues | Venues that don't pay appear with their basic profile, after the verified ones |
 
-To change it, set the variable in `deporteca_project/.env` and restart the API.
+To change it in development, set the variable in `deporteca_project/.env` and restart the API. With `compose.demo.yaml`, set it in `.env.demo` and recreate the API: a restart isn't enough (see [Handover](traspaso.md#decisions-taken-by-default)).
 
 ## Publication rule
 
