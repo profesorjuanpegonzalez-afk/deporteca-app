@@ -63,6 +63,9 @@ jobs:
         run: python manage.py check
       - name: Migraciones al día (makemigrations --check)
         run: python manage.py makemigrations --check --dry-run
+      # Con DJANGO_DEBUG=false las páginas del admin necesitan el manifiesto de estáticos.
+      - name: Archivos estáticos (collectstatic)
+        run: python manage.py collectstatic --noinput
       - name: Pruebas
         run: python manage.py test lugares.tests
 

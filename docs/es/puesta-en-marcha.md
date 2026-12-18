@@ -236,7 +236,7 @@ En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Co
 
 | Trabajo | Qué hace |
 |---|---|
-| Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal |
+| Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal y `DJANGO_DEBUG=false` (por eso ejecuta antes `collectstatic`) |
 | Frontend (React) | `npm ci`, `npm run lint` y `npm run build` con `CI=true` (los avisos de ESLint cuentan como errores) |
 | Documentación (ES y EN) | `zensical build` y después `zensical build -f zensical.en.toml` |
 
