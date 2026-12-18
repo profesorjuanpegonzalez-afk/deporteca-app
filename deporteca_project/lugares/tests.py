@@ -778,6 +778,18 @@ class ActivoVerificadoTests(APITestCase):
         self.assertEqual(fila['telefono'], '600111222')
         self.assertIs(fila['verificado'], False)
 
+    def test_gestor_distingue_cuota_vencida(self):
+        # «Mi espacio» muestra «Cuota vencida» cuando la cuota sigue marcada pero ya no está verificado.
+        gestor = get_user_model().objects.create_user('gestora', password='x')
+        Lugar.objects.filter(pk=self.vencido.pk).update(gestor=gestor)
+        self.client.force_authenticate(gestor)
+        detalle = self.client.get(f'/api/mi-lugar/{self.vencido.id}/').json()
+        lista = self.client.get('/api/mi-lugar/').json()
+        self.assertEqual(len(lista), 1)
+        for fila in (detalle, lista[0]):
+            self.assertIs(fila['suscripcion_activa'], True)
+            self.assertIs(fila['verificado'], False)
+
     def test_admin_muestra_columnas_y_campo(self):
         admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
         entrar_como_personal(self.client, admin)
