@@ -14,7 +14,7 @@ function Portada({ tiposLugar = [], deportes = [], onBuscar, onRegistrarse }) {
 
     return (
         <div className="min-h-[calc(100vh-4.5rem)] bg-gray-100 flex flex-col items-center justify-center font-sans p-4">
-            <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md flex flex-col gap-6">
+            <div className="bg-white rounded-2xl shadow-xl p-6 sm:p-8 w-full max-w-md flex flex-col gap-6">
                 <div className="flex flex-col items-center mb-2">
                     <img src={appLogo} alt="Logo" className="h-20 mb-2" />
                     <span className="text-[2.5rem] font-exo font-light text-[#222e3a] tracking-wide" style={{ fontFamily: "'Exo', sans-serif", letterSpacing: '0.04em' }}>

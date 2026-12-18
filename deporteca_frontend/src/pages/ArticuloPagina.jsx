@@ -58,7 +58,7 @@ function ArticuloPagina() {
     };
 
     const volver = (
-        <Link to="/articulos" className="text-blue-700 font-semibold hover:underline">← Todos los artículos</Link>
+        <Link to="/articulos" className="py-2 text-blue-700 font-semibold hover:underline">← Todos los artículos</Link>
     );
 
     if (estado === 'cargando') {
@@ -87,7 +87,7 @@ function ArticuloPagina() {
             <div className="container mx-auto max-w-3xl p-4 flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
                     {volver}
-                    <button type="button" onClick={compartir} className="text-blue-700 font-semibold hover:underline">
+                    <button type="button" onClick={compartir} className="py-2 text-blue-700 font-semibold hover:underline">
                         Compartir
                     </button>
                 </div>
@@ -104,7 +104,7 @@ function ArticuloPagina() {
                                 {externo && <span> · Enlace externo</span>}
                             </p>
                             <h1 className="text-2xl sm:text-3xl font-bold text-blue-900 break-words">{articulo.titulo}</h1>
-                            {articulo.resumen && <p className="text-lg text-gray-700">{articulo.resumen}</p>}
+                            {articulo.resumen && <p className="text-lg text-gray-700 break-words">{articulo.resumen}</p>}
                         </header>
                         {externo ? (
                             <a

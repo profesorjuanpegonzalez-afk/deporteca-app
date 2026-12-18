@@ -7,6 +7,8 @@ export const claseBoton = 'px-4 py-2 rounded-xl bg-blue-700 text-white font-semi
 // index.css pinta .bg-gray-200 de blanco: el secundario usa gray-100 con borde.
 export const claseBotonSecundario = 'px-4 py-2 rounded-xl bg-gray-100 border border-gray-300 text-gray-800 font-semibold hover:bg-gray-200 transition-colors disabled:opacity-60';
 export const claseEnlace = 'text-blue-700 font-semibold hover:underline';
+// Enlace suelto (fuera de una frase): con alto suficiente para pulsarlo con el dedo (#53).
+export const claseEnlaceSuelto = `${claseEnlace} inline-block py-2.5`;
 
 export function useTitulo(titulo) {
     useEffect(() => {
