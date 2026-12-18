@@ -169,20 +169,20 @@ class FiltroRadioLogTests(APITestCase):
     DIRECCION = 'Calle Inventada 123, Madrid'
 
     def _filtrar(self, datos):
-        with self.assertLogs('lugares.filters', level='WARNING') as logs:
+        with self.assertLogs('lugares', level='WARNING') as logs:
             LugarFilter(datos, queryset=Lugar.objects.all()).qs.count()
         salida = '\n'.join(logs.output)
         self.assertNotIn(self.DIRECCION, salida)
         return salida
 
     def test_error_de_geocodificacion(self):
-        with mock.patch('lugares.filters.crear_geocodificador') as crear:
+        with mock.patch('lugares.geocodificacion.crear_geocodificador') as crear:
             crear.return_value.geocode.side_effect =GeocoderServiceError(f'fallo con {self.DIRECCION}')
             salida = self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
         self.assertIn('GeocoderServiceError', salida)
 
     def test_direccion_no_encontrada(self):
-        with mock.patch('lugares.filters.crear_geocodificador') as crear:
+        with mock.patch('lugares.geocodificacion.crear_geocodificador') as crear:
             crear.return_value.geocode.return_value = None
             self._filtrar({'address_query': self.DIRECCION, 'radio_km': '5'})
 
@@ -316,6 +316,37 @@ class GeocodificadorConfigurableTests(APITestCase):
         self.assertTrue(get_json.called)
         for llamada in get_json.call_args_list:
             self.assertTrue(llamada.args[0].startswith('https://geo.example.org/v1/search?'))
+
+    def _listar_por_direccion(self, **parametros):
+        respuesta = self.client.get('/api/lugares/', {'address_query': 'Puerta del Sol', **parametros})
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        datos = respuesta.json()
+        return datos['results'] if isinstance(datos, dict) else datos
+
+    def test_address_query_busca_la_direccion_una_vez_por_peticion(self):
+        for n in range(3):
+            crear_lugar_publicable(f'Club {n}', latitud=40.4168, longitud=-3.7038)
+        crear_lugar_publicable('Club lejano', latitud=41.3874, longitud=2.1686)
+        for parametros, total in [({'radio_km': '5'}, 3), ({}, 4)]:
+            with self.subTest(parametros=parametros), self._peticion(return_value=self.RESULTADO) as get_json:
+                filas = self._listar_por_direccion(**parametros)
+                self.assertEqual(len(filas), total)
+                self.assertTrue(all(fila['distance_from_query_point'] is not None for fila in filas))
+                self.assertEqual(get_json.call_count, 1)
+                # Otra petición vuelve a preguntar: el resultado no se guarda entre peticiones.
+                self._listar_por_direccion(**parametros)
+                self.assertEqual(get_json.call_count, 2)
+
+    def test_address_query_sin_resultado_o_con_error_tampoco_se_repite(self):
+        for n in range(3):
+            crear_lugar_publicable(f'Club {n}', latitud=40.4168, longitud=-3.7038)
+        for caso in [{'return_value': []}, {'side_effect': GeocoderUnavailable('fallo con Puerta del Sol')}]:
+            with self.subTest(caso=caso), self._peticion(**caso) as get_json, \
+                    self.assertLogs('lugares', level='WARNING') as logs:
+                filas = self._listar_por_direccion(radio_km='5')
+                self.assertEqual([fila['distance_from_query_point'] for fila in filas], [None] * 3)
+                self.assertEqual(get_json.call_count, 1)
+                self.assertNotIn('Puerta del Sol', '\n'.join(logs.output))
 
     @override_settings(**PROPIO)
     def test_404_sin_resultados_es_una_lista_vacia(self):

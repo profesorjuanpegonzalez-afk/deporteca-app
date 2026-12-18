@@ -37,7 +37,7 @@ docker compose exec api python manage.py createsuperuser
 | Parar (se conservan los datos) | `docker compose down` |
 | Volver a arrancar | `docker compose up -d` |
 | Tras cambiar `requirements.txt` o `package.json` | `docker compose up -d --build` |
-| Borrar también la base de datos | `docker compose down -v` |
+| Borrar también la base de datos y las imágenes subidas | `docker compose down -v` |
 
 Ajustes propios de tu máquina (otros puertos, una red, un dominio local…) van en `compose.override.yaml`, que git ignora. Docker lo aplica automáticamente.
 
