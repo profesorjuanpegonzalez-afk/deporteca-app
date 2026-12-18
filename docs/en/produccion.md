@@ -17,7 +17,7 @@ On top of that, with `DEBUG=false`:
 - HTTPS-only cookies, redirect to HTTPS and security headers (HSTS, `nosniff`, `X-Frame-Options`).
 - Per-IP rate limits: public forms (entity sign-up, suggestions) **10 per hour**, address suggestions 30 per minute, visits and clicks counted per venue (#46) 60 per minute, everything else 300 per minute. Change them with `DJANGO_THROTTLE_FORMULARIOS`, `DJANGO_THROTTLE_DIRECCIONES`, `DJANGO_THROTTLE_INTERACCIONES` and `DJANGO_THROTTLE_ANON`.
 - Errors are logged to `docker logs` and never shown to visitors.
-- Separate networks: the database has no internet access; only the API goes out (for Nominatim).
+- Separate networks: the database has no internet access; only the API goes out (for [address search](#address-search-geocoding)).
 
 ## Getting it running
 
@@ -140,7 +140,22 @@ On every pull request, the «Copias de seguridad» check makes a backup, deletes
 
 ## Without Google
 
-Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with Nominatim). The demo works this way.
+Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with the provider from the next section). The demo works this way.
+
+## Address search (geocoding)
+
+Turning an address into a point on the map is always done by the backend, never the browser (except Google's autocomplete, if there is a key). By default it uses OpenStreetMap's **public Nominatim** (#47), free and with no key, but its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) limits the whole app to one request per second and forbids autocomplete. Our form only searches when a button is pressed, so it's fine for the demo and testing; real use needs another option:
+
+| Option | Cost | What to put in the backend `.env` |
+|---|---|---|
+| Public Nominatim | Free, with the limits above | `DEPORTECA_GEOCODER_USER_AGENT` with the app's name and a contact |
+| Nominatim-compatible service (for example, LocationIQ) | Depends on the provider's plan | `DEPORTECA_GEOCODER_URL` and `DEPORTECA_GEOCODER_API_KEY` |
+| Self-hosted Nominatim | The server (it needs plenty of memory and disk) | `DEPORTECA_GEOCODER_URL` |
+
+- The service must have the same API as Nominatim: `<URL>/search?q=…&format=json`, with the key (if it needs one) in the `key` parameter. Write the URL without `/search`. A provider with a different API needs changes in `lugares/geocodificacion.py`.
+- Before choosing, check its terms: limits, whether you may **store** the coordinates (the app saves them on each venue), attribution and where it processes the data.
+- After changing the variables, recreate the API container (`up -d api`) and search for an address in the venue sign-up.
+- `compose.demo.yaml` doesn't pass these variables to the API yet: once a provider is chosen, add them under `environment` in the `api` service.
 
 ## Checking it works
 

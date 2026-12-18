@@ -5,8 +5,9 @@ from django.db.models import Case, Count, F, Q, Sum, Value, When
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.text import slugify
-from geopy.geocoders import Nominatim # pyright: ignore[reportMissingImports]
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # pyright: ignore[reportMissingImports]
+
+from .geocodificacion import crear_geocodificador
 
 TIPO_LUGAR_CHOICES = [
     ('gimnasio', 'Gimnasio'),
@@ -425,7 +426,7 @@ class Lugar(models.Model):
 
     def save(self, *args, **kwargs):
         if self.direccion and (self.latitud is None or self.longitud is None):
-            geolocator = Nominatim(user_agent="deporteca-app")
+            geolocator = crear_geocodificador()
             try:
                 location = geolocator.geocode(self.direccion, timeout=5)
                 if location:

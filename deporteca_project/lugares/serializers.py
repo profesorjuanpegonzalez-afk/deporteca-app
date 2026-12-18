@@ -4,9 +4,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers # type: ignore
 from geopy.distance import geodesic # type: ignore
 from geopy.point import Point # type: ignore
-from geopy.geocoders import Nominatim # type: ignore
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError # type: ignore
 
+from .geocodificacion import crear_geocodificador
 from .models import (
     Lugar, Deporte, Sexo, CategoriaEdad,
     ComunidadAutonoma, Provincia, OfertaDeportiva,
@@ -237,7 +237,7 @@ class LugarSerializer(serializers.ModelSerializer):
 
         if address_query_param:
             try:
-                geolocator = Nominatim(user_agent="deporteca-app")
+                geolocator = crear_geocodificador()
                 location = geolocator.geocode(address_query_param, timeout=5)
                 if location:
                     user_point = Point(location.latitude, location.longitude)

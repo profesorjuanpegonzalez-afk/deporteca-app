@@ -65,7 +65,7 @@ Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 
 | Servicio | Para qué | Dónde |
 |---|---|---|
-| Nominatim (OpenStreetMap) | Geocodificar direcciones a coordenadas | Backend (`Lugar.save()`, `/api/address-suggestions/search/`) y frontend (búsqueda desde la portada) |
+| Nominatim (OpenStreetMap) o un servicio compatible (`DEPORTECA_GEOCODER_URL`, #47) | Geocodificar direcciones a coordenadas | Solo el backend (`lugares/geocodificacion.py`): `Lugar.save()`, `/api/address-suggestions/search/` y el filtro `address_query`. La web lo usa a través de la API |
 | Google Places | Autocompletado de direcciones | Frontend (`PlaceAutocomplete.jsx`) |
 | OpenStreetMap (configurable) | Teselas del mapa | Frontend (`MapComponent.js`) |
 | SMTP | Aviso por email de nuevas solicitudes de entidad | Backend (`lugares/signals.py`) |

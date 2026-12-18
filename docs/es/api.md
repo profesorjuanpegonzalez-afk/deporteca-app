@@ -188,4 +188,4 @@ En la web, estas rutas y las de [Cuentas de gestores](#cuentas-de-gestores-apiau
 
 | Ruta | Descripción |
 |---|---|
-| `GET /api/address-suggestions/search/?query=…` | Hasta 5 direcciones con coordenadas desde Nominatim |
+| `GET /api/address-suggestions/search/?query=…` | Hasta 5 direcciones con coordenadas desde el proveedor configurado (Nominatim por defecto) |

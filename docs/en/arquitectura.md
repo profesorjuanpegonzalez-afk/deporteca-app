@@ -68,7 +68,7 @@ Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12
 
 | Service | What for | Where |
 |---|---|---|
-| Nominatim (OpenStreetMap) | Geocoding addresses to coordinates | Backend (`Lugar.save()`, `/api/address-suggestions/search/`) and frontend (search from the landing page) |
+| Nominatim (OpenStreetMap) or a compatible service (`DEPORTECA_GEOCODER_URL`, #47) | Geocoding addresses to coordinates | Backend only (`lugares/geocodificacion.py`): `Lugar.save()`, `/api/address-suggestions/search/` and the `address_query` filter. The site uses it through the API |
 | Google Places | Address autocomplete | Frontend (`PlaceAutocomplete.jsx`) |
 | OpenStreetMap (configurable) | Map tiles | Frontend (`MapComponent.js`) |
 | SMTP | Email notice for new organisation requests | Backend (`lugares/signals.py`) |

@@ -4,9 +4,9 @@ import django_filters
 from django.db.models import Q
 from geopy.distance import geodesic
 from geopy.point import Point
-from geopy.geocoders import Nominatim
 from geopy.exc import GeocoderTimedOut, GeocoderServiceError
 
+from .geocodificacion import crear_geocodificador
 from .models import Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provincia, ComunidadAutonoma, TipoEvento, Evento # Importar Evento y TipoEvento
 
 logger = logging.getLogger(__name__)
@@ -122,7 +122,7 @@ class LugarFilter(django_filters.FilterSet):
 
         if address_query and radius_km:
             try:
-                geolocator = Nominatim(user_agent="deporteca-app")
+                geolocator = crear_geocodificador()
                 location = geolocator.geocode(address_query, timeout=5)
                 if location:
                     user_point = Point(location.latitude, location.longitude)
