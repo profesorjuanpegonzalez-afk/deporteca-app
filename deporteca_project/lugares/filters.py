@@ -36,30 +36,30 @@ class LugarFilter(django_filters.FilterSet):
         help_text="Filtra lugares por el nombre del lugar (búsqueda parcial). Ej: /api/lugares/?nombre=polideportivo"
     )
 
-    # Filtros para oferta deportiva (sin cambios)
+    # Filtros para oferta deportiva: solo cuentan las ofertas activas (ver filtrar_por_oferta)
     deporte_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__deporte__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del deporte ofrecido. Ej: /api/lugares/?deporte_id=1 (Baloncesto)"
     )
     sexo_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__sexo_permitido__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del sexo permitido en la oferta. Ej: /api/lugares/?sexo_id=1 (Masculino)"
     )
     categoria_edad_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__categoria_edad__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID de la categoría de edad en la oferta. Ej: /api/lugares/?categoria_edad_id=11 (Sénior)"
     )
     tipo_competicion_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__tipo_competicion__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del tipo de competición. Ej: /api/lugares/?tipo_competicion_id=1"
     )
     tipo_servicio_oferta_id = django_filters.NumberFilter(
         field_name='ofertas_deportivas__tipo_servicio__id',
-        distinct=True,
+        method='filtrar_por_oferta',
         help_text="Filtra lugares por el ID del tipo de servicio deportivo. Ej: /api/lugares/?tipo_servicio_oferta_id=1"
     )
 
@@ -109,6 +109,10 @@ class LugarFilter(django_filters.FilterSet):
             'latitud', 'longitud', 'radio_km', 'address_query',
             'tipo_evento_id', # Añadir el nuevo filtro aquí
         ]
+
+    def filtrar_por_oferta(self, queryset, name, value):
+        """Lugares con una oferta activa que cumple el filtro; las pausadas no se ven en la ficha."""
+        return queryset.filter(**{name: value, 'ofertas_deportivas__activa': True}).distinct()
 
     def filter_by_radius(self, queryset, name, value):
         user_lat = self.data.get('latitud')

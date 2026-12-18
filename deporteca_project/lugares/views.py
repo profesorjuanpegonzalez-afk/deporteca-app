@@ -257,8 +257,12 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         # Filtros de la oferta deportiva (#43): todos en un solo filter() para que los cumpla una
         # misma oferta. Con un filter() por campo, Django une la tabla una vez por filtro y un lugar
         # con «fútbol masculino» y «baloncesto femenino» salía al buscar «fútbol femenino».
+        # Las ofertas en pausa no cuentan: el público no las ve en la ficha.
         if filtros_oferta:
-            qs = qs.filter(**{f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items()})
+            qs = qs.filter(
+                ofertas_deportivas__activa=True,
+                **{f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items()},
+            )
         if tipo_evento_id:
             qs = qs.filter(eventos__tipo_evento_id=tipo_evento_id)
         if con_eventos:
@@ -653,7 +657,7 @@ class RankingView(APIView):
             return filas[:self.LIMITE]
 
         # Lo que se mira: visitas y clics (#46) de los lugares publicables que cumplen los filtros.
-        # Los de la oferta, en un solo filter() para que los cumpla una misma oferta (como en #43).
+        # Los de la oferta, en un solo filter() para que los cumpla una misma oferta activa (como en #43).
         lugares = Lugar.objects.publicables()
         if 'provincia' in valores:
             lugares = lugares.filter(provincia_id=valores['provincia'])
@@ -666,7 +670,7 @@ class RankingView(APIView):
         }
         filtros_oferta = {campo: valor for campo, valor in filtros_oferta.items() if valor}
         if filtros_oferta:
-            lugares = lugares.filter(**filtros_oferta)
+            lugares = lugares.filter(ofertas_deportivas__activa=True, **filtros_oferta)
 
         filas = list(
             InteraccionLugar.objects.entre(desde, hasta)
