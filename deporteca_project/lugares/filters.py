@@ -4,9 +4,8 @@ import django_filters
 from django.db.models import Q
 from geopy.distance import geodesic
 from geopy.point import Point
-from geopy.exc import GeocoderTimedOut, GeocoderServiceError
 
-from .geocodificacion import crear_geocodificador
+from .geocodificacion import punto_de_la_peticion
 from .models import Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provincia, ComunidadAutonoma, TipoEvento, Evento # Importar Evento y TipoEvento
 
 logger = logging.getLogger(__name__)
@@ -122,19 +121,13 @@ class LugarFilter(django_filters.FilterSet):
 
         if address_query and radius_km:
             try:
-                geolocator = crear_geocodificador()
-                location = geolocator.geocode(address_query, timeout=5)
-                if location:
-                    user_point = Point(location.latitude, location.longitude)
-                    current_radius_km = float(radius_km)
-                else:
-                    # Sin la dirección buscada: puede ser un dato personal (#83).
-                    logger.warning("Dirección no encontrada; no se aplica el filtro de radio.")
-                    return queryset
-            except (GeocoderTimedOut, GeocoderServiceError, ValueError, TypeError) as e:
-                # Solo el tipo de error: el texto de geopy puede incluir la dirección buscada.
-                logger.warning("Error geocodificando la dirección (%s); no se aplica el filtro de radio.", type(e).__name__)
+                current_radius_km = float(radius_km)
+            except (ValueError, TypeError):
+                logger.warning("Radio no válido; no se aplica el filtro de radio.")
                 return queryset
+            user_point = punto_de_la_peticion(self.request, address_query)
+            if user_point is None:
+                return queryset  # sin resultado o con error (ya está en el log): no se filtra
         elif user_lat and user_lon and radius_km:
             try:
                 user_point = Point(float(user_lat), float(user_lon))

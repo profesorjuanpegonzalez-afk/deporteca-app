@@ -5,11 +5,16 @@ OpenStreetMap; con las variables DEPORTECA_GEOCODER_* se usa una instancia propi
 servicio compatible con la API de Nominatim, sin cambiar código.
 """
 
+import logging
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
+from geopy.exc import GeocoderServiceError
 from geopy.geocoders import Nominatim
 from geopy.geocoders.base import NONE_RESULT
+from geopy.point import Point
+
+logger = logging.getLogger(__name__)
 
 
 class Geocodificador(Nominatim):
@@ -40,3 +45,35 @@ def crear_geocodificador():
         user_agent=settings.DEPORTECA_GEOCODER_USER_AGENT,
         clave=settings.DEPORTECA_GEOCODER_API_KEY,
     )
+
+
+def punto_de_la_peticion(request, direccion):
+    """Coordenadas de `direccion`, o None si no se encuentra o el proveedor falla.
+
+    El filtro y cada lugar de la respuesta necesitan el mismo punto: se guarda en la petición
+    (también si no hay resultado) para preguntar al proveedor una sola vez.
+    """
+    # La petición de Django que hay debajo de la de DRF: es la misma para el filtro y el serializador.
+    peticion = getattr(request, '_request', request)
+    guardados = getattr(peticion, '_puntos_geocodificados', None)
+    if guardados is None:
+        guardados = {}
+        if peticion is not None:
+            peticion._puntos_geocodificados = guardados
+    if direccion not in guardados:
+        guardados[direccion] = _buscar_punto(direccion)
+    return guardados[direccion]
+
+
+def _buscar_punto(direccion):
+    try:
+        resultado = crear_geocodificador().geocode(direccion, timeout=5)
+    except (GeocoderServiceError, ValueError, TypeError) as error:
+        # Solo el tipo de error: el texto de geopy puede incluir la dirección buscada.
+        logger.warning("Error geocodificando la dirección (%s).", type(error).__name__)
+        return None
+    if not resultado:
+        # Sin la dirección buscada: puede ser un dato personal (#83).
+        logger.warning("Dirección no encontrada.")
+        return None
+    return Point(resultado.latitude, resultado.longitude)
