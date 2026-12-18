@@ -17,7 +17,7 @@ On top of that, with `DEBUG=false`:
 - HTTPS-only cookies, redirect to HTTPS and security headers (HSTS, `nosniff`, `X-Frame-Options`).
 - Per-IP rate limits: public forms (entity sign-up, suggestions) **10 per hour**, address suggestions 30 per minute, visits and clicks counted per venue (#46) 60 per minute, everything else 300 per minute. Change them with `DJANGO_THROTTLE_FORMULARIOS`, `DJANGO_THROTTLE_DIRECCIONES`, `DJANGO_THROTTLE_INTERACCIONES` and `DJANGO_THROTTLE_ANON`.
 - Errors are logged to `docker logs` and never shown to visitors.
-- Separate networks: the database has no internet access; only the API goes out (for [address search](#address-search-geocoding)).
+- Separate networks: the database has no internet access; only the API goes out (for [address search](#address-search-geocoding) and sending [email](#email)).
 
 ## Getting it running
 
@@ -155,7 +155,7 @@ Turning an address into a point on the map is always done by the backend, never 
 - The service must have the same API as Nominatim: `<URL>/search?q=…&format=json`, with the key (if it needs one) in the `key` parameter. Write the URL without `/search`. A provider with a different API needs changes in `lugares/geocodificacion.py`.
 - Before choosing, check its terms: limits, whether you may **store** the coordinates (the app saves them on each venue), attribution and where it processes the data.
 - After changing the variables, recreate the API container (`up -d api`) and search for an address in the venue sign-up.
-- `compose.demo.yaml` doesn't pass these variables to the API yet: once a provider is chosen, add them under `environment` in the `api` service.
+- With `compose.demo.yaml`, the variables go in `.env.demo` (they are commented out in `.env.demo.example`).
 
 ## Email
 
@@ -177,7 +177,7 @@ DJANGO_FRONTEND_URL=https://your-domain.es
 - If the provider uses port 465, set `EMAIL_PORT=465`, `EMAIL_USE_TLS=false` and `EMAIL_USE_SSL=true`.
 - If your `.env` comes from an earlier version, delete the `DJANGO_EMAIL_BACKEND=…console…` line: it takes precedence over `EMAIL_HOST`, so emails would stay in the console.
 - The sender must be an address the provider allows. To keep emails out of spam, add the SPF and DKIM records the provider gives you to the domain's DNS, plus a DMARC one.
-- `compose.demo.yaml` doesn't pass these variables to the API yet: add them under `environment` in the `api` service, with the values in `.env.demo`.
+- With `compose.demo.yaml`, the variables go in `.env.demo` (they are commented out in `.env.demo.example`). `DJANGO_FRONTEND_URL` isn't needed: it comes from `DEMO_DOMINIO`. If the password contains `$` or `#`, put it in single quotes.
 
 To test it, recreate the API container (`up -d api`) and, inside it:
 

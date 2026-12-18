@@ -247,7 +247,7 @@ On every pull request and every change to `main`, GitHub runs the **Comprobacion
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` and `manage.py test lugares.tests`, against a temporary PostgreSQL 15 database with `DJANGO_DEBUG=false` (so it runs `collectstatic` first) |
 | Frontend (React) | `npm ci`, `npm run lint` and `npm run build` with `CI=true` (ESLint warnings count as errors) |
-| Backups («Copias de seguridad») | `shellcheck`, plus a real backup and restore with `scripts/copia.sh` and `scripts/restaurar.sh` in a temporary environment. See [Backups](produccion.md#backups) |
+| Backups («Copias de seguridad») | `shellcheck`, `docker compose -f compose.demo.yaml config -q` (validates the production file without starting it) and a real backup and restore with `scripts/copia.sh` and `scripts/restaurar.sh` in a temporary environment. See [Backups](produccion.md#backups) |
 | Documentation (ES and EN) | `zensical build`, then `zensical build -f zensical.en.toml` |
 
 The result shows at the bottom of each PR and in the repository's **Actions** tab. It can also be started by hand from that tab (*Run workflow*). It needs no secrets: the workflow's Django key and database password are test values.

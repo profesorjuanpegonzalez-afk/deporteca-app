@@ -25,7 +25,7 @@ A behaviour was chosen in each case so work could go on. All of them can be chan
 | **Second factor in the admin** | Mandatory for all staff | No switch, on purpose | — |
 
 !!! note "Variables in production"
-    `compose.demo.yaml` doesn't pass `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, `DEPORTECA_GEOCODER_*` or the email variables to the API yet. To use them there, add them under `environment` in the `api` service, with the values in `.env.demo`.
+    `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, `DEPORTECA_GEOCODER_*` and the email variables go in `.env.demo`: they are commented out in `.env.demo.example`. Then recreate the API with the same command used to [update the published version](#running-the-application).
 
 ## Pending tasks, in order
 
