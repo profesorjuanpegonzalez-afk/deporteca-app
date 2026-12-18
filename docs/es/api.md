@@ -34,7 +34,7 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 
 | Parámetro | Tipo | Efecto |
 |---|---|---|
-| `q` | texto | Busca en nombre, descripción, dirección y deporte de las ofertas activas (no las pausadas). Ordena por relevancia: primero los nombres que empiezan por el texto, luego los que lo contienen y después el resto. Con filtros de oferta, la oferta que coincide por su deporte también tiene que cumplirlos. Distingue las tildes (#155) |
+| `q` | texto | Busca en nombre, descripción, dirección y deporte de las ofertas activas (no las pausadas). Ordena por relevancia: primero los nombres que empiezan por el texto, luego los que lo contienen y después el resto. Con filtros de oferta, la oferta que coincide por su deporte también tiene que cumplirlos. No distingue mayúsculas ni tildes: «fútbol» y «futbol» dan los mismos resultados (#155); tampoco la ñ de la n |
 | `provincia_id`, `comunidad_autonoma_id` | id | Ubicación |
 | `tipo_lugar` | texto | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
 | `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino). Las ofertas pausadas no cuentan |

@@ -35,6 +35,10 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 !!! warning "The site is built with its configuration"
     `REACT_APP_*` variables end up inside the JavaScript at build time. If you change `.env.demo`, run `up -d --build` again.
 
+### Database
+
+PostgreSQL 13 or later (`compose.demo.yaml` uses 15). Accent-insensitive search (#155) needs the `unaccent` extension, which ships with PostgreSQL. The migration creates it by itself when the API starts: it's a "trusted" extension, so it's enough for the app's user to own the database (or have the `CREATE` privilege on it); no superuser is needed. If the hosting offers managed PostgreSQL, check that it allows `unaccent`.
+
 ## Admin
 
 `/admin/` only answers on the `DEMO_HOST_ADMIN` host (for example, an internal name with HTTPS). To create the user:
