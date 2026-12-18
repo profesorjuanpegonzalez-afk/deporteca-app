@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { backendApiBase } from '../config';
+import { api } from '../cuenta/api';
 
 const VACIO = { name: '', email: '', subject: '', message: '' };
 
@@ -29,16 +29,13 @@ function Contacto() {
         setEnviando(true);
         setEstado(null);
         try {
-            const respuesta = await fetch(`${backendApiBase}/api/contactos/`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tipo: 'consulta', ...datos }),
-            });
-            if (respuesta.status === 429) {
+            // Con sesión iniciada la API pide el token CSRF, que `api` añade; sin sesión no hace falta.
+            const { status } = await api('/contactos/', { method: 'POST', body: { tipo: 'consulta', ...datos } });
+            if (status === 429) {
                 setEstado({ tipo: 'error', texto: 'Has enviado varios mensajes seguidos. Espera un poco e inténtalo de nuevo.' });
                 return;
             }
-            if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+            if (status !== 201) throw new Error(`HTTP ${status}`);
             setEstado({ tipo: 'ok', texto: 'Mensaje enviado. Te responderemos al correo que has indicado.' });
             setDatos(VACIO);
         } catch (error) {
