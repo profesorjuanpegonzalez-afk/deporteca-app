@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import appLogo from './assets/logo.png';
+import AvisoConexion from './AvisoConexion.jsx';
 import { useSesion } from './cuenta/sesion';
 
 // Entradas del menú superior (#24). Las páginas se añaden en src/pages/ y en las rutas de App.jsx.
@@ -95,6 +96,7 @@ function Header({ onInicio = () => {} }) {
                     </div>
                 </nav>
             )}
+            <AvisoConexion />
         </header>
     );
 }

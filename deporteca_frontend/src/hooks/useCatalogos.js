@@ -76,10 +76,13 @@ export default function useCatalogos() {
                 });
             } catch (e) {
                 console.error('Error cargando catálogos backend:', e);
+                // Sin conexión al abrir la app (#54): otra vez cuando vuelva.
+                window.addEventListener('online', cargar, { once: true });
             }
         };
 
         cargar();
+        return () => window.removeEventListener('online', cargar);
     }, []);
 
     return catalogos;

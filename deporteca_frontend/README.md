@@ -11,6 +11,7 @@ npm run build    # versión de producción, en build/
 ```
 
 - `vite.config.js`: servidor de desarrollo y compilación. `eslint.config.js`: reglas de ESLint.
+- App instalable: el manifiesto y el service worker salen de `vite.config.js`, solo al compilar. Los iconos (`public/icono-*.png`, `favicon.ico`) son `src/assets/logo.png` centrado sobre blanco.
 - Las variables `VITE_*` de `.env` acaban en el JavaScript público: nunca pongas secretos en ellas.
 - Los archivos con JSX llevan la extensión `.jsx`.
 
