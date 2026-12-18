@@ -33,7 +33,7 @@ La web queda en `http://127.0.0.1:8080` (solo en la propia máquina). Delante ha
 - **Proxy propio** (nginx, Caddy, Nginx Proxy Manager...): que reenvíe a la web y envíe `X-Forwarded-For` y `X-Forwarded-Proto`.
 
 !!! warning "La web se compila con su configuración"
-    Las variables `REACT_APP_*` quedan dentro del JavaScript al compilar. Si cambias `.env.demo`, vuelve a ejecutar `up -d --build`.
+    Las variables `VITE_*` quedan dentro del JavaScript al compilar. Si cambias `.env.demo`, vuelve a ejecutar `up -d --build`. Un `.env.demo` anterior al cambio a Vite (#80) sigue sirviendo: `REACT_APP_MAP_TILE_URL` y `REACT_APP_MAP_TILE_ATTRIBUTION` se usan si las nuevas `VITE_…` no están o están vacías.
 
 ### Base de datos
 
@@ -144,7 +144,7 @@ En cada pull request, la comprobación «Copias de seguridad» hace una copia, b
 
 ## Sin Google
 
-Sin `REACT_APP_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con el proveedor de la sección siguiente). Es lo que usa la demo.
+Sin `VITE_GOOGLE_MAPS_API_KEY`, el campo de dirección es un texto normal (el backend busca la dirección con el proveedor de la sección siguiente). Es lo que usa la demo.
 
 ## Búsqueda de direcciones (geocodificación)
 

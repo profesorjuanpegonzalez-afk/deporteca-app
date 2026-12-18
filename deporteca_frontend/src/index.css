@@ -1,15 +1,12 @@
 /* src/index.css */
-/*
-  The following @tailwind directives require Tailwind CSS to be processed via PostCSS.
-  Make sure your build tool (e.g., webpack, Vite, or CRA) is configured to use Tailwind.
-*/
+/* Fuentes. Los @import van siempre antes que todo lo demás: si no, el navegador los ignora. */
+@import url('https://fonts.googleapis.com/css2?family=Exo:wght@400;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+/* Las directivas @tailwind las procesa PostCSS (postcss.config.js). */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* Fuentes */
-@import url('https://fonts.googleapis.com/css2?family=Exo:wght@400;700;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
 body {
   font-family: 'Exo', sans-serif;

@@ -75,8 +75,6 @@ jobs:
     defaults:
       run:
         working-directory: deporteca_frontend
-    env:
-      CI: "true"  # los avisos de ESLint cuentan como errores en el build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,6 +88,22 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      # La imagen de producción (nginx) es la que usa la demo.
+      - name: Imagen de producción
+        run: |
+          docker build --target prod -t deporteca-web-ci .
+          # nginx no arranca si no encuentra el nombre «api»: aquí apunta a una dirección sin nada detrás.
+          docker run -d --name web-ci --add-host api:127.0.0.1 -p 127.0.0.1:8080:8080 deporteca-web-ci
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:8080/ -o index.html.ci
+          curl -fsS http://127.0.0.1:8080/ranking | cmp - index.html.ci
+          archivos=$(grep -oE '/static/[^"]+\.(js|css)' index.html.ci | sort -u)
+          echo "$archivos"
+          echo "$archivos" | grep -q '\.js$'
+          echo "$archivos" | grep -q '\.css$'
+          for archivo in $archivos; do curl -fsS "http://127.0.0.1:8080$archivo" -o /dev/null; done
+      - name: Registros si algo falla
+        if: failure()
+        run: docker logs web-ci
 
   # Hace una copia de verdad, cambia los datos y la restaura, en un entorno de usar y tirar (#52).
   copias:

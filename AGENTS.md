@@ -36,7 +36,7 @@ Deporteca is a sports-services finder for Spain (clubs, gyms, pools, sports cent
 |---|---|---|
 | `deporteca_project/` | Backend API + Django admin | Django 5.2, DRF, django-filter, PostgreSQL |
 | `deporteca_project/lugares/` | The only Django app: models, views, serializers, filters, signals, admin | |
-| `deporteca_frontend/` | Web app | React 18 (Create React App), Tailwind, Leaflet |
+| `deporteca_frontend/` | Web app | React 18 (Vite), Tailwind, Leaflet |
 | `docs/` | Documentation site | Zensical (`docs/zensical.toml` = ES, `docs/zensical.en.toml` = EN) |
 
 Key concepts (details in `docs/es/ciclo-de-vida-entidad.md`):
@@ -89,19 +89,20 @@ Full guide: `docs/es/puesta-en-marcha.md`. Short version, in this order:
 Things that have caused confusion before:
 
 - Both `.env` files must exist (copy from `.env.example`). Without `DJANGO_SECRET_KEY` Django refuses to start.
-- The frontend reads `.env` **only at startup**: restart `npm start` after changing it.
+- After changing the frontend `.env`: with Docker, recreate the container (`docker compose up -d web`); without it, restart `npm start` if the change doesn't show.
+- After changing `package.json` with Docker: `docker compose up -d --build -V web` (without `-V` the old `node_modules` volume is reused).
 - To use the dev app from another machine, use an SSH tunnel for ports 3000 **and** 8000 and open `localhost:3000`.
-- `REACT_APP_BACKEND_API_BASE` is the API URL as seen from the **browser**, and that origin must be in `DJANGO_CORS_ALLOWED_ORIGINS`.
+- `VITE_BACKEND_API_BASE` is the API URL as seen from the **browser**, and that origin must be in `DJANGO_CORS_ALLOWED_ORIGINS`.
 - The search error message always says `127.0.0.1:8000`, whatever the real URL is.
 
 ## Hard rules
 
 ### Secrets and configuration
 
-- **Never hardcode secrets, keys, passwords or hostnames.** Backend config comes from env vars read in `settings.py`. Frontend config comes from `REACT_APP_*` vars.
+- **Never hardcode secrets, keys, passwords or hostnames.** Backend config comes from env vars read in `settings.py`. Frontend config comes from `VITE_*` vars.
 - When adding a config value, add it to the matching `.env.example` with a comment, and to the env-var table in `docs/es/puesta-en-marcha.md` (+ EN mirror).
 - Never commit `.env`, `venv/`/`.venv/`, `node_modules/`, `__pycache__/`, `build/`, `docs/site/`, Firebase service-account JSON files or `.docx` working documents. They are in `.gitignore`; don't force-add them.
-- `REACT_APP_*` values are public (bundled into the browser JS). Never put a real secret there.
+- `VITE_*` values are public (bundled into the browser JS). Never put a real secret there.
 
 ### Backend
 
@@ -113,10 +114,10 @@ Things that have caused confusion before:
 
 ### Frontend
 
-- The backend URL comes from `src/config.js` (`import { backendApiBase } from './config'`), which reads `REACT_APP_BACKEND_API_BASE`. Don't read the variable or hardcode `http://127.0.0.1:8000` anywhere else.
+- The backend URL comes from `src/config.js` (`import { backendApiBase } from './config'`), which reads `VITE_BACKEND_API_BASE`. Don't read the variable or hardcode `http://127.0.0.1:8000` anywhere else.
 - **Don't bring Firebase back.** New features go through the Django API (#12).
 - Admin-only UI is not a security boundary. Anything sensitive must be enforced by the backend.
-- `npm run build` must pass with `CI=true` (CI treats ESLint warnings as errors).
+- `npm run lint` fails on warnings too; `npm run build` doesn't run ESLint, so run both. Files with JSX must end in `.jsx`.
 
 ### Language and style
 

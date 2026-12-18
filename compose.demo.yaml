@@ -79,9 +79,10 @@ services:
       context: deporteca_frontend
       target: prod
       args:
-        REACT_APP_DEMO: ${DEMO_AVISO:-true}
-        REACT_APP_MAP_TILE_URL: ${REACT_APP_MAP_TILE_URL:-}
-        REACT_APP_MAP_TILE_ATTRIBUTION: ${REACT_APP_MAP_TILE_ATTRIBUTION:-}
+        VITE_DEMO: ${DEMO_AVISO:-true}
+        # REACT_APP_*: nombres anteriores a Vite (#80), para que un .env.demo antiguo siga valiendo.
+        VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-${REACT_APP_MAP_TILE_URL:-}}
+        VITE_MAP_TILE_ATTRIBUTION: ${VITE_MAP_TILE_ATTRIBUTION:-${REACT_APP_MAP_TILE_ATTRIBUTION:-}}
     volumes:
       - media:/srv/media:ro
     networks: [interno, frontal]

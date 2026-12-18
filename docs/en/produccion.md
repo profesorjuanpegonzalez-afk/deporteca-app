@@ -33,7 +33,7 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 - **Your own proxy** (nginx, Caddy, Nginx Proxy Manager...): forward to the site and send `X-Forwarded-For` and `X-Forwarded-Proto`.
 
 !!! warning "The site is built with its configuration"
-    `REACT_APP_*` variables end up inside the JavaScript at build time. If you change `.env.demo`, run `up -d --build` again.
+    `VITE_*` variables end up inside the JavaScript at build time. If you change `.env.demo`, run `up -d --build` again. A `.env.demo` from before the move to Vite (#80) still works: `REACT_APP_MAP_TILE_URL` and `REACT_APP_MAP_TILE_ATTRIBUTION` are used when the new `VITE_…` ones are missing or empty.
 
 ### Database
 
@@ -144,7 +144,7 @@ On every pull request, the «Copias de seguridad» check makes a backup, deletes
 
 ## Without Google
 
-Without `REACT_APP_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with the provider from the next section). The demo works this way.
+Without `VITE_GOOGLE_MAPS_API_KEY`, the address field is plain text (the backend looks the address up with the provider from the next section). The demo works this way.
 
 ## Address search (geocoding)
 

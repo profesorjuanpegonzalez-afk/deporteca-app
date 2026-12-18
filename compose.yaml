@@ -40,8 +40,6 @@ services:
       context: deporteca_frontend
       target: dev
     env_file: deporteca_frontend/.env
-    environment:
-      WDS_SOCKET_PORT: "0"  # recarga en vivo también detrás de un proxy
     volumes:
       - ./deporteca_frontend:/app
       - /app/node_modules  # las dependencias quedan dentro del contenedor

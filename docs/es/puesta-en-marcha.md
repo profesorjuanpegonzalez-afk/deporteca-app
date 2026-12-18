@@ -5,7 +5,7 @@ Esta página explica cómo montar el entorno desde cero, cómo volver a arrancar
 ## Requisitos
 
 - Python 3.12 o superior
-- Node.js 18 o superior
+- Node.js 22.12 o superior (Vite no arranca con versiones antiguas)
 - PostgreSQL 15 o superior: instalado en el sistema **o** con Docker (ver abajo)
 
 O solo Docker, con el arranque rápido.
@@ -36,7 +36,7 @@ docker compose exec api python manage.py createsuperuser
 | Ver los registros | `docker compose logs -f api` (o `web`, `db`) |
 | Parar (se conservan los datos) | `docker compose down` |
 | Volver a arrancar | `docker compose up -d` |
-| Tras cambiar `requirements.txt` o `package.json` | `docker compose up -d --build` |
+| Tras cambiar `requirements.txt` o `package.json` | `docker compose up -d --build -V` (`-V` renueva las dependencias; la base de datos y las imágenes se conservan) |
 | Borrar también la base de datos y las imágenes subidas | `docker compose down -v` |
 
 Ajustes propios de tu máquina (otros puertos, una red, un dominio local…) van en `compose.override.yaml`, que git ignora. Docker lo aplica automáticamente.
@@ -130,10 +130,12 @@ Revisa `.env` (ver [Variables de entorno](#variables-de-entorno)); la clave de G
 npm start
 ```
 
-La app se abre en `http://localhost:3000`. Para generar la versión de producción: `npm run build`.
+La app queda en `http://localhost:3000` (el navegador no se abre solo). Para generar la versión de producción: `npm run build`.
 
-!!! warning "Después de cambiar `.env`, reinicia `npm start`"
-    Create React App solo lee `.env` al arrancar. Si cambias una variable `REACT_APP_*` con el servidor en marcha, el cambio no se aplica hasta que lo paras (Ctrl+C) y lo vuelves a lanzar.
+!!! warning "Si tu `.env` es anterior a Vite (#80)"
+    Las variables del frontend empezaban por `REACT_APP_`: cambia ese prefijo por `VITE_` en tu `.env`. Con los nombres antiguos se ignoran.
+
+Con Docker, los cambios de `.env` no se aplican hasta volver a crear el contenedor: `docker compose up -d web`. Sin Docker, si un cambio no se nota, para `npm start` (Ctrl+C) y vuelve a lanzarlo.
 
 ## Volver a arrancar el entorno
 
@@ -183,7 +185,7 @@ Por defecto todo funciona en `localhost`. Si el proyecto corre en otro ordenador
 
     Después abre `http://localhost:3000`. Hacen falta **los dos** puertos: el navegador descarga la app del 3000 y llama a la API en el 8000.
 
-2. **`REACT_APP_BACKEND_API_BASE` es la URL de la API vista desde el navegador**, no desde el servidor. Con el túnel: `http://localhost:8000`. Y el origen desde el que abres la app tiene que estar en `DJANGO_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:3000`).
+2. **`VITE_BACKEND_API_BASE` es la URL de la API vista desde el navegador**, no desde el servidor. Con el túnel: `http://localhost:8000`. Y el origen desde el que abres la app tiene que estar en `DJANGO_CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:3000`).
 
 ## Variables de entorno
 
@@ -214,12 +216,13 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 
 | Variable | Descripción |
 |---|---|
-| `REACT_APP_BACKEND_API_BASE` | URL del backend **vista desde el navegador**. Por defecto `http://127.0.0.1:8000` |
-| `REACT_APP_GOOGLE_MAPS_API_KEY` | Opcional. Clave de Google Places para el autocompletado. Vacía = campo de texto normal |
-| `REACT_APP_MAP_TILE_URL`, `REACT_APP_MAP_TILE_ATTRIBUTION` | Opcionales. URL de las teselas del mapa y su atribución. Vacías = OpenStreetMap |
+| `VITE_BACKEND_API_BASE` | URL del backend **vista desde el navegador**. Por defecto `http://127.0.0.1:8000` |
+| `VITE_GOOGLE_MAPS_API_KEY` | Opcional. Clave de Google Places para el autocompletado. Vacía = campo de texto normal |
+| `VITE_MAP_TILE_URL`, `VITE_MAP_TILE_ATTRIBUTION` | Opcionales. URL de las teselas del mapa y su atribución. Vacías = OpenStreetMap |
+| `DEV_ALLOWED_HOSTS` | Opcional, solo en desarrollo. Otros nombres desde los que abres la app (por ejemplo, detrás de un proxy), separados por comas. `localhost` siempre vale |
 
-!!! warning "Las variables `REACT_APP_*` son públicas"
-    Create React App las incrusta en el JavaScript que descarga el navegador. No pongas secretos ahí. Protege la clave de Google con **restricciones de dominio (HTTP referrer) y de API** en Google Cloud Console.
+!!! warning "Las variables `VITE_*` son públicas"
+    Vite las incrusta en el JavaScript que descarga el navegador. No pongas secretos ahí. Protege la clave de Google con **restricciones de dominio (HTTP referrer) y de API** en Google Cloud Console.
 
 ## Comprobaciones
 
@@ -243,7 +246,7 @@ En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Co
 | Trabajo | Qué hace |
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal y `DJANGO_DEBUG=false` (por eso ejecuta antes `collectstatic`) |
-| Frontend (React) | `npm ci`, `npm run lint` y `npm run build` con `CI=true` (los avisos de ESLint cuentan como errores) |
+| Frontend (React) | `npm ci`, `npm run lint` (los avisos cuentan como errores) y `npm run build`. Después construye la imagen de producción, la arranca y comprueba que nginx sirve la portada, una ruta de la app y un archivo de `/static/` |
 | Copias de seguridad | `shellcheck`, `docker compose -f compose.demo.yaml config -q` (valida el archivo de producción sin arrancarlo) y una copia y restauración reales con `scripts/copia.sh` y `scripts/restaurar.sh`, en un entorno temporal. Ver [Copias de seguridad](produccion.md#copias-de-seguridad) |
 | Documentación (ES y EN) | `zensical build` y después `zensical build -f zensical.en.toml` |
 
@@ -258,6 +261,7 @@ Si añades o cambias una comprobación, cambia también el workflow para que sig
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | No existe `deporteca_project/.env` o falta la variable |
 | `connection to server at "localhost" … failed` | PostgreSQL no está en marcha (`docker start deporteca-pg`) o la contraseña de `.env` no coincide |
 | 404 en `http://127.0.0.1:8000/` | Normal: usa `/api/` o `/admin/` |
-| "No se ha podido conectar con el backend de búsqueda" | El navegador no llega a `REACT_APP_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. El mensaje muestra la URL a la que intenta conectar |
+| "No se ha podido conectar con el backend de búsqueda" | El navegador no llega a `VITE_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. El mensaje muestra la URL a la que intenta conectar |
 | La búsqueda no devuelve nada | No hay lugares publicables: aprobados, con CIF y con la cuota al día (o, con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, solo aprobados) |
-| He cambiado `.env` del frontend y no pasa nada | Reinicia `npm start` |
+| He cambiado `.env` del frontend y no pasa nada | Con Docker, `docker compose up -d web`; sin Docker, reinicia `npm start`. Comprueba que las variables empiezan por `VITE_` |
+| `Blocked request. This host … is not allowed` | Abres la app de desarrollo con otro nombre: añádelo a `DEV_ALLOWED_HOSTS` en el `.env` del frontend |

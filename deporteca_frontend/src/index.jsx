@@ -4,8 +4,8 @@
     import { BrowserRouter } from 'react-router-dom';
     import App from './App';
 
-    // REACT_APP_DEMO=true: aviso fijo de que los datos son inventados.
-    const esDemo = process.env.REACT_APP_DEMO === 'true';
+    // VITE_DEMO=true: aviso fijo de que los datos son inventados.
+    const esDemo = import.meta.env.VITE_DEMO === 'true';
 
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(
