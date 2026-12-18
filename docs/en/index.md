@@ -19,6 +19,8 @@ The project is in development and has no production deployment yet. It runs loca
 
 Several important points must be solved before deploying ([real email](produccion.md#email), [scheduling the backups](produccion.md#backups), etc.). Others are listed in [Known issues](problemas-conocidos.md).
 
+The plan, with its phases and dates, is in the [GitHub milestones](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestones) (in Spanish).
+
 ## Where to start
 
 - **I want to run the project on my machine** → [Getting started](puesta-en-marcha.md)

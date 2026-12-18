@@ -2,6 +2,8 @@
 # Update es/ first, then mirror the change in en/; see es/documentacion.md.
 site_name = "Deporteca"
 site_description = "Deporteca technical documentation"
+# GitHub Pages address: without it, the published 404 page loses its styles and links.
+site_url = "https://profesorjuanpegonzalez-afk.github.io/deporteca-app/en/"
 docs_dir = "en"
 site_dir = "site/en"
 
