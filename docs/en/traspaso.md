@@ -63,10 +63,11 @@ Only the repository administrator can change these, in *Settings*:
 1. **Legal texts** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): legal notice, privacy and cookies. With the texts, the maintainer creates the pages and the links. [Information for the legal texts](#information-for-the-legal-texts) lists what the app stores.
 2. **Real venues** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, preferably in one or two provinces. They are added with «Registrar entidad», in the admin, or by sending a spreadsheet to the maintainer. With the current settings, each one needs approval, a CIF and the fee ticked to appear on the map; the admin column *Qué falta para salir en el mapa* shows what is missing.
 3. **Articles** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): 3 to 5, own or links. They are written in the admin, under *Lugares → Artículos*; they start as drafts and show once [published](modelo-de-datos.md#articulo-article).
+4. **A larger logo, if there is one** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): the installed app's icon comes from a 344×285 pixel logo, enlarged. The original at 1024×1024 or more (or as SVG) would look sharper.
 
 ### 5. Pilot
 
-1. **General testing** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): on a phone and on a computer. Search and filters, map and «Cómo llegar», venue page, sign-up with an account, «Mi espacio», contact, articles and ranking. Each bug goes in an issue with the `bug` label. The mobile design was checked in a simulated browser, so it's worth trying on real phones, especially an iPhone.
+1. **General testing** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): on a phone and on a computer. Search and filters, map and «Cómo llegar», venue page, sign-up with an account, «Mi espacio», contact, articles and ranking. Each bug goes in an issue with the `bug` label. The mobile design was checked in a simulated browser, so it's worth trying on real phones, especially an iPhone. [Installing the app](produccion.md#checking-it-works) on an Android phone and an iPhone is also still to be tried; if it works, close [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
 2. **Test users** ([#67](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/67)): a list of athletes and organisations, a way to collect their feedback and an invitation message.
 
 ## Information for the legal texts
@@ -87,7 +88,7 @@ The email address of a manager's account is used to send them access codes and t
 
 The server also uses the IP to limit the number of requests, and it may appear in its technical logs.
 
-**Own cookies:** `csrftoken` (form security; created when the site is opened) and `sessionid` (keeps the session; when creating an account or signing in). There are no advertising or analytics cookies of our own.
+**Own cookies:** `csrftoken` (form security; created when the site is opened) and `sessionid` (keeps the session; when creating an account or signing in). There are no advertising or analytics cookies of our own. The browser also stores a copy of the website's files (program, styles and logo) so it opens without a connection; it includes no personal or venue data.
 
 **External services the browser contacts** (they see the visitor's IP): OpenStreetMap maps, Google Fonts typefaces and, only if the key is configured, Google Places. Addresses that are searched are sent, from the server, to the address provider. When the hosting, tunnel and email provider are chosen, add them to this list.
 
@@ -113,4 +114,4 @@ If you use the Cloudflare tunnel, add `--profile tunel` before `up`. Database ch
 
 ## After the pilot
 
-This is in the [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13) milestone: installable app, featured events, claiming a profile and paying the fee, and reviews. Pending technical details are in [Known issues](problemas-conocidos.md).
+This is in the [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13) milestone: featured events, claiming a profile and paying the fee, and reviews. Pending technical details are in [Known issues](problemas-conocidos.md).

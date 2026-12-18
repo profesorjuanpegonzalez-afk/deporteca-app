@@ -3,6 +3,9 @@
     import './index.css'; // ¡Esta línea es CRUCIAL!
     import { BrowserRouter } from 'react-router-dom';
     import App from './App';
+    import registrarServiceWorker from './instalable';
+
+    registrarServiceWorker();
 
     // VITE_DEMO=true: aviso fijo de que los datos son inventados.
     const esDemo = import.meta.env.VITE_DEMO === 'true';

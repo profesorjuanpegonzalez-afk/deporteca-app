@@ -249,7 +249,7 @@ On every pull request and every change to `main`, GitHub runs the **Comprobacion
 | Job | What it does |
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` and `manage.py test lugares.tests`, against a temporary PostgreSQL 15 database with `DJANGO_DEBUG=false` (so it runs `collectstatic` first) |
-| Frontend (React) | `npm ci`, `npm run lint` (warnings count as errors) and `npm run build`. Then it builds the production image, starts it and checks that nginx serves the home page, an app route and a `/static/` file |
+| Frontend (React) | `npm ci`, `npm run lint` (warnings count as errors) and `npm run build`. Then it builds the production image, starts it and checks that nginx serves the home page, an app route, the `/static/` files and those of the installable app (manifest, icons and `sw.js`) |
 | Backups («Copias de seguridad») | `shellcheck`, `docker compose -f compose.demo.yaml config -q` (validates the production file without starting it) and a real backup and restore with `scripts/copia.sh` and `scripts/restaurar.sh` in a temporary environment. See [Backups](produccion.md#backups) |
 | Documentation (ES and EN) | `zensical build`, then `zensical build -f zensical.en.toml` |
 
@@ -264,7 +264,7 @@ If you add or change a check, change the workflow too so they stay the same.
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | `deporteca_project/.env` doesn't exist or the variable is missing |
 | `connection to server at "localhost" … failed` | PostgreSQL isn't running (`docker start deporteca-pg`) or the password in `.env` doesn't match |
 | 404 at `http://127.0.0.1:8000/` | Normal: use `/api/` or `/admin/` |
-| "No se ha podido conectar con el backend de búsqueda" | The browser can't reach `VITE_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. The message shows the URL it's trying to reach |
+| "No se ha podido hacer la búsqueda" | The browser can't reach `VITE_BACKEND_API_BASE`: backend stopped, port 8000 not tunnelled, or CORS. In development, the message shows the URL it's trying to reach |
 | The search returns nothing | No publishable venues: approved, with a CIF and the fee up to date (or, with `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, just approved) |
 | I changed the frontend `.env` and nothing happens | With Docker, `docker compose up -d web`; without Docker, restart `npm start`. Check that the variables start with `VITE_` |
 | `Blocked request. This host … is not allowed` | You are opening the development app under another name: add it to `DEV_ALLOWED_HOSTS` in the frontend `.env` |

@@ -13,6 +13,7 @@ const SesionContext = createContext({
 export function SesionProvider({ children }) {
     const [cargando, setCargando] = useState(true);
     const [usuario, setUsuario] = useState(null);
+    const [sinComprobar, setSinComprobar] = useState(false);
 
     // Las respuestas de allauth traen el estado de la sesión: 200 = dentro, 401 = fuera.
     const fijarDesdeRespuesta = useCallback(({ status, datos }) => {
@@ -25,9 +26,11 @@ export function SesionProvider({ children }) {
         try {
             const respuesta = await auth('/auth/session');
             fijarDesdeRespuesta(respuesta);
+            setSinComprobar(false);
             return respuesta;
         } catch (e) {
             setUsuario(null);
+            setSinComprobar(true);
             return { status: 0, datos: null };
         } finally {
             setCargando(false);
@@ -43,6 +46,14 @@ export function SesionProvider({ children }) {
     }, []);
 
     useEffect(() => { actualizar(); }, [actualizar]);
+
+    // Si no se pudo preguntar por la sesión, se pregunta al volver la conexión (#54). Solo entonces:
+    // repetirlo con la sesión abierta podría sacar al gestor de un formulario a medias.
+    useEffect(() => {
+        if (!sinComprobar) return undefined;
+        window.addEventListener('online', actualizar);
+        return () => window.removeEventListener('online', actualizar);
+    }, [sinComprobar, actualizar]);
 
     const valor = useMemo(
         () => ({ cargando, usuario, actualizar, fijarDesdeRespuesta, salir }),

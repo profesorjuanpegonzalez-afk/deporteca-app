@@ -246,7 +246,7 @@ En cada pull request y en cada cambio en `main`, GitHub ejecuta el workflow **Co
 | Trabajo | Qué hace |
 |---|---|
 | Backend (Django) | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test lugares.tests`, con una base de datos PostgreSQL 15 temporal y `DJANGO_DEBUG=false` (por eso ejecuta antes `collectstatic`) |
-| Frontend (React) | `npm ci`, `npm run lint` (los avisos cuentan como errores) y `npm run build`. Después construye la imagen de producción, la arranca y comprueba que nginx sirve la portada, una ruta de la app y un archivo de `/static/` |
+| Frontend (React) | `npm ci`, `npm run lint` (los avisos cuentan como errores) y `npm run build`. Después construye la imagen de producción, la arranca y comprueba que nginx sirve la portada, una ruta de la app, los archivos de `/static/` y los de la app instalable (manifiesto, iconos y `sw.js`) |
 | Copias de seguridad | `shellcheck`, `docker compose -f compose.demo.yaml config -q` (valida el archivo de producción sin arrancarlo) y una copia y restauración reales con `scripts/copia.sh` y `scripts/restaurar.sh`, en un entorno temporal. Ver [Copias de seguridad](produccion.md#copias-de-seguridad) |
 | Documentación (ES y EN) | `zensical build` y después `zensical build -f zensical.en.toml` |
 
@@ -261,7 +261,7 @@ Si añades o cambias una comprobación, cambia también el workflow para que sig
 | `ImproperlyConfigured: Falta DJANGO_SECRET_KEY` | No existe `deporteca_project/.env` o falta la variable |
 | `connection to server at "localhost" … failed` | PostgreSQL no está en marcha (`docker start deporteca-pg`) o la contraseña de `.env` no coincide |
 | 404 en `http://127.0.0.1:8000/` | Normal: usa `/api/` o `/admin/` |
-| "No se ha podido conectar con el backend de búsqueda" | El navegador no llega a `VITE_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. El mensaje muestra la URL a la que intenta conectar |
+| "No se ha podido hacer la búsqueda" | El navegador no llega a `VITE_BACKEND_API_BASE`: backend parado, puerto 8000 sin túnel, o CORS. En desarrollo, el mensaje muestra la URL a la que intenta conectar |
 | La búsqueda no devuelve nada | No hay lugares publicables: aprobados, con CIF y con la cuota al día (o, con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true`, solo aprobados) |
 | He cambiado `.env` del frontend y no pasa nada | Con Docker, `docker compose up -d web`; sin Docker, reinicia `npm start`. Comprueba que las variables empiezan por `VITE_` |
 | `Blocked request. This host … is not allowed` | Abres la app de desarrollo con otro nombre: añádelo a `DEV_ALLOWED_HOSTS` en el `.env` del frontend |

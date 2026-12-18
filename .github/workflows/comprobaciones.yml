@@ -101,6 +101,13 @@ jobs:
           echo "$archivos" | grep -q '\.js$'
           echo "$archivos" | grep -q '\.css$'
           for archivo in $archivos; do curl -fsS "http://127.0.0.1:8080$archivo" -o /dev/null; done
+          # App instalable (#54). Si faltara un archivo, nginx devolvería index.html con un 200: se mira el contenido.
+          grep -q 'rel="manifest"' index.html.ci
+          curl -fsS http://127.0.0.1:8080/manifest.json | jq -e '.name == "DEPORTECAPP"'
+          curl -fsS http://127.0.0.1:8080/sw.js | grep -q precacheAndRoute
+          for icono in $(curl -fsS http://127.0.0.1:8080/manifest.json | jq -r '.icons[].src') /icono-apple-180.png; do
+            test "$(curl -fsS -o /dev/null -w '%{content_type}' "http://127.0.0.1:8080$icono")" = image/png
+          done
       - name: Registros si algo falla
         if: failure()
         run: docker logs web-ci

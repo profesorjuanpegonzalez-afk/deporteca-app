@@ -60,10 +60,11 @@ Solo los puede cambiar quien administra el repositorio, en *Settings*:
 1. **Textos legales** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): aviso legal, privacidad y cookies. Con los textos, el mantenedor crea las páginas y los enlaces. En [Datos para los textos legales](#datos-para-los-textos-legales) está lo que guarda la app.
 2. **Lugares reales** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, mejor en una o dos provincias. Se dan de alta con «Registrar entidad», en el admin, o enviando una hoja de cálculo al mantenedor. Con los ajustes actuales, cada uno necesita aprobación, CIF y cuota marcada para salir en el mapa; la columna *Qué falta para salir en el mapa* del admin lo indica.
 3. **Artículos** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): de 3 a 5, propios o enlaces. Se escriben en el admin, en *Lugares → Artículos*; empiezan como borrador y se ven al [publicarlos](modelo-de-datos.md#articulo).
+4. **Logo en grande, si existe** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): el icono de la app instalada sale de un logo de 344×285 píxeles, ampliado. Con el original en 1024×1024 o más (o en SVG) se vería más nítido.
 
 ### 5. Piloto
 
-1. **Pruebas generales** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): en el móvil y en el ordenador. Buscar y filtrar, mapa y «Cómo llegar», ficha, alta con cuenta, «Mi espacio», contacto, artículos y ranking. Cada fallo, en un issue con la etiqueta `bug`. El diseño móvil se ha revisado con un navegador simulado, así que conviene probarlo en teléfonos reales, sobre todo en un iPhone.
+1. **Pruebas generales** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): en el móvil y en el ordenador. Buscar y filtrar, mapa y «Cómo llegar», ficha, alta con cuenta, «Mi espacio», contacto, artículos y ranking. Cada fallo, en un issue con la etiqueta `bug`. El diseño móvil se ha revisado con un navegador simulado, así que conviene probarlo en teléfonos reales, sobre todo en un iPhone. Falta también [instalar la app](produccion.md#comprobar-que-funciona) en un Android y en un iPhone; si funciona, cierra [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
 2. **Usuarios de prueba** ([#67](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/67)): lista de deportistas y entidades, forma de recoger su opinión y mensaje de invitación.
 
 ## Datos para los textos legales
@@ -84,7 +85,7 @@ El correo de la cuenta de un gestor se usa para enviarle los códigos de acceso 
 
 El servidor también usa la IP para limitar el número de peticiones, y puede aparecer en sus registros técnicos.
 
-**Cookies propias:** `csrftoken` (seguridad de los formularios; se crea al abrir la web) y `sessionid` (mantiene la sesión; al crear una cuenta o entrar). No hay cookies de publicidad ni de analítica propias.
+**Cookies propias:** `csrftoken` (seguridad de los formularios; se crea al abrir la web) y `sessionid` (mantiene la sesión; al crear una cuenta o entrar). No hay cookies de publicidad ni de analítica propias. Además, el navegador guarda una copia de los archivos de la web (programa, estilos y logo) para abrirla sin conexión; no incluye datos personales ni de lugares.
 
 **Servicios externos que recibe el navegador** (ven la IP del visitante): mapas de OpenStreetMap, tipos de letra de Google Fonts y, solo si se configura la clave, Google Places. Las direcciones que se buscan se envían, desde el servidor, al proveedor de direcciones. Al elegir alojamiento, túnel y proveedor de correo, añádelos a esta lista.
 
@@ -110,4 +111,4 @@ Si usas el túnel de Cloudflare, añade `--profile tunel` antes de `up`. Los cam
 
 ## Para después del piloto
 
-Está en el milestone [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13): app instalable, eventos destacados, reclamar un perfil y pagar la cuota, y valoraciones. Los detalles técnicos pendientes están en [Problemas conocidos](problemas-conocidos.md).
+Está en el milestone [Después del piloto](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/milestone/13): eventos destacados, reclamar un perfil y pagar la cuota, y valoraciones. Los detalles técnicos pendientes están en [Problemas conocidos](problemas-conocidos.md).

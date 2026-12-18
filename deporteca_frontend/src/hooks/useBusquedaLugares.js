@@ -165,6 +165,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             const results = rawResults.map(normalizeLugarFromBackend);
             const total = Number.isFinite(payload.count) ? payload.count : results.length;
 
+            setError(null);
             setFilteredLugares(prev => reset ? results : [...prev, ...results]);
             setCurrentSearchPage(page);
             setHasMoreLugares(page * TAMANO_PAGINA < total);
@@ -174,10 +175,13 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             setFilteredLugares([]);
             setCurrentSearchPage(1);
             setHasMoreLugares(false);
-            setError(
-                'No se ha podido conectar con el backend de búsqueda. ' +
-                `Comprueba que Django está en ejecución en ${backendApiBaseVisible}.`
-            );
+            let mensaje = navigator.onLine
+                ? 'No se ha podido hacer la búsqueda. Comprueba tu conexión e inténtalo de nuevo en unos minutos.'
+                : 'No hay conexión a internet. La búsqueda se repetirá sola cuando vuelva.';
+            if (import.meta.env.DEV) {
+                mensaje += ` (Desarrollo: comprueba que Django está en ejecución en ${backendApiBaseVisible}.)`;
+            }
+            setError(mensaje);
         }
     }, [
         currentSearchPage,
@@ -201,7 +205,15 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         fetchFilteredLugaresRef.current(true);
     }, [filters, searchTerm, selectedDistance, locationCoordinates]);
 
-    const onLoadMore = useCallback(() => fetchFilteredLugares(false), [fetchFilteredLugares]);
+    // Si la búsqueda falló, se repite al volver la conexión (#54).
+    useEffect(() => {
+        if (!error) return undefined;
+        const repetir = () => fetchFilteredLugaresRef.current(true);
+        window.addEventListener('online', repetir);
+        return () => window.removeEventListener('online', repetir);
+    }, [error]);
+
+    const onLoadMore =useCallback(() => fetchFilteredLugares(false), [fetchFilteredLugares]);
 
     const resetFilters = useCallback(() => {
         setSearchTerm('');

@@ -196,3 +196,6 @@ If something is wrong (password, port, sender), the error shows right there. The
 - `https://<domain>/api/salud/` returns `{"estado": "ok"}`.
 - `https://<domain>/admin/` returns 404.
 - The «Versión de demostración» notice shows at the top of the site (turn it off with `DEMO_AVISO=false`).
+- The site can be installed (#54). It needs HTTPS. On Android (Chrome): ⋮ menu → *Install app* or *Add to Home screen*. On iPhone (Safari): *Share* → *Add to Home Screen*. In aeroplane mode, the app opens and says there is no connection.
+
+After an update, anyone who already had the site open or installed may see the previous version once more: the new one appears when they reload or reopen it.
