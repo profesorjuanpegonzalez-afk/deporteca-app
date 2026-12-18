@@ -29,57 +29,58 @@ from lugares.models import (
 
 FIXTURE_PROVINCIAS = Path(__file__).resolve().parents[3] / 'provincias_y_ccaa.json'
 
+# El nombre identifica al lugar al repetir el comando: si se cambia aquí, se crea otro.
 # (nombre, tipo, provincia, latitud, longitud, accesible,
 #  [(deporte, sexo, categoría de edad, tipo de competición, tipo de servicio), ...])
 LUGARES_DEMO = [
     ("Club Atletismo Retiro Demo", "club_asociacion", "Madrid", 40.415300, -3.684500, True, [
-        ("Atletismo", "Mixto", "Infantil", "Federada", "Entrenamiento y competicion"),
-        ("Atletismo", "Femenino", "Senior", "Federada", "Entrenamiento y competicion"),
+        ("Atletismo", "Mixto", "Infantil", "Federada", "Entrenamiento y competición"),
+        ("Atletismo", "Femenino", "Sénior", "Federada", "Entrenamiento y competición"),
     ]),
     ("Gimnasio Castellana Demo", "gimnasio", "Madrid", 40.453000, -3.688300, True, [
-        ("Gimnasia Deportiva", "Mixto", "Benjamin", "Escolar", "Entrenamiento"),
+        ("Gimnasia Deportiva", "Mixto", "Benjamín", "Escolar", "Entrenamiento"),
     ]),
     ("Piscina Montjuïc Demo", "piscina", "Barcelona", 41.364000, 2.153000, True, [
-        ("Natacion", "Mixto", "Alevin", "Federada", "Entrenamiento y competicion"),
-        ("Waterpolo", "Masculino", "Cadete", "Federada", "Entrenamiento y competicion"),
-        ("Natacion", "Mixto", "Prebenjamin", "Torneos no oficiales", "Campus Verano"),
+        ("Natación", "Mixto", "Alevín", "Federada", "Entrenamiento y competición"),
+        ("Waterpolo", "Masculino", "Cadete", "Federada", "Entrenamiento y competición"),
+        ("Natación", "Mixto", "Prebenjamín", "Torneos no oficiales", "Campus Verano"),
     ]),
     ("Club Baloncesto Eixample Demo", "club_asociacion", "Barcelona", 41.387000, 2.170000, False, [
-        ("Baloncesto 5x5", "Femenino", "Infantil", "Federada", "Entrenamiento y competicion"),
-        ("Baloncesto 3x3", "Mixto", "Junior", "Torneos no oficiales", "Entrenamiento"),
+        ("Baloncesto 5x5", "Femenino", "Infantil", "Federada", "Entrenamiento y competición"),
+        ("Baloncesto 3x3", "Mixto", "Júnior", "Torneos no oficiales", "Entrenamiento"),
     ]),
     ("Centro Deportivo Turia Demo", "centro", "Valencia/València", 39.470000, -0.376000, True, [
-        ("Padel", "Mixto", "Senior", "Municipal", "Entrenamiento"),
-        ("Tenis", "Mixto", "Alevin", "Escolar", "Tecnificacion"),
+        ("Pádel", "Mixto", "Sénior", "Municipal", "Entrenamiento"),
+        ("Tenis", "Mixto", "Alevín", "Escolar", "Tecnificación"),
     ]),
     ("Club Voley Triana Demo", "club_asociacion", "Sevilla", 37.377000, -5.987000, False, [
-        ("Voley", "Femenino", "Cadete", "Federada", "Entrenamiento y competicion"),
+        ("Vóley","Femenino", "Cadete", "Federada", "Entrenamiento y competición"),
     ]),
     ("Escuela Fútbol Malagueta Demo", "club_asociacion", "Málaga", 36.720000, -4.420000, False, [
-        ("Futbol 7", "Mixto", "Benjamin", "Municipal", "Entrenamiento y competicion"),
-        ("Futbol Sala", "Masculino", "Infantil", "Escolar", "Campus Navidad"),
+        ("Fútbol 7", "Mixto", "Benjamín", "Municipal", "Entrenamiento y competición"),
+        ("Fútbol Sala", "Masculino", "Infantil", "Escolar", "Campus Navidad"),
     ]),
     ("Frontón y Escalada Abando Demo", "centro", "Bizkaia", 43.263000, -2.935000, True, [
         ("Escalada", "Mixto", "Juvenil", "Torneos no oficiales", "Entrenamiento"),
     ]),
     ("Club Rugby Ebro Demo", "club_asociacion", "Zaragoza", 41.656000, -0.877000, False, [
-        ("Rugby", "Femenino", "Alevin", "Federada", "Entrenamiento y competicion"),
+        ("Rugby", "Femenino", "Alevín", "Federada", "Entrenamiento y competición"),
         ("Rugby", "Mixto", "Infantil", "Municipal", "Entrenamiento"),
     ]),
     ("Piscina Riazor Demo", "piscina", "A Coruña", 43.370000, -8.396000, True, [
-        ("Natacion", "Mixto", "Senior", "Municipal", "Entrenamiento"),
+        ("Natación", "Mixto", "Sénior", "Municipal", "Entrenamiento"),
     ]),
     ("Club Balonmano Segura Demo", "club_asociacion", "Murcia", 37.984000, -1.128000, False, [
-        ("Balonmano", "Masculino", "Cadete", "Federada", "Entrenamiento y competicion"),
+        ("Balonmano", "Masculino", "Cadete", "Federada", "Entrenamiento y competición"),
     ]),
     ("Sala Esgrima Pisuerga Demo", "centro", "Valladolid", 41.652000, -4.724000, True, [
-        ("Esgrima", "Mixto", "Infantil", "Federada", "Tecnificacion"),
+        ("Esgrima", "Mixto", "Infantil", "Federada", "Tecnificación"),
     ]),
     ("Centro Hockey Palma Demo", "centro", "Illes Balears", 39.570000, 2.650000, False, [
-        ("Hockey Hierba", "Mixto", "Alevin", "Escolar", "Campus Verano"),
+        ("Hockey Hierba", "Mixto", "Alevín", "Escolar", "Campus Verano"),
     ]),
     ("Gimnasio Alhambra Demo", "gimnasio", "Granada", 37.177000, -3.598000, True, [
-        ("Gimnasia Deportiva", "Femenino", "Juvenil", "Federada", "Entrenamiento y competicion"),
+        ("Gimnasia Deportiva", "Femenino", "Juvenil", "Federada", "Entrenamiento y competición"),
     ]),
 ]
 

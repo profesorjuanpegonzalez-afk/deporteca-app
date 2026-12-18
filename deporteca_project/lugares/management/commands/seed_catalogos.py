@@ -16,14 +16,14 @@ class Command(BaseCommand):
         deportes = [
             "Baloncesto 5x5",
             "Baloncesto 3x3",
-            "Futbol 7",
-            "Futbol Sala",
-            "Voley",
+            "Fútbol 7",
+            "Fútbol Sala",
+            "Vóley",
             "Waterpolo",
             "Balonmano",
             "Escalada",
-            "Natacion",
-            "Padel",
+            "Natación",
+            "Pádel",
             "Tenis",
             "Rugby",
             "Atletismo",
@@ -34,8 +34,8 @@ class Command(BaseCommand):
 
         tipos_servicio = [
             "Entrenamiento",
-            "Entrenamiento y competicion",
-            "Tecnificacion",
+            "Entrenamiento y competición",
+            "Tecnificación",
             "Campus Navidad",
             "Campus Verano",
         ]
@@ -48,16 +48,16 @@ class Command(BaseCommand):
         ]
 
         categorias_edad = [
-            "Prebenjamin",
-            "Benjamin",
-            "Alevin",
+            "Prebenjamín",
+            "Benjamín",
+            "Alevín",
             "Infantil",
             "Cadete",
-            "Junior",
+            "Júnior",
             "Juvenil",
             "U20",
             "U22",
-            "Senior",
+            "Sénior",
             "Profesional",
         ]
 

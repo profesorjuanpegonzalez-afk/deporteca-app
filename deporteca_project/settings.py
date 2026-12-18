@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',  # búsqueda sin tildes: lookup `unaccent` (#155)
     'rest_framework',
     'django_filters',
     'allauth.mfa',  # doble factor del personal (#68); antes que lugares, que cambia su página del admin

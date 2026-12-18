@@ -35,6 +35,10 @@ La web queda en `http://127.0.0.1:8080` (solo en la propia máquina). Delante ha
 !!! warning "La web se compila con su configuración"
     Las variables `REACT_APP_*` quedan dentro del JavaScript al compilar. Si cambias `.env.demo`, vuelve a ejecutar `up -d --build`.
 
+### Base de datos
+
+PostgreSQL 13 o posterior (`compose.demo.yaml` usa la 15). La búsqueda sin tildes (#155) necesita la extensión `unaccent`, que viene con PostgreSQL. La crea sola la migración al arrancar la API: es una extensión «de confianza», así que basta con que el usuario de la app sea el propietario de la base de datos (o tenga permiso `CREATE` en ella); no hace falta un superusuario. Si el alojamiento ofrece PostgreSQL gestionado, comprueba que permite `unaccent`.
+
 ## Admin
 
 `/admin/` solo responde en el host de `DEMO_HOST_ADMIN` (por ejemplo, un nombre interno con HTTPS). Para crear el usuario:
