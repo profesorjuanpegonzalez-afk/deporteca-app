@@ -478,6 +478,143 @@ class MotivosNoVisibleTests(APITestCase):
         self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
 
 
+class DocumentacionRevisadaTests(APITestCase):
+    """Nombre o CIF duplicado: el personal puede darlo por revisado y el aviso nunca se queda anticuado."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        cls.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        cls.primero = crear_lugar_publicable('Club Repetido', cif='B10000001')
+        cls.segundo = crear_lugar_publicable('Club repetido', cif='B10000002', gestor=cls.gestora)
+
+    def _visible(self, lugar):
+        return Lugar.objects.publicables().filter(pk=lugar.pk).exists()
+
+    def _guardar_en_admin(self, lugar, **cambios):
+        datos = {
+            'nombre': lugar.nombre, 'tipo': lugar.tipo, 'cif': lugar.cif,
+            'estado_aprobacion': lugar.estado_aprobacion, 'suscripcion_activa': 'on',
+        }
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        datos.update(cambios)
+        entrar_como_personal(self.client, self.admin)
+        respuesta = self.client.post(f'/admin/lugares/lugar/{lugar.pk}/change/', datos)
+        self.assertEqual(respuesta.status_code, 302)
+        lugar.refresh_from_db()
+
+    def test_sin_revisar_el_duplicado_bloquea(self):
+        self.assertTrue(self.segundo.requiere_documentacion)
+        self.assertFalse(self._visible(self.segundo))
+
+    def test_los_dos_visibles_tras_la_revision(self):
+        for lugar in (self.primero, self.segundo):
+            self._guardar_en_admin(lugar, documentacion_revisada='on')
+            self.assertFalse(lugar.requiere_documentacion)
+            self.assertEqual(lugar.motivo_documentacion, '')
+        # Los guardados posteriores no vuelven a bloquearlos.
+        self.primero.save()
+        self.segundo.save()
+        self.assertTrue(self._visible(self.primero))
+        self.assertTrue(self._visible(self.segundo))
+
+    def test_cambiar_cif_o_nombre_anula_la_revision(self):
+        for campo, valor in (('cif', 'b10000001'), ('nombre', 'CLUB REPETIDO SUR')):
+            with self.subTest(campo=campo):
+                Lugar.objects.filter(pk=self.segundo.pk).update(
+                    nombre='Club repetido', cif='B10000002', documentacion_revisada=True)
+                self.segundo.refresh_from_db()
+                # La casilla sigue marcada en el formulario: era la revisión de los datos anteriores.
+                self._guardar_en_admin(self.segundo, documentacion_revisada='on', **{campo: valor})
+                self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertFalse(self.segundo.requiere_documentacion)  # el nombre nuevo ya no está repetido
+
+    def test_cif_duplicado_tras_la_revision_vuelve_a_bloquear(self):
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        self.segundo.cif = self.primero.cif
+        self.segundo.save(update_fields=['cif'])
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertIn('mismo CIF', self.segundo.motivo_documentacion)
+        self.assertFalse(self._visible(self.segundo))
+
+    def test_cambiar_datos_y_marcar_la_revision_a_la_vez(self):
+        self._guardar_en_admin(self.segundo, cif=self.primero.cif, documentacion_revisada='on')
+        self.assertTrue(self.segundo.documentacion_revisada)
+        self.assertFalse(self.segundo.requiere_documentacion)
+
+    def test_cambiar_solo_mayusculas_conserva_la_revision(self):
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on', nombre='CLUB REPETIDO')
+        self.assertTrue(self.segundo.documentacion_revisada)
+
+    def test_update_fields_usa_lo_guardado_y_no_lo_que_hay_en_memoria(self):
+        antigua = Lugar.objects.get(pk=self.segundo.pk)
+        self._guardar_en_admin(self.segundo, documentacion_revisada='on')
+        antigua.nombre = 'Sin guardar'
+        antigua.save(update_fields=['estado_aprobacion'])
+        self.segundo.refresh_from_db()
+        self.assertEqual(self.segundo.nombre, 'Club repetido')
+        self.assertTrue(self.segundo.documentacion_revisada)
+        self.assertTrue(self._visible(self.segundo))
+
+    def test_update_fields_vacio_no_guarda(self):
+        Lugar.objects.filter(pk=self.segundo.pk).update(requiere_documentacion=False)
+        self.segundo.save(update_fields=[])
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.requiere_documentacion)
+
+    def test_gestora_no_puede_marcarla_ni_la_ve(self):
+        self.client.force_authenticate(self.gestora)
+        respuesta = self.client.patch(
+            f'/api/mi-lugar/{self.segundo.pk}/', {'documentacion_revisada': True}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('documentacion_revisada', respuesta.json())
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.documentacion_revisada)
+        self.assertTrue(self.segundo.requiere_documentacion)
+
+    def test_la_api_publica_no_la_muestra(self):
+        self.client.force_authenticate(None)
+        datos = self.client.get(f'/api/lugares/{self.primero.pk}/').json()
+        self.assertNotIn('documentacion_revisada', datos)
+
+    def test_admin_los_campos_calculados_son_de_solo_lectura(self):
+        entrar_como_personal(self.client, self.admin)
+        pagina = self.client.get(f'/admin/lugares/lugar/{self.segundo.pk}/change/')
+        self.assertContains(pagina, 'name="documentacion_revisada"')
+        self.assertNotContains(pagina, 'name="requiere_documentacion"')
+        self.assertNotContains(pagina, 'name="motivo_documentacion"')
+
+    def _aprobar_por_api(self, lugar):
+        self.client.force_authenticate(self.admin)
+        visible = self.client.post(f'/api/lugares/{lugar.pk}/aprobar/').json()['visible']
+        self.client.force_authenticate(None)
+        return visible
+
+    def _activar_en_admin(self, lugar):
+        contacto = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
+                                           lugar_vinculado=lugar, estado_solicitud='converted')
+        entrar_como_personal(self.client, self.admin)
+        respuesta = self.client.post('/admin/lugares/contacto/', {
+            'action': 'activar_lugar_vinculado', '_selected_action': [contacto.pk],
+        }, follow=True)
+        return '1 lugar(es) activados y visibles en el mapa.' in [str(m) for m in respuesta.context['messages']]
+
+    def test_aprobar_y_activar_dicen_la_visibilidad_real(self):
+        """El aviso guardado puede estar anticuado en los dos sentidos: aprobar lo pone al día."""
+        for aprobar in (self._aprobar_por_api, self._activar_en_admin):
+            for nombre, anticuado in (('Club único', True), ('Club Repetido', False)):
+                with self.subTest(accion=aprobar.__name__, nombre=nombre):
+                    Lugar.objects.filter(pk=self.segundo.pk).update(
+                        nombre=nombre, estado_aprobacion='pending', requiere_documentacion=anticuado)
+                    dice_visible = aprobar(self.segundo)
+                    self.assertEqual(dice_visible, nombre == 'Club único')
+                    self.assertEqual(self._visible(self.segundo), dice_visible)
+
+
 class ActivoVerificadoTests(APITestCase):
     """Activo (aprobado) frente a verificado (cuota al día), con los dos valores del interruptor (#36)."""
 

@@ -33,7 +33,7 @@ flowchart TD
 ## Reglas automáticas al guardar un `Lugar`
 
 - **Geocodificación:** si tiene `direccion` pero no coordenadas, se consultan a Nominatim. Si falla, se guarda igualmente sin coordenadas.
-- **Control de duplicados:** si otra entidad tiene el mismo nombre o el mismo CIF, se marca `requiere_documentacion = True` con el motivo. Así se evita que alguien suplante a otra entidad. El lugar queda oculto hasta que la administración lo resuelva.
+- **Control de duplicados:** si otra entidad tiene el mismo nombre o el mismo CIF, se marca `requiere_documentacion = True` con el motivo. Así se evita que alguien suplante a otra entidad. El lugar queda oculto hasta que la administración lo resuelva: comprueba los documentos y marca **«Documentación revisada»** (`documentacion_revisada`) en la ficha del lugar, en el admin. Desde entonces el duplicado ya no lo bloquea. La marca es de cada lugar: si los dos que coinciden son correctos, hay que marcarla en ambos, porque el que ya estaba publicado también se bloquea la próxima vez que se guarde. Se desmarca sola si cambian el nombre o el CIF (no cuentan las mayúsculas), salvo que se marque en ese mismo guardado. `requiere_documentacion` y `motivo_documentacion` son de solo lectura en el admin y se recalculan en cada guardado, también al activar o aprobar.
 
 ## Activo y verificado
 
