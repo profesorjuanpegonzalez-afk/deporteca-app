@@ -2064,6 +2064,74 @@ class FiltrosPorPerfilTests(APITestCase):
                 self.assertEqual([f['id'] for f in filas], [self.femenino_lugar.id])
 
 
+class BusquedaPorTextoTests(APITestCase):
+    """El texto (q) busca en nombre, descripción, dirección y deporte de las ofertas públicas."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.rugby = Deporte.objects.create(nombre='Rugby')
+        cls.tenis = Deporte.objects.create(nombre='Tenis')
+        cls.masculino = Sexo.objects.create(opcion='Masculino')
+        cls.femenino = Sexo.objects.create(opcion='Femenino')
+
+        # «A Norte»: dos ofertas de rugby (masculino y sin sexo) y tenis femenino.
+        cls.norte = crear_lugar_publicable('A Norte')
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.rugby, sexo_permitido=cls.masculino)
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.rugby)
+        OfertaDeportiva.objects.create(lugar=cls.norte, deporte=cls.tenis, sexo_permitido=cls.femenino)
+        # «B Sur»: rugby femenino.
+        cls.sur = crear_lugar_publicable('B Sur')
+        OfertaDeportiva.objects.create(lugar=cls.sur, deporte=cls.rugby, sexo_permitido=cls.femenino)
+        # «C Pausado»: su oferta de rugby está en pausa, el público no la ve.
+        cls.pausado = crear_lugar_publicable('C Pausado')
+        OfertaDeportiva.objects.create(lugar=cls.pausado, deporte=cls.rugby, activa=False)
+        # Coinciden por el nombre o la descripción, sin ofertas.
+        cls.contiene = crear_lugar_publicable('D Club de Rugby')
+        cls.empieza = crear_lugar_publicable('Rugby Este')
+        cls.descripcion = crear_lugar_publicable('A Descripción', descripcion='Campo de rugby')
+
+    def _datos(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        return respuesta.json()
+
+    def _ids(self, **params):
+        return [f['id'] for f in self._datos(**params)['results']]
+
+    def test_encuentra_por_deporte_sin_repetir_y_en_orden(self):
+        # Nombre que empieza por el texto, nombre que lo contiene y el resto por orden alfabético.
+        esperado = [self.empieza.id, self.contiene.id, self.descripcion.id, self.norte.id, self.sur.id]
+        self.assertEqual(self._ids(q='rugby'), esperado)
+        self.assertEqual(self._ids(q='RUG'), esperado)
+        self.assertEqual(self._ids(q='tenis'), [self.norte.id])
+
+    def test_una_oferta_en_pausa_no_cuenta(self):
+        self.assertNotIn(self.pausado.id, self._ids(q='rugby'))
+        self.assertEqual(self._ids(q='pausado'), [self.pausado.id])
+
+    def test_total_y_paginas(self):
+        paginas = [self._datos(q='rugby', page=n, page_size=2) for n in (1, 2, 3)]
+        self.assertEqual([p['count'] for p in paginas], [5, 5, 5])
+        ids = [f['id'] for p in paginas for f in p['results']]
+        self.assertEqual(ids, self._ids(q='rugby'))
+
+    def test_el_deporte_del_texto_y_los_filtros_son_de_la_misma_oferta(self):
+        # «A Norte» tiene rugby masculino y tenis femenino: no es rugby femenino.
+        self.assertEqual(self._ids(q='rugby', sexo_id=self.femenino.id), [self.sur.id])
+        self.assertEqual(self._ids(q='rugby', sexo_id=self.masculino.id), [self.norte.id])
+        self.assertEqual(self._ids(q='rugby', deporte_id=self.rugby.id), [self.norte.id, self.sur.id])
+        self.assertEqual(self._ids(q='rugby', deporte_id=self.tenis.id), [])
+        # Si el texto coincide con el nombre del lugar, los filtros se aplican como siempre.
+        self.assertEqual(self._ids(q='norte', sexo_id=self.femenino.id), [self.norte.id])
+
+    def test_un_lugar_no_publicable_no_sale_por_su_deporte(self):
+        oculto = crear_lugar_publicable('E Oculto', estado_aprobacion='pending')
+        OfertaDeportiva.objects.create(lugar=oculto, deporte=self.rugby)
+        self.assertNotIn(oculto.id, self._ids(q='rugby'))
+
+
 class RegistroDeBusquedasTests(APITestCase):
     """Cada búsqueda se guarda para las estadísticas (#60), sin datos de quién busca."""
 

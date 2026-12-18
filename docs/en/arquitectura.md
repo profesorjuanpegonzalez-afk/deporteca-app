@@ -45,7 +45,7 @@ sequenceDiagram
 
 1. On startup the frontend loads every **catalogue** from Django (sports, provinces, autonomous communities, sexes, age categories, event, competition and service types, venue types, facility services). These fill the filter dropdowns.
 2. A search calls `busqueda-avanzada`. Django:
-    - searches the text in name, description and address, ranking names that **start** with the text highest;
+    - searches the text in name, description, address and the sport of active offers, ranking names that **start** with the text highest;
     - filters by province, community, venue type, accessibility, facility services and by **sports offers** (sport, sex, age, competition, service, all exact matches and met by **one and the same offer**);
     - if it receives a starting point (`latitud`, `longitud`), computes the distance to each venue and sorts by it; with `radio_km`, it also keeps only the venues inside that radius;
     - **returns only publishable venues** (see [Entity lifecycle](ciclo-de-vida-entidad.md));
