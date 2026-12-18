@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content-main">
+  {% if codigos %}
+    <p><strong>Guarda estos códigos ahora: no se vuelven a mostrar.</strong>
+      Cada uno sirve una sola vez para entrar si no tienes el móvil. Guárdalos en un gestor de contraseñas o en papel, no en el mismo móvil.</p>
+    <ul id="codigos-respaldo" style="columns: 2; max-width: 300px; font-family: monospace; font-size: 1.1rem;">
+      {% for codigo in codigos %}<li>{{ codigo }}</li>{% endfor %}
+    </ul>
+    <p><a class="button" style="padding: 10px 15px;" href="{{ siguiente }}">Ya los he guardado: continuar</a></p>
+  {% else %}
+    <p>Te quedan <strong>{{ quedan }}</strong> códigos de respaldo sin usar. Por seguridad no se vuelven a mostrar.</p>
+    <p>Para crear otros, escribe un código de tu app de autenticación (o uno de respaldo). Los anteriores dejan de funcionar.</p>
+    {% for error in form.code.errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+    <form method="post">{% csrf_token %}
+      <p>
+        <label for="id_code">Código:</label>
+        <input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" required>
+        <input type="submit" value="Crear códigos nuevos">
+      </p>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

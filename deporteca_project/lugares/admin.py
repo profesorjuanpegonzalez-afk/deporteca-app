@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib import messages
-from django import forms 
+from django import forms
+from allauth.mfa.models import Authenticator
 from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
     TipoEvento, Evento, TipoCompeticion, TipoServicioOferta, SearchLog, Contacto, Sugerencia,
@@ -263,6 +264,26 @@ class InteraccionLugarAdmin(admin.ModelAdmin):
     list_select_related = ('lugar',)
 
     # Son contadores que suma la web: se consultan y se pueden borrar, no se crean ni se editan a mano.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+admin.site.unregister(Authenticator)
+
+
+@admin.register(Authenticator)
+class DobleFactorAdmin(admin.ModelAdmin):
+    """Doble factor de cada cuenta (#68). Sustituye a la página de allauth, que enseña los secretos.
+
+    Borrar las filas de una persona le restablece el 2FA: lo activará de nuevo al entrar.
+    """
+    list_display = ('user', 'type', 'created_at', 'last_used_at')
+    list_filter = ('type',)
+    exclude = ('data',)
+
     def has_add_permission(self, request):
         return False
 

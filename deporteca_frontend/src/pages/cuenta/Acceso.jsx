@@ -42,6 +42,9 @@ export function Entrar() {
                 navigate(destino(location), { replace: true });
             } else if (respuesta.status === 401 && pasoPendiente(respuesta.datos, 'verify_email')) {
                 navigate('/cuenta/confirmar', { state: { email, siguiente: location.state?.siguiente } });
+            } else if (respuesta.status === 401 && pasoPendiente(respuesta.datos, 'mfa_authenticate')) {
+                // Cuenta con doble factor: es del personal, que entra por /admin/ (#68)
+                setMensaje({ tipo: 'error', texto: 'Esta cuenta es del personal de Deporteca y entra por el panel de administración. Para gestionar un lugar, usa una cuenta con otro correo.' });
             } else if (respuesta.status === 409) {
                 await actualizar();
                 navigate('/cuenta', { replace: true });

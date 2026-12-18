@@ -1,0 +1,24 @@
+{% extends "admin/login.html" %}
+
+{% block content %}
+{% for error in form.code.errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+<div id="content-main">
+  <p>Para entrar en la administración hace falta un segundo paso, además de la contraseña. Solo se configura una vez:</p>
+  <ol>
+    <li>Instala en el móvil una app de autenticación (Google Authenticator, Aegis, 2FAS, Bitwarden…).</li>
+    <li>Escanea este código con la app:</li>
+  </ol>
+  {# Fondo blanco fijo: en el tema oscuro del admin el QR no se podría leer. #}
+  <div style="background: #fff; width: 200px; margin: 0 auto;" class="codigo-qr">{{ qr }}</div>
+  <p>¿No puedes escanearlo? Escribe esta clave en la app:<br>
+    <code style="overflow-wrap: anywhere;">{{ secreto }}</code></p>
+  <form method="post" id="login-form">{% csrf_token %}
+    <div class="form-row">
+      <label for="id_code">Código de 6 cifras que muestra la app:</label>
+      <input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" required>
+    </div>
+    <div class="submit-row"><input type="submit" value="Activar y entrar"></div>
+  </form>
+</div>
+<style>.codigo-qr svg { display: block; width: 200px; height: 200px; }</style>
+{% endblock %}
