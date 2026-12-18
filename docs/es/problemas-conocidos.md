@@ -16,4 +16,5 @@ La app ya no usa Firebase, pero el proyecto de Firebase sigue existiendo con dat
 
 - **Teselas de OpenStreetMap en producción.** El mapa usa por defecto los servidores de OpenStreetMap, cuya [política de uso](https://operations.osmfoundation.org/policies/tiles/) no permite un uso intensivo. Para el piloto basta; con más tráfico hay que configurar otro proveedor con `REACT_APP_MAP_TILE_URL`.
 - **Falta elegir el proveedor de direcciones para producción.** Por defecto se usa el Nominatim público, que no permite un uso intensivo. Ya se puede cambiar con `DEPORTECA_GEOCODER_URL` (#47); las opciones están en [Producción](produccion.md#busqueda-de-direcciones-geocodificacion).
+- **El buscador distingue las tildes** (#155). Quien escribe «fútbol» no encuentra un deporte o un lugar guardado como «Futbol», ni al revés. El filtro por deporte sí funciona, porque no usa el texto.
 - **«Usar mi ubicación» necesita HTTPS.** El navegador solo da la ubicación en páginas seguras (o en `localhost`). En el entorno de desarrollo por http el botón explica que hay que escribir una dirección.

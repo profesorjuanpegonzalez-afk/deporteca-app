@@ -37,7 +37,7 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 
 | Parameter | Type | Effect |
 |---|---|---|
-| `q` | text | Searches name, description, address and the sport of active offers (not paused ones). Sorted by relevance: names that start with the text first, then names that contain it, then the rest. With sports-offer filters, the offer whose sport matches must meet them too |
+| `q` | text | Searches name, description, address and the sport of active offers (not paused ones). Sorted by relevance: names that start with the text first, then names that contain it, then the rest. With sports-offer filters, the offer whose sport matches must meet them too. Accent-sensitive (#155) |
 | `provincia_id`, `comunidad_autonoma_id` | id | Location |
 | `tipo_lugar` | text | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
 | `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball). Paused offers don't count |

@@ -13,6 +13,8 @@ Para poder avanzar se eligió un comportamiento en cada caso. Todos se pueden ca
 | **¿Sale en el mapa un lugar que no paga?** | No: solo salen los aprobados con CIF y la cuota al día | Variable `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` y volver a crear la API | Salen todos los aprobados. Los que no pagan, detrás y con una ficha básica sin teléfono, correo ni web. Ver [Activo y verificado](ciclo-de-vida-entidad.md#activo-y-verificado) |
 | **Fin de la cuota** | Se marca a mano en el admin. La fecha «Cuota pagada hasta» es opcional; vacía = no vence | En el admin, en la ficha del lugar | Pasada la fecha, el lugar deja de estar verificado y, con el ajuste anterior, deja de salir |
 | **Cambios de los gestores** | Se publican al momento. Nombre, CIF, tipo y ubicación solo los cambia el personal | Issue nuevo (revisión previa) | Con revisión, los cambios tardarían en verse |
+| **Nombre o CIF repetido** | El lugar queda oculto hasta que el personal ve los documentos y marca «Documentación revisada» | En el admin, en la ficha de cada lugar. Ver [las reglas](ciclo-de-vida-entidad.md#reglas-automaticas-al-guardar-un-lugar) | Al marcarla, el duplicado deja de ocultar el lugar |
+| **Aviso al gestor** | Un solo correo, la primera vez que su lugar sale en la web | Issue nuevo | Se podría avisar también de otros cambios, como el fin de la cuota |
 | **«Género» en el ranking** | Es el público de las ofertas del lugar (masculino, femenino, mixto), nunca un dato de quien busca | Issue nuevo | — |
 | **Filtro «Femenino» o «Masculino»** | Coincidencia exacta: no incluye las ofertas «Mixto» | Issue nuevo | Si se incluyen, saldrían más resultados |
 | **Orden del ranking** | Más visitas a la ficha y, a igualdad, más clics. Últimos 30 días, sin mínimo de visitas | Issue nuevo (`RankingView` en `lugares/views.py`) | Al principio, un lugar con una sola visita puede aparecer |
@@ -77,6 +79,8 @@ Esto describe lo que hace la app, para quien escriba los textos. No es asesorami
 | Persona de contacto, correo, teléfono, CIF, dirección y redes | Alta de un lugar | Gestor y entidad. En un lugar verificado se publican el teléfono, el correo y la web |
 | Filtros y texto de cada búsqueda, número de resultados y fecha | Cada búsqueda | De nadie: no se guarda usuario, IP ni navegador. El texto es libre, así que podría contener lo que alguien escriba |
 | **Recuento de visitas y clics** por lugar y día | Al abrir una ficha o pulsar un contacto | De nadie: solo lugar, tipo, día y total. El texto de privacidad debe mencionarlo |
+
+El correo de la cuenta de un gestor se usa para enviarle los códigos de acceso y para avisarle, una vez, de que su lugar ya sale en la web.
 
 El servidor también usa la IP para limitar el número de peticiones, y puede aparecer en sus registros técnicos.
 
