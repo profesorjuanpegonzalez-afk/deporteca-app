@@ -57,8 +57,12 @@ Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 |---|---|---|
 | Búsqueda, mapa y tarjetas | — | **Django** |
 | Crear, editar y borrar lugares, catálogos y logos | **Django admin** (`/admin/`) | Django |
-| Formulario de contacto / alta de entidad | **Django** (`/api/contactos/`) | Django admin |
-| Sugerir un lugar | **Django** (`/api/sugerencias/`) | Django admin |
+| Página de contacto | **Django** (`/api/contactos/`) | Django admin |
+| Cuentas de gestores | **Django** (`/api/auth/`) | Django |
+| Alta de un lugar con cuenta | **Django** (`/api/altas/`) | Django admin y «Mi espacio» |
+| Ficha, logo y ofertas, por su gestor | **Django** (`/api/mi-lugar/`) | Django |
+| Búsquedas, visitas y clics (sin datos personales) | **Django** (`SearchLog`, `InteraccionLugar`) | Django (`/api/ranking/`) y Django admin |
+| Sugerir un lugar (solo API, sin formulario en la web) | **Django** (`/api/sugerencias/`) | Django admin |
 | Artículos (borrador / publicado) | **Django admin** (`/admin/`) | Django (`/api/articulos/`, solo publicados) |
 
 ## Servicios externos
@@ -66,6 +70,7 @@ Todo está en Django (PostgreSQL). La app web no usa Firebase desde #12.
 | Servicio | Para qué | Dónde |
 |---|---|---|
 | Nominatim (OpenStreetMap) o un servicio compatible (`DEPORTECA_GEOCODER_URL`, #47) | Geocodificar direcciones a coordenadas | Solo el backend (`lugares/geocodificacion.py`): `Lugar.save()`, `/api/address-suggestions/search/` y el filtro `address_query`. La web lo usa a través de la API |
-| Google Places | Autocompletado de direcciones | Frontend (`PlaceAutocomplete.jsx`) |
+| Google Places (opcional, solo con clave) | Autocompletado de direcciones en «Cerca de» | Frontend (`PlaceAutocomplete.jsx`) |
+| Google Fonts | Tipos de letra | Frontend (`index.css`) |
 | OpenStreetMap (configurable) | Teselas del mapa | Frontend (`MapComponent.js`) |
 | SMTP (`EMAIL_HOST`, #51) | Aviso por email de nuevas solicitudes y mensajes, y códigos de las cuentas de gestores | Backend (`lugares/signals.py` y allauth) |

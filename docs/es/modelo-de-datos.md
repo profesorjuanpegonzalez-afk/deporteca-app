@@ -61,7 +61,7 @@ Qué ofrece un lugar: **una combinación de deporte × sexo × categoría de eda
 
 - Se pueden preparar ofertas aunque el lugar aún no sea publicable; la API pública solo las muestra cuando lo es.
 - El gestor del lugar crea, edita y borra sus ofertas desde `/api/mi-lugar/{id}/ofertas/`.
-- Cuando el frontend guarda un lugar con varias edades y sexos para un mismo deporte, el backend crea una oferta por cada combinación (producto cartesiano).
+- El alta con cuenta crea una oferta por cada deporte elegido; el gestor completa después edad, sexo, competición y servicio.
 - `activa`: solo las ofertas activas se devuelven en la API.
 
 ## `Evento`
@@ -72,9 +72,9 @@ Eventos de un lugar (torneos, jornadas, etc.): `titulo`, `tipo_evento`, `descrip
 
 | Modelo | Qué es | Cómo se crea |
 |---|---|---|
-| `Contacto` | Solicitud de alta de una entidad (`tipo = alta`) o mensaje de la página de contacto (`tipo = consulta`). Las «Solicitudes pendientes» del admin solo muestran altas. Contiene los datos de la entidad, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) y `lugar_vinculado` | Formulario público → `POST /api/contactos/` |
+| `Contacto` | Solicitud de alta de una entidad (`tipo = alta`) o mensaje de la página de contacto (`tipo = consulta`). Las «Solicitudes pendientes» del admin solo muestran altas. Contiene los datos de la entidad, `estado_solicitud` (`pending` / `converted` / `activated` / `rejected`) y `lugar_vinculado` | Página de contacto (`consulta`) → `POST /api/contactos/`. Alta con cuenta (`alta`) → `POST /api/altas/`, que la crea junto con el lugar |
 | `ContactoPendiente` | Proxy de `Contacto` para ver solo las pendientes en el admin | — |
-| `Sugerencia` | Un usuario sugiere un lugar que no está: `name`, `address`, `description` | `POST /api/sugerencias/` |
+| `Sugerencia` | Un usuario sugiere un lugar que no está: `name`, `address`, `description` | `POST /api/sugerencias/` (la web todavía no tiene formulario) |
 
 ## `Articulo`
 

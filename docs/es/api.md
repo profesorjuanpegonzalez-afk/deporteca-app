@@ -121,8 +121,8 @@ Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), 
 
 | Ruta | Crea |
 |---|---|
-| `/api/contactos/` | Un `Contacto` y avisa por email. `tipo`: `alta` (solicitud de entidad, por defecto) o `consulta` (página de contacto) |
-| `/api/sugerencias/` | Una `Sugerencia` de lugar |
+| `/api/contactos/` | Un `Contacto` y avisa por email. `tipo`: `alta` (solicitud de entidad, por defecto) o `consulta` (página de contacto). La web solo envía `consulta`: las altas van por [`/api/altas/`](#alta-de-un-lugar-con-cuenta-apialtas) |
+| `/api/sugerencias/` | Una `Sugerencia` de lugar. La web todavía no tiene formulario |
 
 ## Cuentas de gestores (`/api/auth/`)
 
