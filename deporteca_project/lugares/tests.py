@@ -2095,6 +2095,22 @@ class FiltrosPorPerfilTests(APITestCase):
         self.assertEqual(self._ids(sexo_id=self.femenino.id), [self.mezcla.id, self.femenino_lugar.id])
         self.assertEqual(self._ids(tipo_competicion_id=self.federada.id), [self.mezcla.id])
 
+    def test_una_oferta_en_pausa_no_cumple_los_filtros(self):
+        # El público no ve esa oferta en la ficha, así que el lugar tampoco sale al filtrar por ella.
+        OfertaDeportiva.objects.filter(lugar=self.mezcla, deporte=self.futbol).update(activa=False)
+        for params, esperado in (
+            ({'deporte_id': self.futbol.id}, [self.femenino_lugar.id]),
+            ({'sexo_id': self.masculino.id}, []),
+            ({'tipo_competicion_id': self.federada.id}, []),
+            ({'deporte_id': self.baloncesto.id}, [self.mezcla.id]),  # su otra oferta sigue activa
+            ({}, [self.mezcla.id, self.femenino_lugar.id]),  # sin filtros de oferta sale igual
+        ):
+            with self.subTest(params=params):
+                self.assertEqual(self._ids(**params), esperado)
+                filas = self.client.get('/api/lugares/', params).json()
+                filas = filas['results'] if isinstance(filas, dict) else filas
+                self.assertEqual([f['id'] for f in filas], esperado)
+
     def test_accesible_y_servicio(self):
         self.assertEqual(self._ids(accesible='true'), [self.femenino_lugar.id])
         self.assertEqual(self._ids(servicio_id=self.parking.id), [self.femenino_lugar.id])
@@ -2450,6 +2466,12 @@ class RankingTests(APITestCase):
 
     def _lugares(self, **params):
         return [(f['nombre'], f['visitas'], f['clics']) for f in self._get(**params)['lugares_mas_vistos']]
+
+    def test_una_oferta_en_pausa_no_cumple_los_filtros(self):
+        self.assertEqual(self._lugares(deporte_id=self.tenis.id), [('Club Fútbol', 5, 2)])
+        OfertaDeportiva.objects.filter(lugar=self.club, deporte=self.tenis).update(activa=False)
+        self.assertEqual(self._lugares(deporte_id=self.tenis.id), [])
+        self.assertEqual(self._lugares(), [('Piscina Sur', 8, 1), ('Club Fútbol', 5, 2)])
 
     def test_anonimo_ve_el_ranking_de_los_ultimos_30_dias(self):
         datos = self._get()

@@ -115,9 +115,15 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         soloAccesibles,
     ]);
 
+    // Número de la última búsqueda lanzada. Cada tecla lanza una, y una respuesta antigua puede llegar
+    // después de la nueva: se descarta, para que los resultados sean siempre los del filtro actual.
+    const ultimaBusquedaRef = useRef(0);
+
     // reset = true: primera página (filtros nuevos); false: siguiente página («Cargar más lugares»).
     const fetchFilteredLugares = useCallback(async (reset = false) => {
         const page = reset ? 1 : currentSearchPage + 1;
+        ultimaBusquedaRef.current += 1;
+        const busqueda = ultimaBusquedaRef.current;
 
         try {
             const params = new URLSearchParams();
@@ -154,6 +160,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             }
 
             const payload = await response.json();
+            if (busqueda !== ultimaBusquedaRef.current) return;
             const rawResults = Array.isArray(payload.results) ? payload.results : [];
             const results = rawResults.map(normalizeLugarFromBackend);
             const total = Number.isFinite(payload.count) ? payload.count : results.length;
@@ -162,6 +169,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             setCurrentSearchPage(page);
             setHasMoreLugares(page * TAMANO_PAGINA < total);
         } catch (e) {
+            if (busqueda !== ultimaBusquedaRef.current) return;
             console.error('Fallo en búsqueda avanzada backend:', e);
             setFilteredLugares([]);
             setCurrentSearchPage(1);

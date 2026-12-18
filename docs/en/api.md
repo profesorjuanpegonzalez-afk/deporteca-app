@@ -40,7 +40,7 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `q` | text | Searches name, description, address and the sport of active offers (not paused ones). Sorted by relevance: names that start with the text first, then names that contain it, then the rest. With sports-offer filters, the offer whose sport matches must meet them too |
 | `provincia_id`, `comunidad_autonoma_id` | id | Location |
 | `tipo_lugar` | text | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball) |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball). Paused offers don't count |
 | `accesible` | `true` | Accessible venues only |
 | `servicio_id` | id | Only venues with that facility service (`/api/servicios/`: changing rooms, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters |
@@ -92,7 +92,7 @@ Response:
 - `periodo`: `dias` (`null` with `todo`), `desde`, `hasta`.
 - `total_busquedas`: searches in the period that used those filters.
 - `deportes_mas_buscados` and `tipos_lugar_mas_buscados`: the top 10, with id (or key), `…_nombre` and `total`. Searches without a sport (or type) count in the total but not here.
-- `lugares_mas_vistos`: the 10 **publishable** venues with the most page visits in the period (ties: more clicks) that match the filters: the venue's province and type; sport, service type and gender in **one and the same offer** (as in the search, #43). Each row: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` and `clics` (phone, email, web, social and «Cómo llegar» added up).
+- `lugares_mas_vistos`: the 10 **publishable** venues with the most page visits in the period (ties: more clicks) that match the filters: the venue's province and type; sport, service type and gender in **one and the same active offer** (as in the search, #43). Each row: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` and `clics` (phone, email, web, social and «Cómo llegar» added up).
 
 Returns nothing about who searches or visits. Venues that aren't publishable never appear, not even for staff.
 

@@ -37,7 +37,7 @@ Solo devuelve lugares **publicables** (la regla depende de `DEPORTECA_MOSTRAR_NO
 | `q` | texto | Busca en nombre, descripción, dirección y deporte de las ofertas activas (no las pausadas). Ordena por relevancia: primero los nombres que empiezan por el texto, luego los que lo contienen y después el resto. Con filtros de oferta, la oferta que coincide por su deporte también tiene que cumplirlos |
 | `provincia_id`, `comunidad_autonoma_id` | id | Ubicación |
 | `tipo_lugar` | texto | `gimnasio`, `piscina`, `centro`, `club_asociacion`, `otro` |
-| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino) |
+| `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Filtros de oferta deportiva. Combinados, los tiene que cumplir **una misma oferta** («fútbol» + «femenino» = una oferta de fútbol femenino, no un lugar con fútbol masculino y baloncesto femenino). Las ofertas pausadas no cuentan |
 | `accesible` | `true` | Solo lugares accesibles |
 | `servicio_id` | id | Solo lugares con ese servicio de la instalación (`/api/servicios/`: vestuarios, parking…) |
 | `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Filtros de eventos |
@@ -89,7 +89,7 @@ Respuesta:
 - `periodo`: `dias` (`null` con `todo`), `desde`, `hasta`.
 - `total_busquedas`: búsquedas del periodo que usaron esos filtros.
 - `deportes_mas_buscados` y `tipos_lugar_mas_buscados`: los 10 primeros, con id (o clave), `…_nombre` y `total`. Las búsquedas sin deporte (o sin tipo) cuentan en el total pero no aquí.
-- `lugares_mas_vistos`: los 10 lugares **publicables** con más visitas a la ficha en el periodo (a igualdad, más clics), que cumplen los filtros: provincia y tipo del lugar; deporte, tipo de servicio y género en **una misma oferta** (como en la búsqueda, #43). Cada fila: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` y `clics` (teléfono, correo, web, redes y «Cómo llegar» sumados).
+- `lugares_mas_vistos`: los 10 lugares **publicables** con más visitas a la ficha en el periodo (a igualdad, más clics), que cumplen los filtros: provincia y tipo del lugar; deporte, tipo de servicio y género en **una misma oferta** activa (como en la búsqueda, #43). Cada fila: `posicion`, `id`, `nombre`, `tipo`, `tipo_nombre`, `provincia_nombre`, `verificado`, `visitas` y `clics` (teléfono, correo, web, redes y «Cómo llegar» sumados).
 
 No devuelve nada de quién busca o visita. Los lugares no publicables no salen, tampoco para el personal.
 
