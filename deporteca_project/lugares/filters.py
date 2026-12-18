@@ -11,10 +11,10 @@ from .models import Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provin
 logger = logging.getLogger(__name__)
 
 class LugarFilter(django_filters.FilterSet):
-    # Filtros de búsqueda directa (sin cambios)
+    # Filtros de búsqueda directa, sin distinguir tildes (#155)
     provincia = django_filters.CharFilter(
         field_name='provincia__nombre',
-        lookup_expr='icontains',
+        lookup_expr='unaccent__icontains',
         help_text="Filtra lugares por el nombre de la provincia. Ej: /api/lugares/?provincia=madrid"
     )
     provincia_id = django_filters.NumberFilter(
@@ -23,7 +23,7 @@ class LugarFilter(django_filters.FilterSet):
     )
     comunidad_autonoma = django_filters.CharFilter(
         field_name='comunidad_autonoma__nombre',
-        lookup_expr='icontains',
+        lookup_expr='unaccent__icontains',
         help_text="Filtra lugares por el nombre de la comunidad autónoma. Ej: /api/lugares/?comunidad_autonoma=andalucia"
     )
     comunidad_autonoma_id = django_filters.NumberFilter(
@@ -32,7 +32,7 @@ class LugarFilter(django_filters.FilterSet):
     )
     nombre = django_filters.CharFilter(
         field_name='nombre',
-        lookup_expr='icontains',
+        lookup_expr='unaccent__icontains',
         help_text="Filtra lugares por el nombre del lugar (búsqueda parcial). Ej: /api/lugares/?nombre=polideportivo"
     )
 

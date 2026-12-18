@@ -9,6 +9,12 @@ from .models import (
     Servicio, Articulo, InteraccionLugar
 )
 
+
+def sin_tildes(*campos):
+    """search_fields del admin sin distinguir tildes, como el buscador de la web (#155)."""
+    return tuple(f'{campo}__unaccent__icontains' for campo in campos)
+
+
 # Inline para OfertaDeportiva en LugarAdmin (sin cambios)
 class OfertaDeportivaInline(admin.TabularInline):
     model = OfertaDeportiva
@@ -72,7 +78,7 @@ class LugarAdmin(admin.ModelAdmin):
         'ofertas_deportivas__tipo_servicio',
         'eventos__tipo_evento', # --- NUEVO FILTRO POR TIPO DE EVENTO ---
     )
-    search_fields = ('nombre', 'descripcion', 'direccion')
+    search_fields = sin_tildes('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
     # La documentación pendiente la calcula Lugar.save(); el personal la resuelve con «Documentación revisada».
     readonly_fields = ('que_falta', 'requiere_documentacion', 'motivo_documentacion', 'aviso_publicacion_enviado')
@@ -164,7 +170,7 @@ class DeporteAdminForm(forms.ModelForm):
 class DeporteAdmin(admin.ModelAdmin):
     form = DeporteAdminForm 
     list_display = ('nombre', 'display_icon_source',) 
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
     fields = ('nombre', 'icon_image', 'icon_url',) 
 
     def display_icon_source(self, obj):
@@ -180,7 +186,7 @@ class DeporteAdmin(admin.ModelAdmin):
 @admin.register(CategoriaEdad)
 class CategoriaEdadAdmin(admin.ModelAdmin):
     list_display = ('nombre',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 @admin.register(Sexo) 
 class SexoAdmin(admin.ModelAdmin):
@@ -190,42 +196,42 @@ class SexoAdmin(admin.ModelAdmin):
 @admin.register(ComunidadAutonoma)
 class ComunidadAutonomaAdmin(admin.ModelAdmin):
     list_display = ('nombre',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 @admin.register(Provincia)
 class ProvinciaAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'comunidad_autonoma')
     list_filter = ('comunidad_autonoma',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 # --- NUEVO: Registrar TipoEvento y Evento (si quieres gestionarlos por separado también) ---
 @admin.register(TipoEvento)
 class TipoEventoAdmin(admin.ModelAdmin):
     list_display = ('nombre',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 @admin.register(Evento)
 class EventoAdmin(admin.ModelAdmin):
     list_display = ('titulo', 'lugar', 'tipo_evento', 'fecha_inicio', 'fecha_fin', 'precio', 'es_gratuito')
     list_filter = ('tipo_evento', 'lugar', 'fecha_inicio', 'fecha_fin')
-    search_fields = ('titulo', 'descripcion', 'lugar__nombre')
+    search_fields = sin_tildes('titulo', 'descripcion', 'lugar__nombre')
     date_hierarchy = 'fecha_inicio' # Permite navegar por fechas
 
 @admin.register(TipoCompeticion)
 class TipoCompeticionAdmin(admin.ModelAdmin):
     list_display = ('nombre',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 @admin.register(TipoServicioOferta)
 class TipoServicioOfertaAdmin(admin.ModelAdmin):
     list_display = ('nombre',)
-    search_fields = ('nombre',)
+    search_fields = sin_tildes('nombre')
 
 
 @admin.register(Servicio)
 class ServicioAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'descripcion')
-    search_fields = ('nombre', 'descripcion')
+    search_fields = sin_tildes('nombre', 'descripcion')
 
 
 @admin.register(SearchLog)
@@ -244,7 +250,7 @@ class SearchLogAdmin(admin.ModelAdmin):
     )
     list_filter = ('created_at', 'provincia', 'deporte', 'sexo', 'categoria_edad', 'tipo_competicion',
                    'tipo_servicio_oferta', 'tipo_lugar')
-    search_fields = ('query',)
+    search_fields = sin_tildes('query')
     date_hierarchy = 'created_at'
 
     # Es un registro (#60): se consulta y se puede borrar, pero no se crea ni se edita a mano.
@@ -260,7 +266,7 @@ class InteraccionLugarAdmin(admin.ModelAdmin):
     """Contadores de visitas y clics por lugar y día (#46). Base del ranking (#55)."""
     list_display = ('dia', 'lugar', 'tipo', 'total')
     list_filter = ('tipo', 'dia')
-    search_fields = ('lugar__nombre',)
+    search_fields = sin_tildes('lugar__nombre')
     date_hierarchy = 'dia'
     list_select_related = ('lugar',)
 
@@ -300,7 +306,7 @@ class ArticuloAdmin(admin.ModelAdmin):
     """
     list_display = ('titulo', 'estado', 'tipo', 'fecha', 'actualizado')
     list_filter = ('estado', 'fecha')
-    search_fields = ('titulo', 'resumen', 'contenido')
+    search_fields = sin_tildes('titulo', 'resumen', 'contenido')
     date_hierarchy = 'fecha'
     ordering = ('-fecha', '-creado')
     readonly_fields = ('creado', 'actualizado')
@@ -353,7 +359,7 @@ class ContactoAdmin(admin.ModelAdmin):
         'presentacion_resumen',
     )
     list_filter = ('tipo', 'created_at', 'tipo_lugar', 'estado_solicitud', 'comunidad_autonoma', 'provincia')
-    search_fields = ('entidad', 'name', 'email', 'presentacion', 'subject', 'message', 'direccion', 'cif')
+    search_fields = sin_tildes('entidad', 'name', 'email', 'presentacion', 'subject', 'message', 'direccion', 'cif')
     readonly_fields = ('created_at', 'lugar_vinculado', 'estado_solicitud')
     actions = ('crear_lugar_pendiente', 'activar_lugar_vinculado')
 
@@ -475,7 +481,7 @@ class ContactoAdmin(admin.ModelAdmin):
 class SugerenciaAdmin(admin.ModelAdmin):
     list_display = ('created_at', 'name', 'address')
     list_filter = ('created_at',)
-    search_fields = ('name', 'address', 'description')
+    search_fields = sin_tildes('name', 'address', 'description')
 
 
 class LugarTipoAdmin(LugarAdmin):

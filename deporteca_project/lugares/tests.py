@@ -2194,6 +2194,132 @@ class BusquedaPorTextoTests(APITestCase):
         self.assertNotIn(oculto.id, self._ids(q='rugby'))
 
 
+class BusquedaSinTildesTests(APITestCase):
+    """«fútbol» y «futbol» dan lo mismo, esté como esté guardado (#155)."""
+
+    URL = '/api/lugares/busqueda-avanzada/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.andalucia = ComunidadAutonoma.objects.create(nombre='Andalucía')
+        cls.cadiz = Provincia.objects.create(nombre='Cádiz', comunidad_autonoma=cls.andalucia)
+        # El mismo texto guardado con y sin tilde, en cada campo en el que se busca.
+        cls.con = crear_lugar_publicable('Fútbol Este', provincia=cls.cadiz, comunidad_autonoma=cls.andalucia)
+        cls.sin = crear_lugar_publicable('Futbol Oeste')
+        cls.contiene = crear_lugar_publicable('A Club de Fútbol')
+        cls.descripcion = crear_lugar_publicable('B Descripción', descripcion='Campo de futbol')
+        cls.direccion = crear_lugar_publicable('C Dirección', direccion='Calle del Fútbol 3')
+        cls.deporte_con = crear_lugar_publicable('D Uno')
+        cls.deporte_sin = crear_lugar_publicable('E Dos')
+        cls.futbol_7 = Deporte.objects.create(nombre='Fútbol 7')
+        OfertaDeportiva.objects.create(lugar=cls.deporte_con, deporte=cls.futbol_7)
+        OfertaDeportiva.objects.create(lugar=cls.deporte_sin, deporte=Deporte.objects.create(nombre='Futbol Playa'))
+        crear_lugar_publicable('F Otro')
+
+    def _datos(self, **params):
+        respuesta = self.client.get(self.URL, params)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        return respuesta.json()
+
+    def _ids(self, **params):
+        return [f['id'] for f in self._datos(**params)['results']]
+
+    def test_mismos_resultados_y_mismo_orden_con_y_sin_tilde(self):
+        # Empiezan por el texto, lo contienen en el nombre y el resto, cada grupo por nombre.
+        esperado = [self.con.id, self.sin.id, self.contiene.id, self.descripcion.id, self.direccion.id,
+                    self.deporte_con.id, self.deporte_sin.id]
+        for q in ('fútbol', 'futbol', 'FÚTBOL', 'FUTBOL'):
+            with self.subTest(q=q):
+                self.assertEqual(self._ids(q=q), esperado)
+
+    def test_total_y_paginas(self):
+        for q in ('fútbol', 'futbol'):
+            with self.subTest(q=q):
+                paginas = [self._datos(q=q, page=n, page_size=3) for n in (1, 2, 3)]
+                self.assertEqual([p['count'] for p in paginas], [7, 7, 7])
+                self.assertEqual([f['id'] for p in paginas for f in p['results']], self._ids(q=q))
+
+    def test_con_filtros_de_oferta(self):
+        for q in ('fútbol', 'futbol'):
+            with self.subTest(q=q):
+                self.assertEqual(self._ids(q=q, deporte_id=self.futbol_7.id), [self.deporte_con.id])
+
+    def test_los_comodines_siguen_siendo_texto(self):
+        self.assertEqual(self._ids(q='%'), [])
+        self.assertEqual(self._ids(q='f_tbol'), [])
+
+    def test_filtros_de_texto_de_la_api_de_lugares(self):
+        for params, esperado in (
+            ({'nombre': 'fútbol'}, {self.con.id, self.sin.id, self.contiene.id}),
+            ({'nombre': 'futbol'}, {self.con.id, self.sin.id, self.contiene.id}),
+            ({'provincia': 'cadiz'}, {self.con.id}),
+            ({'provincia': 'cádiz'}, {self.con.id}),
+            ({'comunidad_autonoma': 'andalucia'}, {self.con.id}),
+        ):
+            with self.subTest(params=params):
+                filas = self.client.get('/api/lugares/', params).json()
+                self.assertEqual({f['id'] for f in filas}, esperado)
+
+    def test_buscadores_del_admin(self):
+        # Todos los search_fields propios son válidos, y el de lugares encuentra con y sin tilde.
+        from django.contrib import admin
+
+        jefa = get_user_model().objects.create_superuser('jefa-tildes', 'jefa-tildes@example.org', 'x')
+        entrar_como_personal(self.client, jefa)
+        for modelo, modelo_admin in admin.site._registry.items():
+            if modelo._meta.app_label != 'lugares' or not modelo_admin.search_fields:
+                continue
+            with self.subTest(modelo=modelo.__name__):
+                url = f'/admin/lugares/{modelo._meta.model_name}/'
+                self.assertEqual(self.client.get(url, {'q': 'fútbol'}).status_code, status.HTTP_200_OK)
+        for q in ('fútbol', 'futbol'):
+            with self.subTest(q=q):
+                respuesta = self.client.get('/admin/lugares/lugar/', {'q': q})
+                self.assertEqual(
+                    {lugar.id for lugar in respuesta.context['cl'].result_list},
+                    {self.con.id, self.sin.id, self.contiene.id, self.descripcion.id, self.direccion.id},
+                )
+
+
+class TildesDeLosCatalogosTests(TestCase):
+    """La migración corrige los nombres antiguos sin duplicar ni tocar lo demás (#155)."""
+
+    def _migrar(self):
+        import_module('lugares.migrations.0034_tildes_catalogos').poner_tildes(apps, None)
+
+    def _sembrar(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        call_command('seed_catalogos', stdout=StringIO())
+
+    def test_renombra_conservando_el_id_y_el_seed_no_duplica(self):
+        from .models import CategoriaEdad
+
+        tildes = import_module('lugares.migrations.0034_tildes_catalogos').TILDES
+        antiguas = {
+            (modelo, nuevo): apps.get_model('lugares', modelo).objects.create(nombre=antiguo).pk
+            for modelo, nombres in tildes.items() for antiguo, nuevo in nombres.items()
+        }
+        self._migrar()
+        self._sembrar()
+        for (modelo, nuevo), pk in antiguas.items():
+            with self.subTest(nombre=nuevo):
+                self.assertEqual(apps.get_model('lugares', modelo).objects.get(nombre=nuevo).pk, pk)
+        self.assertEqual(
+            [Deporte.objects.count(), TipoServicioOferta.objects.count(), CategoriaEdad.objects.count()],
+            [16, 5, 11],
+        )
+
+    def test_no_toca_nombres_distintos_ni_choca_con_uno_que_ya_existe(self):
+        Deporte.objects.create(nombre='Padel')
+        Deporte.objects.create(nombre='Pádel')
+        Deporte.objects.create(nombre='Padel Indoor')
+        self._migrar()
+        self.assertEqual(set(Deporte.objects.values_list('nombre', flat=True)), {'Padel', 'Pádel', 'Padel Indoor'})
+
+
 class RegistroDeBusquedasTests(APITestCase):
     """Cada búsqueda se guarda para las estadísticas (#60), sin datos de quién busca."""
 

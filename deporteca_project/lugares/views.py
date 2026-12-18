@@ -224,19 +224,20 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
             # Esa misma oferta tiene que cumplir los filtros de oferta (#43): «fútbol» + femenino no
             # devuelve un lugar con fútbol masculino y baloncesto femenino. Con Exists no se une la
             # tabla de ofertas, así que ningún lugar sale repetido.
+            # `unaccent` quita las tildes de los dos lados: «fútbol» y «futbol» dan lo mismo (#155).
             oferta_con_el_deporte = OfertaDeportiva.objects.filter(
-                lugar=OuterRef('pk'), activa=True, deporte__nombre__icontains=q, **filtros_oferta,
+                lugar=OuterRef('pk'), activa=True, deporte__nombre__unaccent__icontains=q, **filtros_oferta,
             )
             qs = qs.annotate(
                 relevance=Case(
-                    When(nombre__istartswith=q, then=Value(3)),
-                    When(nombre__icontains=q, then=Value(2)),
+                    When(nombre__unaccent__istartswith=q, then=Value(3)),
+                    When(nombre__unaccent__icontains=q, then=Value(2)),
                     default=Value(1),
                     output_field=IntegerField(),
                 )
             ).filter(
-                Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(direccion__icontains=q)
-                | Exists(oferta_con_el_deporte)
+                Q(nombre__unaccent__icontains=q) | Q(descripcion__unaccent__icontains=q)
+                | Q(direccion__unaccent__icontains=q) | Exists(oferta_con_el_deporte)
             )
 
         if provincia_id:
