@@ -1272,6 +1272,9 @@ class ConfiguracionDelCorreoTests(SimpleTestCase):
     def _cargar(self, **variables):
         programa = ('import json, settings as s; print(json.dumps([s.EMAIL_BACKEND.split(".")[-2], s.EMAIL_HOST, '
                     's.EMAIL_PORT, s.EMAIL_USE_TLS, s.EMAIL_USE_SSL, s.EMAIL_TIMEOUT, s.DEFAULT_FROM_EMAIL]))')
+        return self._ejecutar(programa, **variables)
+
+    def _ejecutar(self, programa, **variables):
         # Las variables vacías ganan al .env de quien ejecuta los tests.
         entorno = {**os.environ, 'DJANGO_SECRET_KEY': 'x', **self.vacias, **variables}
         return subprocess.run([sys.executable, '-c', programa], env=entorno, capture_output=True, text=True,
@@ -1296,6 +1299,18 @@ class ConfiguracionDelCorreoTests(SimpleTestCase):
         resultado = self._cargar(EMAIL_HOST='smtp.example.org', EMAIL_USE_TLS='true', EMAIL_USE_SSL='true')
         self.assertNotEqual(resultado.returncode, 0)
         self.assertIn('no pueden ir a la vez', resultado.stderr)
+
+    def test_las_demas_opcionales_vacias_valen_como_sin_poner(self):
+        """compose.demo.yaml pasa vacías las variables que no están en .env.demo."""
+        programa = ('import json, settings as s; print(json.dumps([s.DEPORTECA_MOSTRAR_NO_VERIFICADOS, '
+                    's.DEPORTECA_GEOCODER_URL, s.DEPORTECA_GEOCODER_USER_AGENT, s.DEPORTECA_GEOCODER_API_KEY, '
+                    's.ENTITY_REQUEST_NOTIFICATION_EMAILS]))')
+        vacias = dict.fromkeys(['DEPORTECA_MOSTRAR_NO_VERIFICADOS', 'DEPORTECA_GEOCODER_URL',
+                                'DEPORTECA_GEOCODER_USER_AGENT', 'DEPORTECA_GEOCODER_API_KEY',
+                                'ENTITY_REQUEST_NOTIFICATION_EMAILS'], '')
+        resultado = self._ejecutar(programa, **vacias)
+        self.assertEqual(json.loads(resultado.stdout),
+                         [False, 'https://nominatim.openstreetmap.org', 'deporteca-app', '', []])
 
 
 @override_settings(ENTITY_REQUEST_NOTIFICATION_EMAILS=['aviso@example.org'],

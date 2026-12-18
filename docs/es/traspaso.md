@@ -22,7 +22,7 @@ Para poder avanzar se eligió un comportamiento en cada caso. Todos se pueden ca
 | **Doble factor en el admin** | Obligatorio para todo el personal | No tiene interruptor, a propósito | — |
 
 !!! note "Variables en producción"
-    `compose.demo.yaml` todavía no pasa a la API `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, `DEPORTECA_GEOCODER_*` ni las variables de correo. Para usarlas ahí, hay que añadirlas en `environment` del servicio `api`, con los valores en `.env.demo`.
+    `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, `DEPORTECA_GEOCODER_*` y las variables de correo se ponen en `.env.demo`: están comentadas en `.env.demo.example`. Después, vuelve a crear la API con el mismo comando de [actualizar la versión publicada](#manejar-la-aplicacion).
 
 ## Tareas pendientes, en orden
 

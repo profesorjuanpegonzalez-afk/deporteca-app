@@ -99,6 +99,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: shellcheck
         run: shellcheck scripts/*.sh
+      # Solo valida el archivo de producción: no construye ni arranca nada.
+      - name: compose.demo.yaml válido
+        env:
+          # Valores inventados para las variables obligatorias. No son secretos.
+          DEMO_DOMINIO: demo.example.org
+          DEMO_HOST_ADMIN: admin.invalid
+          DJANGO_SECRET_KEY: solo-para-ci-no-es-secreta
+          POSTGRES_PASSWORD: postgres
+        run: docker compose -f compose.demo.yaml config -q
       - name: Arrancar el entorno
         run: |
           # La segunda línea de cada variable gana a la vacía del ejemplo. No son secretos.
