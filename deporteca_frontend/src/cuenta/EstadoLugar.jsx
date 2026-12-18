@@ -3,8 +3,9 @@ import React from 'react';
 /**
  * Estado de un lugar para su gestor (#73): «En revisión», «Activo», «Verificado»…
  * - En revisión: el personal aún no lo ha aprobado.
- * - Activo: aprobado por el personal.
- * - Verificado: aprobado y con la cuota pagada (suscripción activa).
+ * - Activo: aprobado por el personal, sin cuota.
+ * - Verificado: aprobado y con la cuota al día. Lo decide el servidor (`verificado`), que también mira la fecha.
+ * - Cuota vencida: la cuota está marcada, pero ya pasó su fecha de fin (`suscripcion_hasta`).
  */
 export function estadoDelLugar(lugar) {
     switch (lugar.estado_aprobacion) {
@@ -16,7 +17,8 @@ export function estadoDelLugar(lugar) {
         return { texto: 'Inactivo', clase: 'bg-gray-200 text-gray-800' };
     case 'approved':
         if (lugar.requiere_documentacion) return { texto: 'Documentación pendiente', clase: 'bg-amber-100 text-amber-900' };
-        if (lugar.suscripcion_activa) return { texto: 'Verificado', clase: 'bg-emerald-100 text-emerald-800' };
+        if (lugar.verificado) return { texto: 'Verificado', clase: 'bg-emerald-100 text-emerald-800' };
+        if (lugar.suscripcion_activa) return { texto: 'Cuota vencida', clase: 'bg-amber-100 text-amber-900' };
         return { texto: 'Activo', clase: 'bg-blue-100 text-blue-900' };
     default:
         return { texto: lugar.estado_aprobacion || 'Desconocido', clase: 'bg-gray-200 text-gray-800' };
