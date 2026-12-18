@@ -91,6 +91,64 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Hace una copia de verdad, cambia los datos y la restaura, en un entorno de usar y tirar (#52).
+  copias:
+    name: Copias de seguridad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+      - name: Arrancar el entorno
+        run: |
+          # La segunda línea de cada variable gana a la vacía del ejemplo. No son secretos.
+          cp deporteca_project/.env.example deporteca_project/.env
+          echo "DJANGO_SECRET_KEY=solo-para-ci-no-es-secreta" >> deporteca_project/.env
+          echo "POSTGRES_PASSWORD=postgres" >> deporteca_project/.env
+          cp deporteca_frontend/.env.example deporteca_frontend/.env
+          docker compose up -d --build
+          curl --retry 60 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/api/salud/
+      - name: Datos de prueba
+        run: |
+          docker compose exec -T api python manage.py seed_demo_lugares
+          docker compose exec -T api sh -c 'echo original > "$DJANGO_MEDIA_ROOT/logo.txt"'
+      - name: Copiar, cambiar los datos y restaurar
+        run: |
+          contar() { docker compose exec -T db psql -U postgres -d deporteca -qAt -c "SELECT count(*) FROM lugares_lugar" </dev/null; }
+          antes=$(contar)
+          test "$antes" -gt 0
+          scripts/copia.sh
+          copia=$(ls copias/*.dump)
+
+          echo "--- Ensayo: no cambia nada"
+          docker compose exec -T db psql -U postgres -d deporteca -v ON_ERROR_STOP=1 -c "TRUNCATE lugares_lugar CASCADE"
+          docker compose exec -T api sh -c 'rm "$DJANGO_MEDIA_ROOT/logo.txt"'
+          scripts/restaurar.sh --probar "$copia"
+          test "$(contar)" -eq 0
+
+          echo "--- Sin confirmar: no cambia nada"
+          if echo no | scripts/restaurar.sh "$copia"; then exit 1; fi
+          test "$(contar)" -eq 0
+
+          echo "--- Archivo dañado: falla y no cambia nada"
+          head -c 2000 "$copia" > rota.dump
+          if echo deporteca | scripts/restaurar.sh rota.dump; then exit 1; fi
+          test "$(contar)" -eq 0
+
+          echo "--- Restauración real"
+          echo deporteca | scripts/restaurar.sh "$copia"
+          test "$(contar)" -eq "$antes"
+          test "$(docker compose exec -T api sh -c 'cat "$DJANGO_MEDIA_ROOT/logo.txt"' </dev/null)" = original
+          curl --retry 60 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/api/salud/
+
+          echo "--- Quedan la base de datos actual y la anterior, ninguna a medias"
+          docker compose exec -T db psql -U postgres -qAt -c "SELECT datname FROM pg_database WHERE datname LIKE 'deporteca%' ORDER BY 1" </dev/null | tee bases.txt
+          test "$(wc -l < bases.txt)" -eq 2
+          grep -q '^deporteca_anterior_' bases.txt
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs --tail 100 db api
+
   docs:
     name: Documentación (ES y EN)
     runs-on: ubuntu-latest
