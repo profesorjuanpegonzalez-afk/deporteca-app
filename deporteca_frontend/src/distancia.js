@@ -17,18 +17,31 @@ export function formatearDistancia(km) {
     return `a ${valor.toLocaleString('es-ES', { maximumFractionDigits: decimales })} km`;
 }
 
+// El backend espera 5 s al proveedor; el margen es para conexiones lentas.
+const ESPERA_MAXIMA_MS = 10000;
+
 /**
  * Coordenadas de una dirección escrita, con el buscador de direcciones del backend (Nominatim).
  * Devuelve { latitude, longitude, address } o null si no se encuentra.
+ * Falla si no hay respuesta en ESPERA_MAXIMA_MS, para no dejar la pantalla en «Buscando…».
  */
 export async function geocodificarDireccion(texto) {
     const consulta = (texto || '').trim();
     if (!consulta) return null;
-    const respuesta = await fetch(
-        `${backendApiBase}/api/address-suggestions/search/?query=${encodeURIComponent(consulta)}`
-    );
-    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-    const datos = await respuesta.json();
+    // Sin AbortSignal.timeout(): falta en navegadores de la lista de vite.config.js.
+    const control = new AbortController();
+    const limite = setTimeout(() => control.abort(), ESPERA_MAXIMA_MS);
+    let datos;
+    try {
+        const respuesta = await fetch(
+            `${backendApiBase}/api/address-suggestions/search/?query=${encodeURIComponent(consulta)}`,
+            { signal: control.signal }
+        );
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        datos = await respuesta.json();
+    } finally {
+        clearTimeout(limite);
+    }
     const primero = Array.isArray(datos) ? datos[0] : null;
     if (!primero) return null;
     return {
