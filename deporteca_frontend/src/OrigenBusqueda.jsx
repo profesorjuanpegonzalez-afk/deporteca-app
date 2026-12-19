@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import PlaceAutocomplete from './PlaceAutocomplete';
-import { geocodificarDireccion, obtenerMiUbicacion } from './distancia';
-
-const RADIOS_KM = [1, 2, 5, 10, 15, 20, 30, 50, 100];
+import { RADIOS_KM, geocodificarDireccion, obtenerMiUbicacion } from './distancia';
 
 /**
  * «Cerca de» en los filtros (#42): punto de partida (ubicación del navegador o una dirección)
@@ -98,7 +96,7 @@ function OrigenBusqueda({
                     </button>
                 </p>
             )}
-            <label className="block text-sm text-gray-700 mt-3" htmlFor="radio-busqueda">Radio</label>
+            <label className="block text-sm text-gray-700 mt-3" htmlFor="radio-busqueda">Distancia máxima</label>
             <select
                 id="radio-busqueda"
                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
@@ -111,7 +109,7 @@ function OrigenBusqueda({
                 ))}
             </select>
             {selectedDistance && !hayOrigen && (
-                <p className="text-xs text-gray-600 mt-1">Elige un punto de partida para usar el radio.</p>
+                <p className="text-xs text-gray-600 mt-1">Para que cuente, usa tu ubicación o escribe una dirección.</p>
             )}
         </fieldset>
     );

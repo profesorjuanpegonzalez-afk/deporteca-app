@@ -54,6 +54,10 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     const [currentSearchPage, setCurrentSearchPage] = useState(1);
     const [hasMoreLugares, setHasMoreLugares] = useState(false);
     const [error, setError] = useState(null);
+    const [totalLugares, setTotalLugares] = useState(0);
+    const [buscando, setBuscando] = useState(true);
+    // Qué ha pasado con la ubicación escrita en la portada: buscándola, no encontrada o fallo.
+    const [avisoUbicacion, setAvisoUbicacion] = useState('');
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedDeportes, setSelectedDeportes] = useState([]);
@@ -124,6 +128,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         const page = reset ? 1 : currentSearchPage + 1;
         ultimaBusquedaRef.current += 1;
         const busqueda = ultimaBusquedaRef.current;
+        setBuscando(true);
 
         try {
             const params = new URLSearchParams();
@@ -168,13 +173,17 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
             setError(null);
             setFilteredLugares(prev => reset ? results : [...prev, ...results]);
             setCurrentSearchPage(page);
+            setTotalLugares(total);
             setHasMoreLugares(page * TAMANO_PAGINA < total);
+            setBuscando(false);
         } catch (e) {
             if (busqueda !== ultimaBusquedaRef.current) return;
             console.error('Fallo en búsqueda avanzada backend:', e);
             setFilteredLugares([]);
             setCurrentSearchPage(1);
+            setTotalLugares(0);
             setHasMoreLugares(false);
+            setBuscando(false);
             let mensaje = navigator.onLine
                 ? 'No se ha podido hacer la búsqueda. Comprueba tu conexión e inténtalo de nuevo en unos minutos.'
                 : 'No hay conexión a internet. La búsqueda se repetirá sola cuando vuelva.';
@@ -213,9 +222,19 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         return () => window.removeEventListener('online', repetir);
     }, [error]);
 
-    const onLoadMore =useCallback(() => fetchFilteredLugares(false), [fetchFilteredLugares]);
+    const onLoadMore = useCallback(() => fetchFilteredLugares(false), [fetchFilteredLugares]);
+    const reintentar = useCallback(() => fetchFilteredLugaresRef.current(true), []);
+
+    // Número de la última ubicación pedida en la portada: si mientras se busca se cambia el punto
+    // de partida o se limpian los filtros, la respuesta ya no vale.
+    const ultimaUbicacionRef = useRef(0);
+    const olvidarUbicacionPedida = useCallback(() => {
+        ultimaUbicacionRef.current += 1;
+        setAvisoUbicacion('');
+    }, []);
 
     const resetFilters = useCallback(() => {
+        olvidarUbicacionPedida();
         setSearchTerm('');
         setSelectedDeportes([]);
         setSelectedComunidad('');
@@ -234,14 +253,15 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         setLocationCoordinates(null);
         setOrigenEsMiUbicacion(false);
         setCurrentSearchPage(1);
-    }, []);
+    }, [olvidarUbicacionPedida]);
 
     // Fija (o quita, con coords = null) el punto de partida de la búsqueda.
     const setOrigen = useCallback(({ coords, texto = '', esMiUbicacion = false }) => {
+        olvidarUbicacionPedida();
         setLocationCoordinates(coords || null);
         setSelectedLocation(texto);
         setOrigenEsMiUbicacion(Boolean(coords) && esMiUbicacion);
-    }, []);
+    }, [olvidarUbicacionPedida]);
 
     const handleFilterChange = useCallback((e) => {
         const { name, value } = e.target;
@@ -292,28 +312,44 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     }, []);
 
     // Búsqueda desde la portada: tipo de lugar, deporte y, si hay, ubicación (el backend la
-    // geocodifica con Nominatim; los resultados salen ordenados por distancia).
+    // geocodifica con Nominatim; los resultados salen ordenados por distancia). Empieza de cero: los
+    // filtros de una búsqueda anterior no se ven en la portada.
     const buscarDesdePortada = useCallback(({ tipoLugar, deporte, ubicacion }) => {
+        const lugar = ubicacion.trim();
+        resetFilters();
         setSelectedTipoLugar(tipoLugar);
         setSelectedDeportes(deporte ? [deporte] : []);
-        setSelectedLocation(ubicacion);
-        setOrigenEsMiUbicacion(false);
-        if (ubicacion) {
-            geocodificarDireccion(ubicacion)
-                .then(coords => {
-                    if (coords) {
-                        setLocationCoordinates({ latitude: coords.latitude, longitude: coords.longitude });
-                    }
-                })
-                .catch(e => console.error('No se ha podido geocodificar la ubicación de la portada:', e));
-        }
-    }, []);
+        setSelectedLocation(lugar);
+        if (!lugar) return;
+
+        const pedida = ultimaUbicacionRef.current;
+        setAvisoUbicacion(`Buscando «${lugar}»…`);
+        geocodificarDireccion(lugar)
+            .then(coords => {
+                if (pedida !== ultimaUbicacionRef.current) return;
+                if (coords) {
+                    setLocationCoordinates({ latitude: coords.latitude, longitude: coords.longitude });
+                    setAvisoUbicacion('');
+                } else {
+                    setAvisoUbicacion(`No encontramos «${lugar}», así que no hemos tenido en cuenta la ubicación. Prueba en «Cerca de» con la calle y la ciudad, o elige una provincia.`);
+                }
+            })
+            .catch(e => {
+                if (pedida !== ultimaUbicacionRef.current) return;
+                console.error('No se ha podido geocodificar la ubicación de la portada:', e);
+                setAvisoUbicacion(`No hemos podido buscar «${lugar}», así que no hemos tenido en cuenta la ubicación. Inténtalo de nuevo en «Cerca de» o elige una provincia.`);
+            });
+    }, [resetFilters]);
 
     return {
         filteredLugares,
         hasMoreLugares,
         onLoadMore,
+        totalLugares,
+        buscando,
         error,
+        reintentar,
+        avisoUbicacion,
         searchTerm, setSearchTerm,
         selectedDeportes, setSelectedDeportes,
         selectedComunidad, setSelectedComunidad,

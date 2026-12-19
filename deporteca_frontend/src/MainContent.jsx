@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import LugarCard from './LugarCard';
 import MapComponent from './MapComponent';
 import OrigenBusqueda from './OrigenBusqueda';
+import SinResultados from './SinResultados';
+import { Mensaje, claseBoton } from './cuenta/ui';
 
 const VISTAS = [
     { id: 'list', texto: 'Lista' },
@@ -61,6 +63,12 @@ function MainContent(props) {
         handlePlaceClick = () => {},
         hasMoreLugares = false,
         onLoadMore = () => {},
+        totalLugares = 0,
+        buscando = false,
+        error = null,
+        reintentar = () => {},
+        avisoUbicacion = '',
+        falloCatalogos = false,
     } = props;
 
     // Mismo array mientras no cambien los resultados: así el mapa no se reencuadra
@@ -79,6 +87,37 @@ function MainContent(props) {
         selectedSexo, selectedAge, selectedTipoCompeticion, selectedServicioLugar, soloAccesibles,
         selectedEventos, selectedTipoEvento, locationCoordinates,
     ].filter(Boolean).length;
+
+    // Filtros que recortan la búsqueda, con su texto y cómo quitarlos, para «sin resultados». El punto
+    // de partida solo ordena: recorta la distancia máxima, y solo si hay punto de partida.
+    const tituloRef = useRef(null);
+    const trasQuitar = (accion) => () => {
+        accion();
+        tituloRef.current?.focus(); // el botón pulsado desaparece: el foco no se pierde
+    };
+    const nombreDe = (opciones, id) => opciones.find(o => String(o.id) === String(id))?.nombre;
+    const hayRadio = Boolean(locationCoordinates && selectedDistance);
+    const filtrosQueRecortan = [
+        searchTerm.trim() && { id: 'texto', texto: `Texto: «${searchTerm.trim()}»`, quitar: () => setSearchTerm('') },
+        selectedDeportes[0] && { id: 'deporte', texto: `Deporte: ${nombreDe(deportes, selectedDeportes[0]) || 'elegido'}`, quitar: () => setSelectedDeportes([]) },
+        selectedComunidad && { id: 'comunidad', texto: `Comunidad: ${selectedComunidad}`, quitar: () => setSelectedComunidad('') },
+        selectedProvincia && { id: 'provincia', texto: `Provincia: ${nombreDe(provincias, selectedProvincia) || 'elegida'}`, quitar: () => setSelectedProvincia('') },
+        selectedTipoLugar && { id: 'tipoLugar', texto: `Tipo de lugar: ${nombreDe(tiposLugar, selectedTipoLugar) || 'elegido'}`, quitar: () => setSelectedTipoLugar('') },
+        selectedTipoServicio && { id: 'tipoServicio', texto: `Servicio: ${nombreDe(tiposServicio, selectedTipoServicio) || 'elegido'}`, quitar: () => setSelectedTipoServicio('') },
+        selectedSexo && { id: 'sexo', texto: `Sexo: ${nombreDe(sexoOptions, selectedSexo) || 'elegido'}`, quitar: () => setSelectedSexo('') },
+        selectedAge && { id: 'edad', texto: `Edad: ${nombreDe(edadOptions, selectedAge) || 'elegida'}`, quitar: () => setSelectedAge('') },
+        selectedTipoCompeticion && { id: 'competicion', texto: `Competición: ${nombreDe(tipoCompeticionOptions, selectedTipoCompeticion) || 'elegida'}`, quitar: () => setSelectedTipoCompeticion('') },
+        selectedServicioLugar && { id: 'servicioLugar', texto: `Instalación: ${nombreDe(serviciosLugar, selectedServicioLugar) || 'elegida'}`, quitar: () => setSelectedServicioLugar('') },
+        soloAccesibles && { id: 'accesible', texto: 'Solo lugares accesibles', quitar: () => setSoloAccesibles(false) },
+        selectedEventos && { id: 'eventos', texto: selectedEventos === 'con' ? 'Solo con eventos' : 'Solo sin eventos', quitar: () => setSelectedEventos('') },
+        selectedTipoEvento && { id: 'tipoEvento', texto: `Evento: ${nombreDe(tipoEventoOptions, selectedTipoEvento) || 'elegido'}`, quitar: () => setSelectedTipoEvento('') },
+        hayRadio && { id: 'radio', texto: `Hasta ${selectedDistance} km de ${origenEsMiUbicacion ? 'tu ubicación' : selectedLocation}`, quitar: () => setSelectedDistance('') },
+    ].filter(Boolean).map(f => ({ ...f, quitar: trasQuitar(f.quitar) }));
+
+    const sinLugares = filteredLugares.length === 0;
+    let resumen = `${totalLugares} ${totalLugares === 1 ? 'lugar' : 'lugares'}`;
+    if (buscando) resumen = 'Buscando…';
+    else if (error) resumen = '';
 
     const resultadosRef = useRef(null);
     const irAResultados = useRef(false);
@@ -104,6 +143,7 @@ function MainContent(props) {
                             <input
                                 type="text"
                                 placeholder="Buscar por nombre, deporte o dirección..."
+                                aria-label="Buscar por nombre, deporte o dirección"
                                 value={searchTerm}
                                 name="searchTerm"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSearchTerm(e.target.value)}
@@ -121,8 +161,14 @@ function MainContent(props) {
                             {filtrosPuestos > 0 && ` (${filtrosPuestos})`}
                         </button>
                         <div id="filtros-busqueda" className={`${filtrosAbiertos ? 'mt-4' : 'hidden'} lg:block lg:mt-0`}>
+                        {falloCatalogos && (
+                            <p role="alert" className="mb-4 rounded-lg p-3 text-sm bg-red-50 text-red-800">
+                                No se han podido cargar las opciones de los filtros. Recarga la página.
+                            </p>
+                        )}
                         <div className="mb-4">
                             <select
+                                aria-label="Deporte"
                                 value={selectedDeportes[0] || ''}
                                 name="deporte"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedDeportes(e.target.value ? [e.target.value] : [])}
@@ -139,9 +185,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedComunidad}
                                 name="comunidad"
+                                aria-label="Comunidad autónoma"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedComunidad(e.target.value)}
                             >
-                                <option value="">Elige una comunidad autónoma</option>
+                                <option value="">Todas las comunidades</option>
                                 {comunidadesAutonomas.map(c => (
                                     <option key={c.id} value={c.nombre}>{c.nombre}</option>
                                 ))}
@@ -152,9 +199,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedProvincia}
                                 name="provincia"
+                                aria-label="Provincia"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedProvincia(e.target.value)}
                             >
-                                <option value="">Elige una provincia</option>
+                                <option value="">Todas las provincias</option>
                                 {(filteredProvinciasByComunidad.length > 0 || !selectedComunidad ? filteredProvinciasByComunidad : provincias).map(p => (
                                     <option key={p.id} value={p.id}>{p.nombre}</option>
                                 ))}
@@ -165,9 +213,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedTipoLugar}
                                 name="tipoLugar"
+                                aria-label="Tipo de lugar"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedTipoLugar(e.target.value)}
                             >
-                                <option value="">Elige tipo de lugar</option>
+                                <option value="">Todos los tipos de lugar</option>
                                 {tiposLugar.map(t => (
                                     <option key={t.id} value={t.id}>{t.nombre}</option>
                                 ))}
@@ -178,9 +227,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedTipoServicio}
                                 name="tipoServicio"
+                                aria-label="Tipo de servicio"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedTipoServicio(e.target.value)}
                             >
-                                <option value="">Elige tipo de servicio</option>
+                                <option value="">Todos los tipos de servicio</option>
                                 {tiposServicio.map(s => (
                                     <option key={s.id} value={s.id}>{s.nombre}</option>
                                 ))}
@@ -191,9 +241,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedSexo}
                                 name="sexo"
+                                aria-label="Sexo"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedSexo(e.target.value)}
                             >
-                                <option value="">Elige sexo</option>
+                                <option value="">Sexo: todos</option>
                                 {sexoOptions.map(s => (
                                     <option key={s.id} value={s.id}>{s.nombre}</option>
                                 ))}
@@ -204,9 +255,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedAge}
                                 name="edad"
+                                aria-label="Categoría de edad"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedAge(e.target.value)}
                             >
-                                <option value="">Elige categoría de edad</option>
+                                <option value="">Todas las edades</option>
                                 {edadOptions.map(e => (
                                     <option key={e.id} value={e.id}>{e.nombre}</option>
                                 ))}
@@ -217,16 +269,17 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedTipoCompeticion}
                                 name="tipoCompeticion"
+                                aria-label="Tipo de competición"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedTipoCompeticion(e.target.value)}
                             >
-                                <option value="">Elige tipo de competición</option>
+                                <option value="">Todas las competiciones</option>
                                 {tipoCompeticionOptions.map(tc => (
                                     <option key={tc.id} value={tc.id}>{tc.nombre}</option>
                                 ))}
                             </select>
                             {/* #43: el backend exige que una misma oferta cumpla todos estos filtros */}
                             <p className="mt-1 text-xs text-gray-500">
-                                Deporte, servicio, sexo, edad y competición se buscan en una misma oferta.
+                                Si eliges deporte, edad, sexo, servicio o competición, verás lugares con una actividad que lo cumpla todo a la vez.
                             </p>
                         </div>
                         {serviciosLugar.length > 0 && (
@@ -262,6 +315,7 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedEventos}
                                 name="eventos"
+                                aria-label="Eventos"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedEventos(e.target.value)}
                             >
                                 <option value="">Eventos: todos</option>
@@ -274,9 +328,10 @@ function MainContent(props) {
                                 className="w-full px-4 py-2 border border-gray-300 rounded-xl"
                                 value={selectedTipoEvento}
                                 name="tipoEvento"
+                                aria-label="Tipo de evento"
                                 onChange={handleFilterChange ? handleFilterChange : e => setSelectedTipoEvento(e.target.value)}
                             >
-                                <option value="">Elige tipo de evento</option>
+                                <option value="">Todos los tipos de evento</option>
                                 {tipoEventoOptions.map(te => (
                                     <option key={te.id} value={te.id}>{te.nombre}</option>
                                 ))}
@@ -297,7 +352,10 @@ function MainContent(props) {
                     </aside>
                     <section ref={resultadosRef} className="lg:w-3/4 lg:flex lg:flex-col scroll-mt-20">
                         <div className="flex justify-between items-center gap-2 mb-4">
-                            <h2 className="text-xl font-bold text-blue-900 uppercase">Lugares de Interés</h2>
+                            <div>
+                                <h1 ref={tituloRef} tabIndex={-1} className="text-xl font-bold text-blue-900 uppercase focus:outline-none">Lugares</h1>
+                                <p role="status" className="text-sm text-gray-700 min-h-5">{resumen}</p>
+                            </div>
                             {/* #44: cambiar de vista no toca la búsqueda ni los filtros (viven en App/useBusquedaLugares) */}
                             <div role="group" aria-label="Vista de resultados" className="flex shrink-0 rounded-xl border border-blue-600 overflow-hidden">
                                 {VISTAS.map(v => (
@@ -313,19 +371,34 @@ function MainContent(props) {
                                 ))}
                             </div>
                         </div>
+                        {(avisoUbicacion || error || (sinLugares && !buscando)) && (
+                            <div className="mb-4 flex flex-col gap-4">
+                                {avisoUbicacion && <Mensaje mensaje={{ tipo: 'info', texto: avisoUbicacion }} />}
+                                {error && (
+                                    <div className="bg-white rounded-3xl shadow-xl p-6 flex flex-col gap-3 items-start">
+                                        <p role="alert" className="text-red-800">{error}</p>
+                                        <button type="button" onClick={reintentar} className={claseBoton}>Reintentar</button>
+                                    </div>
+                                )}
+                                {sinLugares && !buscando && !error && (
+                                    <SinResultados
+                                        filtros={filtrosQueRecortan}
+                                        radioKm={hayRadio ? selectedDistance : ''}
+                                        ampliarA={(km) => trasQuitar(() => setSelectedDistance(km))()}
+                                        quitarTodo={trasQuitar(resetFilters)}
+                                    />
+                                )}
+                            </div>
+                        )}
                         {activeView === 'list' ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {filteredLugares.length > 0 ? (
-                                    filteredLugares.map(lugar => (
-                                        <LugarCard
-                                            key={lugar.id}
-                                            lugar={lugar}
-                                            onPlaceClick={() => handlePlaceClick(lugar)}
-                                        />
-                                    ))
-                                ) : (
-                                    <div className="col-span-full text-center text-gray-500">No se encontraron lugares.</div>
-                                )}
+                                {filteredLugares.map(lugar => (
+                                    <LugarCard
+                                        key={lugar.id}
+                                        lugar={lugar}
+                                        onPlaceClick={() => handlePlaceClick(lugar)}
+                                    />
+                                ))}
                             </div>
                         ) : (
                             <MapComponent

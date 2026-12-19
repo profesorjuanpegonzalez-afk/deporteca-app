@@ -1,5 +1,8 @@
 import { backendApiBase } from './config';
 
+/** Distancias máximas que se pueden elegir en la búsqueda. */
+export const RADIOS_KM = [1, 2, 5, 10, 15, 20, 30, 50, 100];
+
 /**
  * Distancia legible en español: «a 850 m», «a 3,2 km», «a 45 km».
  * Devuelve '' si no hay distancia (sin punto de partida o lugar sin coordenadas).
