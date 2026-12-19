@@ -7,6 +7,7 @@ import Portada from './pages/Portada.jsx';
 import Ranking from './pages/Ranking.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
+import Ayuda from './pages/Ayuda.jsx';
 import Articulos from './pages/Articulos.jsx';
 import ArticuloPagina from './pages/ArticuloPagina.jsx';
 import useCatalogos from './hooks/useCatalogos';
@@ -25,6 +26,7 @@ import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
  * - Portada (buscador inicial): pages/Portada.jsx · Resultados (lista y mapa): MainContent.jsx
  * - Ficha de un lugar: pages/FichaLugar.jsx
  * - Listado de artículos: pages/Articulos.jsx · Página de un artículo: pages/ArticuloPagina.jsx
+ * - Ayuda para quien gestiona un lugar: pages/Ayuda.jsx
  * - Ranking (lo más buscado y los lugares más vistos): pages/Ranking.jsx
  */
 function App() {
@@ -92,6 +94,7 @@ function App() {
                 <Route path="/articulos" element={<Articulos />} />
                 <Route path="/articulos/:slug" element={<ArticuloPagina />} />
                 <Route path="/contacto" element={<Contacto />} />
+                <Route path="/ayuda" element={<Ayuda />} />
                 {/* «Mi espacio» de los gestores (#73). Las rutas de acceso coinciden con
                     HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}
                 <Route path="/cuenta" element={<RequiereSesion><MisLugares /></RequiereSesion>} />

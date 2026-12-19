@@ -93,7 +93,7 @@ export default function CompletarFicha({ lugar }) {
     const idTitulo = `completar-${lugar.id}`;
 
     return (
-        <section aria-labelledby={idTitulo} className="rounded-2xl border border-blue-200 bg-blue-50 p-3 sm:p-4 flex flex-col gap-2">
+        <section data-recorrido="lista" aria-labelledby={idTitulo} className="rounded-2xl border border-blue-200 bg-blue-50 p-3 sm:p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h3 id={idTitulo} className="font-bold text-blue-900">Completa tu ficha</h3>
                 <p className="text-sm text-gray-700">{hechos} de {pasos.length} pasos hechos</p>

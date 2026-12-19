@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import appLogo from '../../assets/logo.png';
 import { api } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
 import CompletarFicha from '../../cuenta/CompletarFicha';
-import { EtiquetaEstado,EtiquetaVisible } from '../../cuenta/EstadoLugar';
-import { Mensaje, claseBoton, claseBotonSecundario, claseEnlace, useTitulo } from '../../cuenta/ui';
+import { EtiquetaEstado, EtiquetaVisible } from '../../cuenta/EstadoLugar';
+import Recorrido, { marcarRecorridoVisto, recorridoVisto } from '../../cuenta/Recorrido';
+import { Mensaje, claseBoton, claseBotonSecundario, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /** Las pantallas de «Mi espacio» piden sesión: sin ella, a /cuenta/entrar y vuelta aquí después. */
 export function RequiereSesion({ children }) {
@@ -16,22 +17,62 @@ export function RequiereSesion({ children }) {
     return children;
 }
 
-/** Cabecera común: título, correo de la cuenta y «Salir». */
-export function CabeceraMiEspacio({ children }) {
+/** Enlace a /ayuda en otra pestaña: en la página de edición puede haber texto sin guardar. */
+function EnlaceAyuda({ className, children }) {
+    return (
+        <Link to="/ayuda" target="_blank" className={className}>
+            {children}<span className="sr-only"> (se abre en otra pestaña)</span>
+        </Link>
+    );
+}
+
+/**
+ * Cabecera común: título, correo de la cuenta, «Ayuda» y «Salir».
+ * Con `alVerRecorrido`, «Ayuda» ofrece repetir el recorrido; sin él, abre la página de ayuda.
+ */
+export function CabeceraMiEspacio({ alVerRecorrido, refAyuda, children }) {
     const { usuario, salir } = useSesion();
     const navigate = useNavigate();
+    const [ayudaAbierta, setAyudaAbierta] = useState(false);
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold text-blue-900">Mi espacio</h1>
-                <p className="text-sm text-gray-600 break-all">{usuario?.email}</p>
+        <div className="flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl md:text-3xl font-bold text-blue-900">Mi espacio</h1>
+                    <p className="text-sm text-gray-600 break-all">{usuario?.email}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    {children}
+                    {alVerRecorrido ? (
+                        <button
+                            type="button"
+                            ref={refAyuda}
+                            data-recorrido="ayuda"
+                            className={claseBotonSecundario}
+                            aria-expanded={ayudaAbierta}
+                            aria-controls="ayuda-mi-espacio"
+                            onClick={() => setAyudaAbierta(!ayudaAbierta)}
+                        >
+                            Ayuda
+                        </button>
+                    ) : (
+                        <EnlaceAyuda className={claseBotonSecundario}>Ayuda</EnlaceAyuda>
+                    )}
+                    <button type="button" className={claseBotonSecundario} onClick={() => { navigate('/'); salir(); }}>
+                        Salir
+                    </button>
+                </div>
             </div>
-            <div className="flex items-center gap-3">
-                {children}
-                <button type="button" className={claseBotonSecundario} onClick={() => { navigate('/'); salir(); }}>
-                    Salir
-                </button>
-            </div>
+            {alVerRecorrido && (
+                <div id="ayuda-mi-espacio" hidden={!ayudaAbierta}>
+                    <div className="rounded-2xl bg-white border border-blue-200 p-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <button type="button" className={claseBoton} onClick={() => { setAyudaAbierta(false); alVerRecorrido(); }}>
+                            Ver el recorrido
+                        </button>
+                        <EnlaceAyuda className={claseEnlaceSuelto}>Leer la página de ayuda</EnlaceAyuda>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -72,9 +113,23 @@ export function MisLugares() {
         if (lugarNuevo) window.scrollTo(0, 0);
     }, [lugarNuevo]);
 
+    // El recorrido señala partes de un lugar: sin lugares no hay nada que enseñar.
+    const [recorrido, setRecorrido] = useState(0); // 0 = cerrado; al pedirlo otra vez sube y empieza de nuevo
+    const refAyuda = useRef(null);
+    const hayLugares = Boolean(lugares?.length);
+    useEffect(() => {
+        if (!hayLugares || recorridoVisto()) return;
+        marcarRecorridoVisto();
+        setRecorrido(1);
+    }, [hayLugares]);
+    const cerrarRecorrido = useCallback(() => {
+        setRecorrido(0);
+        refAyuda.current?.focus({ preventScroll: true });
+    }, []);
+
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
-            <CabeceraMiEspacio>
+            <CabeceraMiEspacio alVerRecorrido={hayLugares ? () => setRecorrido((n) => n + 1) : undefined} refAyuda={refAyuda}>
                 <Link to="/cuenta/alta" className={claseBotonSecundario}>Registrar otro lugar</Link>
             </CabeceraMiEspacio>
 
@@ -109,12 +164,13 @@ export function MisLugares() {
                                     <p className="text-sm text-gray-600">
                                         {[TIPOS_LUGAR[lugar.tipo], lugar.provincia?.nombre].filter(Boolean).join(' · ')}
                                     </p>
-                                    <div className="flex flex-wrap items-center gap-3">
+                                    <div data-recorrido="estado" className="self-start flex flex-wrap items-center gap-3">
                                         <EtiquetaEstado lugar={lugar} />
                                         <EtiquetaVisible lugar={lugar} />
                                     </div>
                                 </div>
                                 <Link
+                                    data-recorrido="editar"
                                     to={`/cuenta/lugar/${lugar.id}`}
                                     className="text-center px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors shrink-0"
                                 >
@@ -126,6 +182,7 @@ export function MisLugares() {
                     ))}
                 </ul>
             )}
+            {recorrido > 0 && <Recorrido key={recorrido} alCerrar={cerrarRecorrido} />}
         </main>
     );
 }

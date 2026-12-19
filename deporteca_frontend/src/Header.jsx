@@ -9,6 +9,7 @@ const ENTRADAS = [
     { to: '/', label: 'Inicio' },
     { to: '/ranking', label: 'Ranking' },
     { to: '/articulos', label: 'Artículos' },
+    { to: '/ayuda', label: 'Ayuda' },
     { to: '/contacto', label: 'Contacto' },
 ];
 
