@@ -91,7 +91,7 @@ Los cambios se publican al momento, sin otra revisión. **El nombre, el CIF / NI
 ### Ayuda y contraseña
 
 - La primera vez, un recorrido corto enseña las partes de «Mi espacio». Se repite con el botón **Ayuda**.
-- La página `/ayuda` responde a las dudas más comunes.
+- La página `/ayuda` responde a las dudas más comunes y enseña cómo registrar un lugar, con un vídeo corto y con imágenes.
 - Quien olvida la contraseña, o quiere cambiarla, pide un código por correo.
 
 ## Personal de Deporteca

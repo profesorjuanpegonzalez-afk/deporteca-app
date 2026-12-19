@@ -71,6 +71,29 @@ The pictures in the [staff manual](manual-administracion.md) are **duplicated** 
 
 The manual is also read on GitHub, where `!!!` boxes don't display well and links to headings with accents don't match the ones on this site. Avoid both in the Spanish version.
 
+## Videos and pictures on the «Ayuda» page
+
+The site's `/ayuda` page shows some tasks with a short video and with pictures. A program makes them, with made-up data and on a disposable copy of the site, so nothing has to be recorded by hand. When a screen that appears in them changes, make them again from the repository root (Docker is needed):
+
+```bash
+python3 -m venv .venv-guias                                        # first time only
+.venv-guias/bin/pip install -r scripts/guias/requirements.txt      # first time only
+.venv-guias/bin/playwright install chromium-headless-shell         # first time only
+PYTHON=.venv-guias/bin/python scripts/guias/grabar.sh
+```
+
+The files end up in `deporteca_frontend/public/ayuda/`. Look at them before committing. Whatever a video shows must also be written on the page.
+
+## The manual as a PDF
+
+To send or print the [staff manual](manual-administracion.md), build both languages and run this from the repository root, with the same set-up as above:
+
+```bash
+.venv-guias/bin/python scripts/guias/pdf_manual.py
+```
+
+It leaves one PDF per language in `docs/site/pdf/`. They aren't committed: make them again when they are needed.
+
 ## Theme
 
 The theme is dark by default, with a button (top right) to switch to light. The choice is stored in the browser and shared between both languages. `stylesheets/theme-toggle.css` and `javascripts/theme-toggle.js` are **duplicated** in `es/` and `en/` (each site only sees its own folder): if you change one, change the other too. They only differ in the button labels.

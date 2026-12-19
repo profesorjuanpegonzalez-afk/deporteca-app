@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Guia from '../Guia.jsx';
 import PaginaTemas from '../PaginaTemas.jsx';
 import { claseBoton, claseEnlace } from '../cuenta/ui';
 
@@ -15,6 +16,14 @@ const ESTADOS = [
     ['Inactivo', 'Tu lugar ya no sale en la web. Escríbenos si quieres que vuelva a salir.'],
 ];
 
+const PASOS_REGISTRAR = [
+    { imagen: 'registrar-1-cuenta', texto: 'Escribe tu correo y elige una contraseña.' },
+    { imagen: 'registrar-2-codigo', texto: 'Copia el código que te ha llegado por correo.' },
+    { imagen: 'registrar-3-lugar', texto: 'Cuéntanos qué lugar es y marca los deportes.' },
+    { imagen: 'registrar-4-direccion', texto: 'Escribe la dirección, pulsa «Buscar» y elige la tuya.' },
+    { imagen: 'registrar-5-mi-espacio', texto: 'Listo: tu lugar ya está en «Mi espacio», en revisión.' },
+];
+
 const SECCIONES = [
     {
         id: 'registrar',
@@ -27,6 +36,7 @@ const SECCIONES = [
                     <li>Cuéntanos qué lugar es y qué deportes ofrece. Ten a mano el CIF o NIF, el identificador fiscal de la entidad o del autónomo.</li>
                     <li>Busca la dirección y elige la tuya en la lista. Así sabemos dónde va en el mapa.</li>
                 </ol>
+                <Guia video="registrar" titulo="registrar un lugar" duracion="26 segundos" pasos={PASOS_REGISTRAR} />
                 <p>Después lo revisa el equipo de Deporteca. Mientras tanto ya puedes completar la ficha en «Mi espacio».</p>
                 <p>
                     ¿Tu lugar ya sale en Deporteca y quieres gestionarlo? <Link to="/cuenta/registro" className={enlace}>Crea una cuenta</Link> y

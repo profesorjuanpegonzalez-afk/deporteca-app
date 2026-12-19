@@ -1,0 +1,36 @@
+# Copia desechable de Deporteca para grabar las guías (scripts/guias/grabar.sh).
+# Base de datos vacía y en memoria, datos inventados y sin correo real. No la uses para nada más.
+services:
+  db:
+    image: postgres:15
+    environment: {POSTGRES_DB: deporteca, POSTGRES_PASSWORD: solo-para-grabar}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d deporteca"]
+      interval: 1s
+      retries: 60
+
+  api:
+    build: ../../deporteca_project
+    environment:
+      DJANGO_SECRET_KEY: solo-para-grabar
+      DJANGO_DEBUG: "true"  # http en local y correos en la consola, de donde se lee el código
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8090
+      DJANGO_FRONTEND_URL: http://localhost:8090
+      POSTGRES_PASSWORD: solo-para-grabar
+      POSTGRES_HOST: db
+    command: sh -c "python manage.py migrate --noinput && python manage.py loaddata provincias_y_ccaa.json && python manage.py seed_catalogos && exec python manage.py runserver --noreload 0.0.0.0:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/salud/', timeout=5)"]
+      interval: 2s
+      retries: 60
+    depends_on:
+      db: {condition: service_healthy}
+
+  web:
+    build:
+      context: ../../deporteca_frontend
+      target: prod
+    ports: ["127.0.0.1:8090:8080"]
+    depends_on:
+      api: {condition: service_healthy}

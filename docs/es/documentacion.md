@@ -68,6 +68,29 @@ Las imágenes del [manual de administración](manual-administracion.md) están *
 
 El manual se lee también en GitHub, donde los recuadros `!!!` no se ven bien y los enlaces a títulos con tildes no coinciden con los de esta web. En la versión española, evita los dos.
 
+## Vídeos e imágenes de la página «Ayuda»
+
+La página `/ayuda` de la web enseña algunas tareas con un vídeo corto y con imágenes. Los hace un programa, con datos inventados y en una copia desechable de la web, así que no hay que grabar nada a mano. Cuando cambie una pantalla que sale en ellos, vuelve a hacerlos desde la raíz del repositorio (hace falta Docker):
+
+```bash
+python3 -m venv .venv-guias                                        # solo la primera vez
+.venv-guias/bin/pip install -r scripts/guias/requirements.txt      # solo la primera vez
+.venv-guias/bin/playwright install chromium-headless-shell         # solo la primera vez
+PYTHON=.venv-guias/bin/python scripts/guias/grabar.sh
+```
+
+Los archivos quedan en `deporteca_frontend/public/ayuda/`. Míralos antes de subirlos. Lo que enseña un vídeo tiene que estar también escrito en la página.
+
+## El manual en PDF
+
+Para enviar o imprimir el [manual de administración](manual-administracion.md), compila los dos idiomas y ejecuta, desde la raíz del repositorio y con la misma preparación de arriba:
+
+```bash
+.venv-guias/bin/python scripts/guias/pdf_manual.py
+```
+
+Deja un PDF por idioma en `docs/site/pdf/`. No se suben al repositorio: se hacen de nuevo cuando hacen falta.
+
 ## Tema
 
 El tema es oscuro por defecto, con un botón (arriba a la derecha) para cambiar a claro. La elección se guarda en el navegador y se comparte entre los dos idiomas. Los archivos `stylesheets/theme-toggle.css` y `javascripts/theme-toggle.js` están **duplicados** en `es/` y `en/` (cada sitio solo ve su carpeta): si cambias uno, cambia también el otro. Solo difieren en los textos del botón.
