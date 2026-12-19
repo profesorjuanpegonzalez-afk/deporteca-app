@@ -143,6 +143,7 @@ Todas las rutas empiezan por `/api/auth/browser/v1`. Las principales:
 - **Sesión con cookie** (`sessionid`, `HttpOnly`) y **CSRF**: cada `POST`/`DELETE` lleva la cabecera `X-CSRFToken` con el valor de la cookie `csrftoken`. Web y API van en el mismo dominio, así que no hace falta configurar nada entre sitios.
 - **Códigos, no enlaces**: los correos de confirmación y de contraseña llevan un código de 8 caracteres (por ejemplo `HTSV-LMDM`) que se escribe en la web.
 - **Límites**: tras 5 inicios de sesión fallidos con el mismo correo en 5 minutos (o 10 por minuto desde la misma IP), la respuesta es `too_many_login_attempts`. También hay límites para registros y para pedir códigos.
+- **Aviso de cambio**: al cambiar la contraseña con el código, la cuenta recibe un correo que lo dice, con el enlace para cambiarla otra vez si no ha sido su dueño. Si ese correo falla, la contraseña cambia igual y el error queda en el registro (`lugares/cuentas.py`). Los cambios hechos desde el admin o con `changepassword` no avisan.
 - **Sin pistas**: pedir un cambio de contraseña o registrarse con un correo que ya existe responde igual que con uno nuevo.
 - Los correos salen por SMTP si está puesta `EMAIL_HOST` (si no, en la consola; ver [Correo](produccion.md#correo)) y enlazan a `DJANGO_FRONTEND_URL`.
 

@@ -84,7 +84,7 @@ This describes what the app does, for whoever writes the texts. It is not legal 
 | Filters and text of each search, number of results and date | Every search | Nobody's: no user, IP or browser is stored. The text is free, so it could contain whatever someone types |
 | **Count of visits and clicks** per venue and day | When a venue page is opened or a contact clicked | Nobody's: only venue, type, day and total. The privacy text must mention it |
 
-The email address of a manager's account is used to send them access codes and to tell them, once, that their venue is now on the site.
+The email address of a manager's account is used to send them access codes, to tell them if their password changes, and to tell them, once, that their venue is now on the site.
 
 The server also uses the IP to limit the number of requests, and it may appear in its technical logs.
 

@@ -146,6 +146,7 @@ Every route starts with `/api/auth/browser/v1`. The main ones:
 - **Cookie session** (`sessionid`, `HttpOnly`) and **CSRF**: every `POST`/`DELETE` sends the `X-CSRFToken` header with the value of the `csrftoken` cookie. Site and API share one domain, so there's no cross-site setup.
 - **Codes, not links**: confirmation and password emails carry an 8-character code (for example `HTSV-LMDM`) that the user types on the site.
 - **Limits**: after 5 failed logins for the same email within 5 minutes (or 10 per minute from one IP), the response is `too_many_login_attempts`. Sign-ups and code requests are limited too.
+- **Change notice**: when the password is changed with the code, the account gets an email saying so, with the link to change it again if it wasn't the owner. If that email fails, the password still changes and the error is logged (`lugares/cuentas.py`). Changes made from the admin or with `changepassword` send no notice.
 - **No hints**: asking for a password change, or signing up with an email that already exists, gives the same answer as with a new one.
 - Emails go out over SMTP if `EMAIL_HOST` is set (otherwise to the console; see [Email](produccion.md#email)) and link to `DJANGO_FRONTEND_URL`.
 

@@ -296,6 +296,10 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Deporteca] '
 # Sin correos a direcciones que no tienen cuenta (p. ej. al pedir cambio de contraseña): la
 # respuesta es la misma, así que tampoco se puede saber si un correo está registrado.
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
+# Aviso por correo cuando cambia algo delicado de la cuenta (contraseña, doble factor…).
+# Los textos de la contraseña están en templates/account/email/.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
+ACCOUNT_ADAPTER = 'lugares.cuentas.AdaptadorCuentas'
 # Límites de intentos de allauth (por IP, por correo...): se guardan en la caché de Django.
 # Los valores por defecto ya limitan inicios de sesión fallidos, registros y códigos. El login
 # de /admin/ y sus códigos 2FA usan los mismos (#68).

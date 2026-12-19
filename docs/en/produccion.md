@@ -163,7 +163,7 @@ Turning an address into a point on the map is always done by the backend, never 
 
 ## Email
 
-The app sends three kinds of email: the **notice to staff** for each sign-up and contact message, the **account codes** for managers (confirming the email, changing the password) and the **notice to the manager** when their venue appears on the site for the first time. With nothing configured they are printed to the console (`docker logs`) and reach nobody: without real email, managers can't finish signing up (#51).
+The app sends four kinds of email: the **notice to staff** for each sign-up and contact message, the **account codes** for managers (confirming the email, changing the password), the **security notice** when an account's password changes, and the **notice to the manager** when their venue appears on the site for the first time. With nothing configured they are printed to the console (`docker logs`) and reach nobody: without real email, managers can't finish signing up (#51).
 
 You need an SMTP account (from the domain provider or a sending service). In the backend environment:
 
