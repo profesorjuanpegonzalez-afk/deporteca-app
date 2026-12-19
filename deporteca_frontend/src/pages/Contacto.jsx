@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../cuenta/api';
+import { Campo, NotaObligatorios, claseCampo } from '../cuenta/ui';
 
 const VACIO = { name: '', email: '', subject: '', message: '' };
 
@@ -45,8 +46,6 @@ function Contacto() {
         }
     };
 
-    const campo = 'w-full rounded-lg border border-gray-300 px-3 py-2';
-
     return (
         <main className="container mx-auto max-w-xl p-4">
             <section className="bg-white rounded-3xl shadow-xl p-6 flex flex-col gap-4">
@@ -57,22 +56,19 @@ function Contacto() {
                 </p>
 
                 <form onSubmit={enviar} className="flex flex-col gap-3">
-                    <label className="flex flex-col gap-1">
-                        <span className="font-semibold text-gray-700">Nombre</span>
-                        <input name="name" value={datos.name} onChange={cambiar} required maxLength={100} autoComplete="name" className={campo} />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="font-semibold text-gray-700">Correo</span>
-                        <input type="email" name="email" value={datos.email} onChange={cambiar} required autoComplete="email" className={campo} />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="font-semibold text-gray-700">Asunto</span>
-                        <input name="subject" value={datos.subject} onChange={cambiar} required maxLength={200} className={campo} />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="font-semibold text-gray-700">Mensaje</span>
-                        <textarea name="message" value={datos.message} onChange={cambiar} required rows={6} className={campo} />
-                    </label>
+                    <NotaObligatorios />
+                    <Campo etiqueta="Nombre" requerido>
+                        <input name="name" value={datos.name} onChange={cambiar} required maxLength={100} autoComplete="name" placeholder="Ej.: Ana García" className={claseCampo} />
+                    </Campo>
+                    <Campo etiqueta="Correo" requerido>
+                        <input type="email" name="email" value={datos.email} onChange={cambiar} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
+                    </Campo>
+                    <Campo etiqueta="Asunto" requerido>
+                        <input name="subject" value={datos.subject} onChange={cambiar} required maxLength={200} placeholder="Ej.: Duda sobre los horarios de un lugar" className={claseCampo} />
+                    </Campo>
+                    <Campo etiqueta="Mensaje" requerido>
+                        <textarea name="message" value={datos.message} onChange={cambiar} required rows={6} className={claseCampo} />
+                    </Campo>
 
                     {estado && (
                         <p

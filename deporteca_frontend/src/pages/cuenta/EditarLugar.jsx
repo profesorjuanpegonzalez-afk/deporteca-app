@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import appLogo from '../../assets/logo.png';
 import { api, erroresPorCampo, textoError } from '../../cuenta/api';
 import { BloqueEstado } from '../../cuenta/EstadoLugar';
-import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, NotaObligatorios, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 import { FichaContenido } from '../FichaLugar';
 import { CabeceraMiEspacio } from './MisLugares';
 
@@ -175,11 +175,11 @@ function EditarLugar({ catalogos }) {
             <Seccion titulo={lugar.nombre}>
                 <BloqueEstado lugar={lugar} />
                 <dl className="flex flex-col gap-2 text-sm">
-                    <DatoFijo etiqueta="CIF" valor={lugar.cif} />
+                    <DatoFijo etiqueta="CIF / NIF" valor={lugar.cif} />
                     <DatoFijo etiqueta="Dirección" valor={[lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ')} />
                 </dl>
                 <p className="text-sm text-gray-600">
-                    El nombre, el CIF, el tipo y la dirección los cambia el equipo de Deporteca:
+                    El nombre, el CIF / NIF, el tipo y la dirección los cambia el equipo de Deporteca:
                     pídelo desde <Link to="/contacto" className={claseEnlace}>Contacto</Link>.
                 </p>
                 <div className="flex flex-wrap gap-3">
@@ -205,24 +205,25 @@ function EditarLugar({ catalogos }) {
 
             <Seccion titulo="Datos de la ficha">
                 <form onSubmit={guardar} className="flex flex-col gap-3">
+                    <p className="text-sm text-gray-600">Todos los campos son opcionales, pero cuanto más completa esté la ficha, mejor.</p>
                     <Campo etiqueta="Descripción" ayuda="Qué ofrecéis, horarios, instalaciones…" error={errores.descripcion}>
-                        <textarea name="descripcion" value={form.descripcion} onChange={cambiar} rows={6} className={claseCampo} />
+                        <textarea name="descripcion" value={form.descripcion} onChange={cambiar} rows={6} placeholder="Ej.: Club de baloncesto con equipos desde los 6 años. Entrenamos de lunes a jueves por la tarde." className={claseCampo} />
                     </Campo>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Campo etiqueta="Teléfono" error={errores.telefono}>
-                            <input name="telefono" type="tel" value={form.telefono} onChange={cambiar} maxLength={20} autoComplete="tel" className={claseCampo} />
+                            <input name="telefono" type="tel" value={form.telefono} onChange={cambiar} maxLength={20} autoComplete="tel" placeholder="Ej.: 600 123 456" className={claseCampo} />
                         </Campo>
                         <Campo etiqueta="Correo de contacto" error={errores.email}>
-                            <input name="email" type="email" value={form.email} onChange={cambiar} className={claseCampo} />
+                            <input name="email" type="email" value={form.email} onChange={cambiar} placeholder="info@tuclub.es" className={claseCampo} />
                         </Campo>
                         <Campo etiqueta="Web" error={errores.web}>
-                            <input name="web" type="url" value={form.web} onChange={cambiar} placeholder="https://" className={claseCampo} />
+                            <input name="web" type="url" value={form.web} onChange={cambiar} placeholder="https://www.tuclub.es" className={claseCampo} />
                         </Campo>
                         <Campo etiqueta="Instagram" error={errores.instagram_link}>
-                            <input name="instagram_link" type="url" value={form.instagram_link} onChange={cambiar} placeholder="https://instagram.com/…" className={claseCampo} />
+                            <input name="instagram_link" type="url" value={form.instagram_link} onChange={cambiar} placeholder="https://instagram.com/tuclub" className={claseCampo} />
                         </Campo>
                         <Campo etiqueta="X (Twitter)" error={errores.x_link}>
-                            <input name="x_link" type="url" value={form.x_link} onChange={cambiar} placeholder="https://x.com/…" className={claseCampo} />
+                            <input name="x_link" type="url" value={form.x_link} onChange={cambiar} placeholder="https://x.com/tuclub" className={claseCampo} />
                         </Campo>
                     </div>
                     <label className="flex items-center gap-2 py-2">
@@ -328,7 +329,7 @@ function Logo({ lugar, alCambiar }) {
 
 function Selector({ etiqueta, name, valor, opciones, onChange, requerido = false, textoVacio = 'Cualquiera' }) {
     return (
-        <Campo etiqueta={etiqueta}>
+        <Campo etiqueta={etiqueta} requerido={requerido}>
             <select name={name} value={valor} onChange={onChange} required={requerido} className={claseCampo}>
                 <option value="">{requerido ? 'Elige…' : textoVacio}</option>
                 {opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
@@ -417,6 +418,7 @@ function Ofertas({ lugarId, ofertas, recargar, catalogos }) {
 
             <form onSubmit={crear} className="flex flex-col gap-3 border-t border-gray-100 pt-4">
                 <h3 className="font-semibold text-blue-900">Añadir una oferta</h3>
+                <NotaObligatorios />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Selector etiqueta="Deporte" name="deporte" valor={nueva.deporte} opciones={catalogos.deportes} onChange={cambiar} requerido />
                     <Selector etiqueta="Tipo de servicio" name="tipo_servicio" valor={nueva.tipo_servicio} opciones={catalogos.tiposServicio} onChange={cambiar} />

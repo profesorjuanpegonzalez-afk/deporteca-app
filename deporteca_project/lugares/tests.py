@@ -832,6 +832,22 @@ class ActivoVerificadoTests(APITestCase):
         self.assertContains(self.client.get('/admin/lugares/lugar/'), 'la cuota venció el')
 
 
+class CamposDelAdminTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        entrar_como_personal(self.client, self.admin)
+
+    def test_el_cif_dice_que_hace_falta_para_publicar(self):
+        ayuda = 'Necesario para que el lugar salga en la web.'
+        for seccion in ('lugar', 'lugargimnasio'):
+            with self.subTest(seccion=seccion):
+                pagina = self.client.get(f'/admin/lugares/{seccion}/add/')
+                self.assertContains(pagina, 'CIF / NIF')
+                self.assertContains(pagina, ayuda)
+        with override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True):
+            self.assertNotContains(self.client.get('/admin/lugares/lugar/add/'), ayuda)
+
+
 class CuentasTests(TestCase):
     """Cuentas de gestores con allauth en /api/auth/ (#71)."""
 

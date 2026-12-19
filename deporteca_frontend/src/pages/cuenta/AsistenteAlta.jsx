@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, auth, erroresPorCampo, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Campo, Mensaje, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
+import { Asterisco, Campo, Mensaje, NotaObligatorios, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Alta guiada de un lugar en 3 pasos (#32): cuenta del gestor → información deportiva → ubicación.
@@ -199,13 +199,14 @@ function PasoCuenta({ onSiguiente }) {
             <p className="text-gray-700">
                 Primero, la cuenta con la que gestionarás la ficha. Te enviaremos un código al correo para confirmarlo.
             </p>
-            <Campo etiqueta="Correo">
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={claseCampo} />
+            <NotaObligatorios />
+            <Campo etiqueta="Correo" requerido>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
             </Campo>
-            <Campo etiqueta="Contraseña" ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
+            <Campo etiqueta="Contraseña" requerido ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
             </Campo>
-            <Campo etiqueta="Repite la contraseña">
+            <Campo etiqueta="Repite la contraseña" requerido>
                 <input type="password" value={repetida} onChange={(e) => setRepetida(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
             </Campo>
             <Mensaje mensaje={mensaje} />
@@ -219,26 +220,28 @@ function PasoCuenta({ onSiguiente }) {
 
 /** Paso 2: quién sois y qué deportes ofrecéis. */
 function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente }) {
-    const [aviso, setAviso] = useState(null);
+    const [faltaDeporte, setFaltaDeporte] = useState(false);
+    const grupoDeportes = useRef(null);
     const tipos = catalogos.tiposLugar.length ? catalogos.tiposLugar : [{ id: 'otro', nombre: 'Otro' }];
 
     const alternarDeporte = (id) => {
         const lista = datos.deportes.includes(id) ? datos.deportes.filter((d) => d !== id) : [...datos.deportes, id];
         cambiar({ deportes: lista });
+        setFaltaDeporte(false);
     };
 
     const seguir = (e) => {
         e.preventDefault();
         if (!datos.deportes.length) {
-            setAviso({ tipo: 'error', texto: 'Elige al menos un deporte.' });
+            setFaltaDeporte(true);
+            grupoDeportes.current?.scrollIntoView({ block: 'center' });
             return;
         }
-        setAviso(null);
         onSiguiente();
     };
 
     const campoTexto = (name, etiqueta, props = {}) => (
-        <Campo etiqueta={etiqueta} error={errores[name]} ayuda={props.ayuda}>
+        <Campo etiqueta={etiqueta} error={errores[name]} ayuda={props.ayuda} requerido={props.required}>
             <input
                 name={name}
                 value={datos[name]}
@@ -255,23 +258,24 @@ function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente
 
     return (
         <form onSubmit={seguir} className="flex flex-col gap-4">
+            <NotaObligatorios />
             <div className="grid gap-3 sm:grid-cols-2">
-                {campoTexto('entidad', 'Nombre del lugar o entidad', { required: true, maxLength: 200, autoComplete: 'organization' })}
-                {campoTexto('cif', 'CIF', { required: true, maxLength: 20 })}
-                <Campo etiqueta="Tipo de lugar" error={errores.tipo}>
+                {campoTexto('entidad', 'Nombre del lugar o entidad', { required: true, maxLength: 200, autoComplete: 'organization', placeholder: 'Ej.: Club Deportivo Norte' })}
+                {campoTexto('cif', 'CIF / NIF', { required: true, maxLength: 20, placeholder: 'Ej.: B12345678', ayuda: 'El identificador fiscal de la entidad o del autónomo.' })}
+                <Campo etiqueta="Tipo de lugar" requerido error={errores.tipo}>
                     <select value={datos.tipo} onChange={(e) => cambiar({ tipo: e.target.value })} className={claseCampo}>
                         {tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                     </select>
                 </Campo>
-                {campoTexto('nombre_contacto', 'Persona de contacto', { required: true, maxLength: 100, autoComplete: 'name' })}
-                {campoTexto('telefono', 'Teléfono (opcional)', { type: 'tel', maxLength: 20, autoComplete: 'tel' })}
-                {campoTexto('web', 'Web (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://' })}
-                {campoTexto('instagram_link', 'Instagram (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://instagram.com/…' })}
-                {campoTexto('x_link', 'X / Twitter (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://x.com/…' })}
+                {campoTexto('nombre_contacto', 'Persona de contacto', { required: true, maxLength: 100, autoComplete: 'name', placeholder: 'Ej.: Ana García' })}
+                {campoTexto('telefono', 'Teléfono (opcional)', { type: 'tel', maxLength: 20, autoComplete: 'tel', placeholder: 'Ej.: 600 123 456' })}
+                {campoTexto('web', 'Web (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://www.tuclub.es' })}
+                {campoTexto('instagram_link', 'Instagram (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://instagram.com/tuclub' })}
+                {campoTexto('x_link', 'X / Twitter (opcional)', { type: 'url', maxLength: 200, placeholder: 'https://x.com/tuclub' })}
             </div>
 
-            <fieldset className="flex flex-col gap-2">
-                <legend className="font-semibold text-gray-700 mb-1">Deportes que ofrecéis</legend>
+            <fieldset ref={grupoDeportes} className="flex flex-col gap-2">
+                <legend className="font-semibold text-gray-700 mb-1">Deportes que ofrecéis<Asterisco /><span className="sr-only"> (elige al menos uno)</span></legend>
                 {catalogos.deportes.length === 0 && <p className="text-sm text-gray-500">Cargando deportes…</p>}
                 <div className="flex flex-wrap gap-2">
                     {catalogos.deportes.map((d) => {
@@ -288,7 +292,9 @@ function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente
                     })}
                 </div>
                 <span className="text-sm text-gray-500">Luego, en «Mi espacio», puedes detallar cada oferta (edad, sexo, competición…).</span>
-                {errores.deportes && <span className="text-sm text-red-700">{errores.deportes}</span>}
+                {(errores.deportes || faltaDeporte) && (
+                    <span role="alert" className="text-sm text-red-700">{errores.deportes || 'Elige al menos un deporte.'}</span>
+                )}
             </fieldset>
 
             <Campo etiqueta="Presentación (opcional)" error={errores.descripcion} ayuda={`${datos.descripcion.length}/2000 · Qué hacéis, horarios, instalaciones…`}>
@@ -297,11 +303,11 @@ function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente
                     onChange={(e) => cambiar({ descripcion: e.target.value })}
                     maxLength={2000}
                     rows={4}
+                    placeholder="Ej.: Club de baloncesto con equipos desde los 6 años. Entrenamos de lunes a jueves por la tarde."
                     className={claseCampo}
                 />
             </Campo>
 
-            <Mensaje mensaje={aviso} />
             <div className="flex justify-between gap-3">
                 <button type="button" className={claseBotonSecundario} onClick={onAtras}>Atrás</button>
                 <button type="submit" className={claseBoton}>Siguiente</button>
@@ -316,6 +322,7 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
     const [sugerencias, setSugerencias] = useState(null);
     const [buscando, setBuscando] = useState(false);
     const [aviso, setAviso] = useState(null);
+    const [faltan, setFaltan] = useState({}); // { direccion, provincia }: lo que falta para terminar
 
     const provincias = useMemo(
         () => (datos.comunidad_autonoma
@@ -359,41 +366,47 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
         setBusqueda(s.address);
         setSugerencias(null);
         setAviso(null);
+        setFaltan({});
     };
 
     const escribir = (valor) => {
         setBusqueda(valor);
+        setFaltan({});
         // Otra dirección: las coordenadas anteriores ya no valen.
         cambiar({ direccion: valor, latitud: null, longitud: null });
     };
 
     const terminar = (e) => {
         e.preventDefault();
+        setAviso(null);
         if (!datos.direccion.trim()) {
-            setAviso({ tipo: 'error', texto: 'Escribe la dirección del lugar.' });
+            setFaltan({ direccion: 'Escribe la dirección del lugar.' });
             return;
         }
         if (datos.latitud === null) {
-            setAviso({ tipo: 'error', texto: 'Pulsa «Buscar» y elige tu dirección en la lista para situar el lugar en el mapa.' });
+            setFaltan({ direccion: 'Pulsa «Buscar» y elige tu dirección en la lista para situar el lugar en el mapa.' });
             return;
         }
         if (!datos.provincia) {
-            setAviso({ tipo: 'error', texto: 'Elige la provincia.' });
+            setFaltan({ provincia: 'Elige la provincia.' });
             return;
         }
-        setAviso(null);
+        setFaltan({});
         onTerminar();
     };
 
     return (
         <form onSubmit={terminar} className="flex flex-col gap-4">
-            <Campo etiqueta="Dirección de las instalaciones" error={errores.direccion || errores.latitud} ayuda="Calle, número y localidad. Pulsa «Buscar» y elige la tuya.">
+            <NotaObligatorios />
+            <Campo etiqueta="Dirección de las instalaciones" requerido error={faltan.direccion || errores.direccion || errores.latitud} ayuda="Calle, número y localidad. Pulsa «Buscar» y elige la tuya.">
                 <div className="flex gap-2">
                     <input
                         value={busqueda}
                         onChange={(e) => escribir(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } }}
                         maxLength={255}
+                        aria-required="true"
+                        placeholder="Ej.: Calle Mayor 1, Madrid"
                         autoComplete="street-address"
                         className={claseCampo}
                     />
@@ -426,7 +439,7 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-                <Campo etiqueta="Comunidad autónoma" error={errores.comunidad_autonoma}>
+                <Campo etiqueta="Comunidad autónoma (opcional)" error={errores.comunidad_autonoma}>
                     <select
                         value={datos.comunidad_autonoma}
                         onChange={(e) => cambiar({ comunidad_autonoma: e.target.value, provincia: '' })}
@@ -436,11 +449,13 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
                         {catalogos.comunidadesAutonomas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
                 </Campo>
-                <Campo etiqueta="Provincia" error={errores.provincia}>
+                <Campo etiqueta="Provincia" requerido error={faltan.provincia || errores.provincia}>
                     <select
+                        aria-required="true"
                         value={datos.provincia}
                         onChange={(e) => {
                             const p = catalogos.provincias.find((x) => String(x.id) === e.target.value);
+                            setFaltan({});
                             cambiar({ provincia: e.target.value, ...(p ? { comunidad_autonoma: String(p.comunidad_autonoma_id) } : {}) });
                         }}
                         className={claseCampo}

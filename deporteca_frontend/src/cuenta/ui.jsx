@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 
 // Piezas comunes de las pantallas de «Mi espacio» (#73), con el estilo del resto de la web.
 
-export const claseCampo = 'w-full rounded-lg border border-gray-300 px-3 py-2 disabled:bg-gray-100';
+export const claseCampo = 'w-full rounded-lg border border-gray-300 px-3 py-2 placeholder:text-gray-500 disabled:bg-gray-100';
 export const claseBoton = 'px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors disabled:opacity-60';
 // index.css pinta .bg-gray-200 de blanco: el secundario usa gray-100 con borde.
 export const claseBotonSecundario = 'px-4 py-2 rounded-xl bg-gray-100 border border-gray-300 text-gray-800 font-semibold hover:bg-gray-200 transition-colors disabled:opacity-60';
@@ -29,13 +29,61 @@ export function TarjetaCuenta({ titulo, children }) {
     );
 }
 
-export function Campo({ etiqueta, ayuda, error, children }) {
+/** Asterisco de los campos obligatorios. Los lectores de pantalla ya lo saben por `required`. */
+export function Asterisco() {
+    return <span aria-hidden="true" className="text-red-700"> *</span>;
+}
+
+export function NotaObligatorios() {
+    return <p className="text-sm text-gray-600">Los campos con <span className="text-red-700">*</span> son obligatorios.</p>;
+}
+
+/** Qué le falta a un campo que el navegador no da por bueno. */
+function textoInvalido(campo) {
+    const { validity, tagName, type, minLength } = campo;
+    if (validity.valueMissing) return tagName === 'SELECT' ? 'Elige una opción.' : 'Rellena este campo.';
+    if (validity.typeMismatch && type === 'email') return 'Escribe un correo completo, como nombre@ejemplo.es.';
+    if (validity.typeMismatch && type === 'url') return 'Escribe la dirección completa, empezando por https://';
+    if (validity.tooShort) return `Escribe al menos ${minLength} caracteres.`;
+    return campo.validationMessage;
+}
+
+/**
+ * Campo con etiqueta, ayuda y error. `requerido` solo pinta el asterisco: el input lleva su propio
+ * `required`. Si al enviar falta algo, lo dice aquí (en español y en todos los campos a la vez),
+ * en lugar del globo del navegador, y deja el cursor en el primero.
+ */
+export function Campo({ etiqueta, ayuda, error, requerido = false, children }) {
+    const [invalido, setInvalido] = useState(null);
+    const mensaje = error || invalido;
+
+    const alFallar = (e) => {
+        e.preventDefault();
+        const campo = e.target;
+        setInvalido(textoInvalido(campo));
+        campo.setAttribute('aria-invalid', 'true');
+        if (campo.form?.querySelector('input:invalid, select:invalid, textarea:invalid') === campo) {
+            campo.scrollIntoView({ block: 'center' }); // centrado: arriba lo taparía el menú fijo
+            campo.focus({ preventScroll: true });
+        }
+    };
+
+    const alCambiar = (e) => {
+        if (!invalido) return;
+        setInvalido(null);
+        e.target.removeAttribute('aria-invalid');
+    };
+
     return (
-        <label className="flex flex-col gap-1">
-            <span className="font-semibold text-gray-700">{etiqueta}</span>
+        <label
+            className={`flex flex-col gap-1 ${mensaje ? '[&_:is(input,select,textarea)]:border-red-600' : ''}`}
+            onInvalidCapture={alFallar}
+            onChange={alCambiar}
+        >
+            <span className="font-semibold text-gray-700">{etiqueta}{requerido && <Asterisco />}</span>
             {children}
             {ayuda && <span className="text-sm text-gray-500">{ayuda}</span>}
-            {error && <span className="text-sm text-red-700">{error}</span>}
+            {mensaje && <span className="text-sm text-red-700">{mensaje}</span>}
         </label>
     );
 }
