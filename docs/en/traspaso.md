@@ -102,7 +102,7 @@ The server also uses the IP to limit the number of requests, and it may appear i
 | Publish it on a server | [Production and demo](produccion.md#getting-it-running) |
 | Make a backup | [Backups](produccion.md#backups) |
 | Recover a backup | [Restoring](produccion.md#restoring) |
-| Approve a venue and tick its fee | [Entity lifecycle](ciclo-de-vida-entidad.md#step-by-step) |
+| Do the daily work: approving venues, fees, articles, messages | [Staff manual](manual-administracion.md), with pictures. The admin's start page links to it too (in Spanish) |
 | Recover access to the admin | [Two-factor authentication](produccion.md#two-factor-authentication-2fa) |
 
 **Updating the published version**: make a backup first and then, on the server, from the repository folder:

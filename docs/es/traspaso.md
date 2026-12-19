@@ -99,7 +99,7 @@ El servidor también usa la IP para limitar el número de peticiones, y puede ap
 | Publicarla en un servidor | [Producción y demo](produccion.md#puesta-en-marcha) |
 | Hacer una copia | [Copias de seguridad](produccion.md#copias-de-seguridad) |
 | Recuperar una copia | [Restaurar](produccion.md#restaurar) |
-| Aprobar un lugar y marcar su cuota | [Ciclo de vida de una entidad](ciclo-de-vida-entidad.md#paso-a-paso) |
+| El trabajo de cada día: aprobar lugares, cuotas, artículos, mensajes | [Manual de administración](manual-administracion.md), con imágenes. También se abre desde el inicio del admin |
 | Recuperar el acceso al admin | [Doble factor](produccion.md#doble-factor-2fa) |
 
 **Actualizar la versión publicada**: haz antes una copia de seguridad y después, en el servidor, desde la carpeta del repositorio:
