@@ -7,7 +7,7 @@ const VACIO = { name: '', email: '', subject: '', message: '' };
 
 /**
  * Página de contacto (#25). Envía POST /api/contactos/ con tipo=consulta:
- * el mensaje aparece en el admin, en «Mensajes de Contacto», y se avisa por correo.
+ * el mensaje aparece en el admin, en «Mensajes y solicitudes», y se avisa por correo.
  * Las solicitudes de alta de entidades usan el mismo endpoint con tipo=alta.
  */
 function Contacto() {

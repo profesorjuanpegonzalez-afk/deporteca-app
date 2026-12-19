@@ -446,8 +446,11 @@ class MotivosNoVisibleTests(APITestCase):
     def test_motivos(self):
         lugar = Lugar.objects.create(nombre='Sin nada', estado_aprobacion='pending')
         self.assertEqual(lugar.motivos_no_visible, [
-            'estado: pendiente de revision', 'falta el CIF', 'falta la cuota (suscripción activa)',
+            'falta aprobarlo', 'falta el CIF / NIF', 'falta la cuota',
         ])
+        for estado, motivo in (('rejected', 'está rechazado'), ('inactive', 'está inactivo')):
+            lugar.estado_aprobacion = estado
+            self.assertEqual(lugar.motivos_no_visible[0], motivo)
         self.assertEqual(crear_lugar_publicable('Completo').motivos_no_visible, [])
 
     def test_misma_regla_que_la_visibilidad(self):
@@ -473,9 +476,8 @@ class MotivosNoVisibleTests(APITestCase):
             'action': 'activar_lugar_vinculado', '_selected_action': ids,
         }, follow=True)
         mensajes = self._mensajes(respuesta)
-        self.assertIn('1 lugar(es) activados y visibles en el mapa.', mensajes)
-        self.assertIn('«Club sin cuota» activado, pero no sale en el mapa: '
-                      'falta la cuota (suscripción activa).', mensajes)
+        self.assertIn('1 lugar(es) aprobado(s): ya salen en el mapa.', mensajes)
+        self.assertIn('«Club sin cuota» aprobado, pero no sale en el mapa: falta la cuota.', mensajes)
 
     def test_guardar_aprobado_oculto_avisa(self):
         from django.contrib import admin as django_admin
@@ -490,8 +492,7 @@ class MotivosNoVisibleTests(APITestCase):
         django_admin.site._registry[Lugar].save_model(peticion, lugar, form=None, change=True)
         self.assertEqual(
             [str(m) for m in peticion._messages],
-            ['«Club aprobado» guardado, pero no sale en el mapa: falta el CIF; '
-             'falta la cuota (suscripción activa).'],
+            ['«Club aprobado» guardado, pero no sale en el mapa: falta el CIF / NIF; falta la cuota.'],
         )
 
     def test_paginas_del_admin(self):
@@ -508,7 +509,7 @@ class MotivosNoVisibleTests(APITestCase):
         self.client.force_authenticate(self.admin)
         datos = self.client.post(f'/api/lugares/{lugar.id}/aprobar/').json()
         self.assertFalse(datos['visible'])
-        self.assertEqual(datos['motivos_no_visible'], ['falta la cuota (suscripción activa)'])
+        self.assertEqual(datos['motivos_no_visible'], ['falta la cuota'])
 
 
 class DocumentacionRevisadaTests(APITestCase):
@@ -634,7 +635,7 @@ class DocumentacionRevisadaTests(APITestCase):
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.pk],
         }, follow=True)
-        return '1 lugar(es) activados y visibles en el mapa.' in [str(m) for m in respuesta.context['messages']]
+        return '1 lugar(es) aprobado(s): ya salen en el mapa.' in [str(m) for m in respuesta.context['messages']]
 
     def test_aprobar_y_activar_dicen_la_visibilidad_real(self):
         """El aviso guardado puede estar anticuado en los dos sentidos: aprobar lo pone al día."""
@@ -709,7 +710,16 @@ class ActivoVerificadoTests(APITestCase):
     def test_por_defecto_motivo_de_cuota_vencida(self):
         self.assertEqual(self.vencido.motivos_no_visible,
                          [f"la cuota venció el {self.vencido.suscripcion_hasta:%d/%m/%Y}"])
-        self.assertIn('renuévala', ' '.join(self.vencido.avisos_publicacion))
+        self.assertIn('Para renovarla, escríbenos', ' '.join(self.vencido.avisos_publicacion))
+
+    def test_avisos_no_piden_al_gestor_lo_que_no_puede_hacer(self):
+        """El CIF y la cuota los pone el equipo: «Mi espacio» dice quién lo hace y a dónde escribir."""
+        cif, cuota = self.sin_cif_sin_cuota.avisos_publicacion
+        self.assertIn('Lo añade el equipo de Deporteca', cif)
+        self.assertIn('Contacto', cif)
+        self.assertIn('La marca el equipo de Deporteca', cuota)
+        self.con_documentacion.refresh_from_db()
+        self.assertIn('Contacto', self.con_documentacion.avisos_publicacion[0])
 
     def test_personal_ve_verificados_primero(self):
         self.client.force_authenticate(self.staff)
@@ -752,7 +762,7 @@ class ActivoVerificadoTests(APITestCase):
     def test_interruptor_motivos_sin_cuota_ni_cif(self):
         self.assertEqual(self.sin_cif_sin_cuota.motivos_no_visible, [])
         self.assertEqual(self.sin_cif_sin_cuota.avisos_publicacion, [])
-        self.assertEqual(self.pendiente.motivos_no_visible, ['estado: pendiente de revision'])
+        self.assertEqual(self.pendiente.motivos_no_visible, ['falta aprobarlo'])
 
     @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
     def test_interruptor_activar_lo_hace_visible(self):
@@ -764,7 +774,7 @@ class ActivoVerificadoTests(APITestCase):
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
         }, follow=True)
-        self.assertIn('1 lugar(es) activados y visibles en el mapa.', [str(m) for m in respuesta.context['messages']])
+        self.assertIn('1 lugar(es) aprobado(s): ya salen en el mapa.', [str(m) for m in respuesta.context['messages']])
         self.client.logout()
         self.assertEqual(self.client.get(f'/api/lugares/{lugar.id}/').status_code, 200)
 
@@ -846,6 +856,61 @@ class CamposDelAdminTests(TestCase):
                 self.assertContains(pagina, ayuda)
         with override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True):
             self.assertNotContains(self.client.get('/admin/lugares/lugar/add/'), ayuda)
+
+    def test_la_cuota_dice_si_hace_falta_para_publicar(self):
+        ayuda = 'Sin ella, el lugar no sale en la web.'
+        self.assertContains(self.client.get('/admin/lugares/lugar/add/'), ayuda, count=1)
+        self.assertContains(self.client.get('/admin/lugares/lugar/add/'), ayuda, count=1)  # no se acumula
+        with override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True):
+            self.assertNotContains(self.client.get('/admin/lugares/lugar/add/'), ayuda)
+
+    def test_la_ficha_tiene_todos_los_campos_de_antes(self):
+        from django.contrib import admin as django_admin
+        campos = {c for _, grupo in django_admin.site._registry[Lugar].fieldsets for c in grupo['fields']}
+        self.assertEqual(campos, {
+            'nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa',
+            'suscripcion_hasta', 'falta_documentacion', 'motivo_documentacion', 'documentacion_revisada',
+            'descripcion', 'direccion', 'latitud', 'longitud', 'gestor', 'aviso_publicacion_enviado',
+            'comunidad_autonoma', 'provincia', 'email', 'telefono', 'web', 'instagram_link', 'x_link',
+            'logo', 'logo_url',
+        })
+
+
+class MenuDelAdminTests(TestCase):
+    """El menú va por tareas, con el nombre de Deporteca, y no esconde ni enseña de más."""
+
+    def _grupos(self, usuario):
+        entrar_como_personal(self.client, usuario)
+        return {grupo['name']: [m['object_name'] for m in grupo['models']]
+                for grupo in self.client.get('/admin/').context['app_list']}
+
+    def test_orden_y_nada_perdido(self):
+        from django.contrib import admin as django_admin
+        jefa = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        grupos = self._grupos(jefa)
+        self.assertEqual(list(grupos), ['Día a día', 'Contenido de la web', 'Cuentas y acceso', 'Catálogos', 'Registros'])
+        self.assertEqual(grupos['Día a día'][:2], ['ContactoPendiente', 'Lugar'])
+        self.assertEqual(grupos['Día a día'][-1], 'LugarOtro')
+        # Si un modelo nuevo no se añade a GRUPOS_DEL_MENU, sale en un grupo de más y falla la línea de arriba.
+        self.assertEqual(sorted(m for modelos in grupos.values() for m in modelos),
+                         sorted(m._meta.object_name for m in django_admin.site._registry))
+
+    def test_textos_de_deporteca(self):
+        jefa = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        entrar_como_personal(self.client, jefa)
+        pagina = self.client.get('/admin/')
+        self.assertContains(pagina, 'Administración de Deporteca')
+        self.assertContains(pagina, 'Doble factor (2FA)')
+        self.assertNotContains(pagina, 'Django')
+        self.assertNotContains(pagina, '>Authenticator')  # el nombre; la dirección sí lo lleva
+        self.assertContains(self.client.get('/admin/mfa/authenticator/'), 'Doble factor de cada cuenta')
+        self.assertEqual(self.client.get('/admin/lugares/').status_code, 200)  # las direcciones no cambian
+
+    def test_respeta_los_permisos(self):
+        from django.contrib.auth.models import Permission
+        redactora = get_user_model().objects.create_user('redactora', password='x', is_staff=True)
+        redactora.user_permissions.add(Permission.objects.get(codename='change_articulo'))
+        self.assertEqual(self._grupos(redactora), {'Contenido de la web': ['Articulo']})
 
 
 class CuentasTests(TestCase):

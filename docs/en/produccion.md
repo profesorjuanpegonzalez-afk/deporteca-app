@@ -68,7 +68,7 @@ Do it as soon as the account is created: until then, anyone who knows the passwo
 |---|---|
 | No phone, but you have recovery codes | Enter one instead of the app's code |
 | Few codes left, or someone has seen them | At the top of the admin, «Códigos de respaldo» → create new ones (the old ones stop working) |
-| New phone, or neither phone nor codes | Another superuser deletes that account's rows in the admin's «MFA» section. Or, on the server, `python manage.py restablecer_2fa <username>` (inside the `api` container). It's set up again at the next login |
+| New phone, or neither phone nor codes | Another superuser deletes that account's rows in the admin, under *Cuentas y acceso → Doble factor (2FA)*. Or, on the server, `python manage.py restablecer_2fa <username>` (inside the `api` container). It's set up again at the next login |
 | Forgotten password | On the server, `python manage.py changepassword <username>` |
 
 If you suspect someone got into an account, change its password too: that closes its open sessions.

@@ -13,9 +13,9 @@ flowchart TD
     X[Sign-up wizard on the site:<br/>account, sports, location] -->|POST /api/altas/| C
     X -.->|"also creates the request<br/>(linked to the venue)"| B
     B -->|post_save signal| M[Email to administrators]
-    B -->|Admin: action<br/>'crear lugar pendiente'| C[Lugar<br/>status: pending<br/>no subscription]
+    B -->|Admin: action<br/>'Crear un lugar pendiente…'| C[Lugar<br/>status: pending<br/>no subscription]
     B -.->|estado_solicitud = converted| B
-    C -->|Admin: action<br/>'activar lugar vinculado'| D[Lugar<br/>status: approved]
+    C -->|Admin: action<br/>'Aprobar el lugar…'| D[Lugar<br/>status: approved]
     D -->|Admin: tick<br/>fee + CIF = verified<br/>not needed with<br/>MOSTRAR_NO_VERIFICADOS| E{Requires<br/>documentation?}
     E -->|No| F[✅ Publishable<br/>shows in search]
     E -->|Yes: duplicate name or CIF| G[⏸ Hidden until<br/>admin reviews it]
@@ -27,10 +27,10 @@ flowchart TD
 
 1. **Request.** On the site, «Registrar entidad» opens the 3-step sign-up wizard (`/cuenta/alta`, `pages/cuenta/AsistenteAlta.jsx`, #32): (1) the manager account, with the code by email, or the session already open; (2) the sports information (name, CIF or NIF (tax ID), type, contact, sports, social links, presentation); (3) the location: searching the address and picking a suggestion (`/api/address-suggestions/search/`, Nominatim) fills in the coordinates and, when it matches, the province. At the end it sends `POST /api/altas/` (see the box in step 3) and the manager lands in «Mi espacio» with the venue «En revisión» (under review). `POST /api/contactos/` with `tipo = alta` still exists in the API for requests without an account: it creates a `Contacto` with `estado_solicitud = pending` that the administrators convert in step 3. Messages from the contact page (`tipo = consulta`) don't follow this lifecycle.
 2. **Notice.** A signal (`lugares/signals.py`) emails the addresses in `ENTITY_REQUEST_NOTIFICATION_EMAILS`, or `ADMINS` if that variable is empty. In development the email is printed to the console.
-3. **Conversion.** In the Django admin → *Contactos*, the action **"crear lugar pendiente"** (create pending venue) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
+3. **Conversion.** In the Django admin → *Mensajes y solicitudes* (messages and requests), the action **«Crear un lugar pendiente con cada solicitud seleccionada»** (create a pending venue from each selected request) creates a `Lugar` from the request data (`estado_aprobacion = pending`, `suscripcion_activa = False`) and marks the request as `converted`.
     **Sign-up with an account (#33).** If the organisation signs up with a manager account (`/api/auth/`, code by email) and sends `POST /api/altas/`, the venue is created at this point already: `pending`, no subscription, with that account as `gestor` and linked to its request (a `Contacto` `alta`, which still sends the email notice). No conversion is needed; go straight to step 4. The manager already sees the venue in «Mi espacio» (`/api/mi-lugar/`).
-4. **Activation.** The action **"activar lugar vinculado"** (activate linked venue) sets the venue to `approved` and the request to `activated`. Approving or rejecting the venue from its own page also closes its sign-up request (`activated` or `rejected`), so it no longer counts in the «Solicitudes pendientes» (pending requests) notice.
-5. **Fee and CIF (verification).** With the default settings, to make the venue visible an administrator must also tick `suscripcion_activa` (once the payment arrives), optionally set the end date in `suscripcion_hasta` («Cuota pagada hasta», fee paid until) and check that it has a `cif`. Step 4 does **not** activate the fee: if a venue is still missing something when it's activated, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «la cuota venció el…» (the fee expired on…), «falta el CIF», «documentación pendiente»). The venue list has the columns *Verificado*, *Visible* and *Qué falta para salir en el mapa* (what's missing to appear on the map). With `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` this step isn't needed to appear on the map (see [Active and verified](#active-and-verified)).
+4. **Activation.** The action **«Aprobar el lugar de cada solicitud seleccionada»** (approve the venue of each selected request) sets the venue to `approved` and the request to `activated`. Approving or rejecting the venue from its own page also closes its sign-up request (`activated` or `rejected`), so it no longer counts in the «Solicitudes pendientes» (pending requests) notice.
+5. **Fee and CIF (verification).** With the default settings, to make the venue visible an administrator must also tick «Cuota pagada» (fee paid, `suscripcion_activa`, once the payment arrives), optionally set the end date in `suscripcion_hasta` («Cuota pagada hasta», fee paid until) and check that it has a `cif`. Step 4 does **not** activate the fee: if a venue is still missing something when it's approved, or when an approved venue is saved, the admin shows a warning listing what's missing («falta la cuota», «la cuota venció el…» (the fee expired on…), «falta el CIF / NIF», «documentación pendiente»). The venue list has the columns *Verificado*, *Sale en la web* (shown on the site) and *Qué falta para salir en el mapa* (what's missing to appear on the map). With `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` this step isn't needed to appear on the map (see [Active and verified](#active-and-verified)).
 6. **Publication.** Once `puede_publicar_contenido` is `True`, the venue appears in `busqueda-avanzada` together with its sports offers and events. Offers and events can be prepared earlier, at any step: while the venue isn't publishable, the public API doesn't show them (neither inside the venue nor in `/api/eventos/`).
 7. **Notice to the manager.** The first time the venue is visible and has a `gestor` with an email address, the app emails them a link to its page and to «Mi espacio» (`lugares/signals.py`). It's one per venue: the date is stored in `aviso_publicacion_enviado` («Aviso de publicación enviado», in the *Gestor* section of the admin) and it isn't repeated if the venue is hidden and shown again. If the email fails, the venue is still saved, the error is logged and it's retried the next time the venue is saved. This is only checked **when the venue is saved**: if it becomes visible because `DEPORTECA_MOSTRAR_NO_VERIFICADOS` changes, or `suscripcion_hasta` is changed without a normal save (for example, directly in the database), the notice doesn't go out until the next save.
 
@@ -75,10 +75,12 @@ The same rule exists as a database filter in `Lugar.objects.publicables()` (`Lug
 
 | Missing… | Message the organisation sees (`avisos_publicacion`) |
 |---|---|
-| Approval | "Tu entidad está pendiente de revisión por administración." (pending admin review) |
-| CIF (only with `false`) | "Debes completar el CIF para poder publicar ofertas y eventos." (fill in the CIF) |
-| Fee (only with `false`) | "Debes activar la cuota para publicar ofertas y eventos." (activate the fee) |
-| Expired fee (only with `false`) | "Tu cuota venció el dd/mm/aaaa: renuévala para volver a publicar." (renew the fee) |
-| Documentation | The computed reason (duplicate name/CIF) |
+| Approval | "El equipo de Deporteca está revisando tu lugar. No tienes que hacer nada." (the team is reviewing it, nothing to do; other texts when rejected or inactive) |
+| CIF (only with `false`) | "Falta el CIF o NIF. Lo añade el equipo de Deporteca: envíanoslo desde Contacto." (the team adds it: send it to us) |
+| Fee (only with `false`) | "Falta la cuota. La marca el equipo de Deporteca cuando recibe el pago: te diremos cómo pagarla." (the team ticks it when the payment arrives) |
+| Expired fee (only with `false`) | "Tu cuota venció el dd/mm/aaaa. Para renovarla, escríbenos desde Contacto." (to renew it, write to us) |
+| Documentation | "Otro lugar tiene el mismo nombre o CIF que el tuyo y tenemos que comprobarlo. Escríbenos desde Contacto y te diremos qué documento enviar." (another venue has the same name or CIF: write to us) |
+
+The manager can't change any of this from «Mi espacio»: the messages say who does it, and below them there is a link to the Contact page with the subject already filled in.
 
 The `GET /api/lugares/{id}/estado-publicacion/` endpoint returns this status for a specific venue (also `activo`, `verificado` and `suscripcion_hasta`).

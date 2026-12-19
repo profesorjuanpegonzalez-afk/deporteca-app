@@ -68,7 +68,7 @@ Hazlo nada más crear la cuenta: hasta entonces, quien sepa la contraseña podr�
 |---|---|
 | Sin el móvil, con códigos de respaldo | Escribe uno en lugar del código de la app |
 | Quedan pocos códigos, o los ha visto alguien | Arriba en el admin, «Códigos de respaldo» → crear otros (los anteriores dejan de funcionar) |
-| Móvil nuevo, o sin móvil ni códigos | Otro superusuario borra las filas de esa cuenta en el admin, en la sección «MFA». O, en el servidor, `python manage.py restablecer_2fa <usuario>` (dentro del contenedor `api`). Al volver a entrar se activa de nuevo |
+| Móvil nuevo, o sin móvil ni códigos | Otro superusuario borra las filas de esa cuenta en el admin, en *Cuentas y acceso → Doble factor (2FA)*. O, en el servidor, `python manage.py restablecer_2fa <usuario>` (dentro del contenedor `api`). Al volver a entrar se activa de nuevo |
 | Contraseña olvidada | En el servidor, `python manage.py changepassword <usuario>` |
 
 Si sospechas que alguien ha entrado con una cuenta, cambia también su contraseña: eso cierra sus sesiones abiertas.

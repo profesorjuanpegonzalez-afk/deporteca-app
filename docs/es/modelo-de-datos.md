@@ -57,6 +57,8 @@ Un lugar es una entidad deportiva que aparece en el buscador.
 
 Para el Django admin existen *modelos proxy* por tipo (`LugarGimnasio`, `LugarPiscina`, `LugarClubAsociacion`, `LugarCentroDeportivo`, `LugarOtro`). Son la misma tabla filtrada por `tipo`.
 
+El menú del admin no sigue el orden de los modelos: va por tareas («Día a día», «Contenido de la web», «Cuentas y acceso», «Catálogos» y «Registros»). Los grupos están en `GRUPOS_DEL_MENU` (`lugares/admin.py`); un modelo nuevo hay que añadirlo ahí, y si no, sale al final. Los nombres y las ayudas que ve el personal son los `verbose_name` y `help_text` de los modelos: cambiarlos crea una migración que no toca los datos.
+
 ## `OfertaDeportiva`
 
 Qué ofrece un lugar: **una combinación de deporte × sexo × categoría de edad × tipo de competición × tipo de servicio**. Por ejemplo: *Baloncesto · Femenino · Infantil · Federada · Escuela*. La combinación es única por lugar.
@@ -97,7 +99,7 @@ Hay que rellenar **exactamente uno** de los dos: el modelo lo valida al guardar 
 
 El listado va del más reciente al más antiguo (`fecha`, luego `creado`).
 
-**En el admin** (*Lugares → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado y fecha y se busca por título, resumen o contenido.
+**En el admin** (*Contenido de la web → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado y fecha y se busca por título, resumen o contenido.
 
 **En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, fecha, título y resumen. Un artículo propio se lee en su propia página, `/articulos/{slug}` (#30): imagen, fecha, título, resumen y contenido, con un botón «Compartir». El contenido es texto sin formato: una línea en blanco empieza un párrafo nuevo. El botón «Ver en el sitio» del admin abre esa página (o la otra web, si el artículo es externo); un borrador ahí sale como «Artículo no encontrado» hasta que se publica.
 
@@ -114,7 +116,7 @@ Cada búsqueda en `busqueda-avanzada` (#60) guarda una fila con los filtros eleg
 - **Sin datos personales**: no se guarda quién busca (ni usuario, ni IP, ni navegador).
 - Un id que no existe en el catálogo o un `tipo_lugar` desconocido se guardan vacíos.
 - Consultas agregadas en el modelo: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` y `.agrupar('provincia', 'deporte', …)` (también `'dia'`), por cualquier combinación de filtros. Lo usa `GET /api/lugares/estadisticas-busqueda/` (solo personal, ver [API](api.md#estadisticas-busqueda)) y el ranking público `GET /api/ranking/` (#55, ver [API](api.md#ranking-apiranking)).
-- En el admin (*Registros de Busqueda*) se consultan y se pueden borrar, pero no crear ni editar.
+- En el admin (*Búsquedas en la web*) se consultan y se pueden borrar, pero no crear ni editar.
 
 ## Analítica: `InteraccionLugar` (visitas y clics)
 

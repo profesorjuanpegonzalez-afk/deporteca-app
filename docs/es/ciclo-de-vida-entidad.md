@@ -10,9 +10,9 @@ flowchart TD
     X[Asistente de alta en la web:<br/>cuenta, deportes, ubicación] -->|POST /api/altas/| C
     X -.->|"crea también la solicitud<br/>(enlazada al lugar)"| B
     B -->|señal post_save| M[Email a administración]
-    B -->|Admin: acción<br/>'crear lugar pendiente'| C[Lugar<br/>estado: pending<br/>sin suscripción]
+    B -->|Admin: acción<br/>'Crear un lugar pendiente…'| C[Lugar<br/>estado: pending<br/>sin suscripción]
     B -.->|estado_solicitud = converted| B
-    C -->|Admin: acción<br/>'activar lugar vinculado'| D[Lugar<br/>estado: approved]
+    C -->|Admin: acción<br/>'Aprobar el lugar…'| D[Lugar<br/>estado: approved]
     D -->|Admin: marcar<br/>cuota + CIF = verificado<br/>no hace falta si<br/>MOSTRAR_NO_VERIFICADOS| E{¿Requiere<br/>documentación?}
     E -->|No| F[✅ Publicable<br/>sale en la búsqueda]
     E -->|Sí: nombre o CIF duplicado| G[⏸ Oculto hasta<br/>que admin lo revise]
@@ -24,10 +24,10 @@ flowchart TD
 
 1. **Solicitud.** En la web, «Registrar entidad» abre el asistente de alta en 3 pasos (`/cuenta/alta`, `pages/cuenta/AsistenteAlta.jsx`, #32): (1) la cuenta del gestor, con el código por correo, o la sesión ya abierta; (2) la información deportiva (nombre, CIF o NIF, tipo, contacto, deportes, redes, presentación); (3) la ubicación: al buscar la dirección y elegir una sugerencia (`/api/address-suggestions/search/`, Nominatim) se rellenan las coordenadas y, si coincide, la provincia. Al terminar envía `POST /api/altas/` (ver el recuadro del paso 3) y el gestor llega a «Mi espacio» con el lugar «En revisión». `POST /api/contactos/` con `tipo = alta` sigue existiendo en la API para solicitudes sin cuenta: crea un `Contacto` con `estado_solicitud = pending` que la administración convierte en el paso 3. Los mensajes de la página de contacto (`tipo = consulta`) no siguen este ciclo.
 2. **Aviso.** Una señal (`lugares/signals.py`) envía un email a las direcciones de `ENTITY_REQUEST_NOTIFICATION_EMAILS`, o a `ADMINS` si esa variable está vacía. En desarrollo el email se imprime en la consola.
-3. **Conversión.** En el Django admin → *Contactos*, la acción **"crear lugar pendiente"** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
+3. **Conversión.** En el Django admin → *Mensajes y solicitudes*, la acción **«Crear un lugar pendiente con cada solicitud seleccionada»** crea un `Lugar` con los datos de la solicitud (`estado_aprobacion = pending`, `suscripcion_activa = False`) y marca la solicitud como `converted`.
     **Alta con cuenta (#33).** Si la entidad se registra con cuenta de gestor (`/api/auth/`, código por correo) y envía `POST /api/altas/`, el lugar se crea ya en este paso: `pending`, sin suscripción, con esa cuenta como `gestor` y enlazado a su solicitud (`Contacto` `alta`, que sigue avisando por correo). No hace falta la conversión; se pasa directamente al paso 4. El gestor ya ve su lugar en «Mi espacio» (`/api/mi-lugar/`).
-4. **Activación.** La acción **"activar lugar vinculado"** pone el lugar en `approved` y la solicitud en `activated`. Aprobar o rechazar el lugar desde su propia ficha también cierra su solicitud de alta (`activated` o `rejected`), para que no siga contando en el aviso de «Solicitudes pendientes».
-5. **Cuota y CIF (verificación).** Con la configuración por defecto, para que el lugar sea visible la administración tiene que marcar también `suscripcion_activa` (cuando llega el pago), poner si quiere la fecha de fin en `suscripcion_hasta` («Cuota pagada hasta») y comprobar que tiene `cif`. El paso 4 **no** activa la cuota: si al activar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «la cuota venció el…», «falta el CIF», «documentación pendiente»). La lista de lugares tiene las columnas *Verificado*, *Visible* y *Qué falta para salir en el mapa*. Con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` este paso no hace falta para salir en el mapa (ver [Activo y verificado](#activo-y-verificado)).
+4. **Activación.** La acción **«Aprobar el lugar de cada solicitud seleccionada»** pone el lugar en `approved` y la solicitud en `activated`. Aprobar o rechazar el lugar desde su propia ficha también cierra su solicitud de alta (`activated` o `rejected`), para que no siga contando en el aviso de «Solicitudes pendientes».
+5. **Cuota y CIF (verificación).** Con la configuración por defecto, para que el lugar sea visible la administración tiene que marcar también «Cuota pagada» (`suscripcion_activa`, cuando llega el pago), poner si quiere la fecha de fin en `suscripcion_hasta` («Cuota pagada hasta») y comprobar que tiene `cif`. El paso 4 **no** activa la cuota: si al aprobar o al guardar un lugar aprobado aún le falta algo, el admin muestra un aviso con lo que falta («falta la cuota», «la cuota venció el…», «falta el CIF / NIF», «documentación pendiente»). La lista de lugares tiene las columnas *Verificado*, *Sale en la web* y *Qué falta para salir en el mapa*. Con `DEPORTECA_MOSTRAR_NO_VERIFICADOS=true` este paso no hace falta para salir en el mapa (ver [Activo y verificado](#activo-y-verificado)).
 6. **Publicación.** Cuando `puede_publicar_contenido` es `True`, el lugar sale en `busqueda-avanzada` junto con sus ofertas deportivas y eventos. Las ofertas y los eventos se pueden preparar antes, en cualquier paso: mientras el lugar no es publicable, la API pública no los muestra (ni dentro del lugar ni en `/api/eventos/`).
 7. **Aviso al gestor.** La primera vez que el lugar es visible y tiene un `gestor` con correo, la app le envía un email con el enlace a la ficha y a «Mi espacio» (`lugares/signals.py`). Es uno por lugar: la fecha queda en `aviso_publicacion_enviado` («Aviso de publicación enviado», en el apartado *Gestor* del admin) y no se repite aunque el lugar se oculte y vuelva a salir. Si el correo falla, el lugar se guarda igual, el error queda en el registro y se reintenta la próxima vez que se guarde. Solo se comprueba **al guardar el lugar**: si se hace visible porque cambia `DEPORTECA_MOSTRAR_NO_VERIFICADOS`, o cambia `suscripcion_hasta` sin pasar por el guardado normal (por ejemplo, directamente en la base de datos), el aviso no sale hasta el siguiente guardado.
 
@@ -72,10 +72,12 @@ La misma regla existe como filtro de base de datos en `Lugar.objects.publicables
 
 | Falta… | Mensaje que ve la entidad (`avisos_publicacion`) |
 |---|---|
-| Aprobación | "Tu entidad está pendiente de revisión por administración." |
-| CIF (solo con `false`) | "Debes completar el CIF para poder publicar ofertas y eventos." |
-| Cuota (solo con `false`) | "Debes activar la cuota para publicar ofertas y eventos." |
-| Cuota vencida (solo con `false`) | "Tu cuota venció el dd/mm/aaaa: renuévala para volver a publicar." |
-| Documentación | El motivo calculado (nombre/CIF duplicado) |
+| Aprobación | "El equipo de Deporteca está revisando tu lugar. No tienes que hacer nada." (otros textos si está rechazado o inactivo) |
+| CIF (solo con `false`) | "Falta el CIF o NIF. Lo añade el equipo de Deporteca: envíanoslo desde Contacto." |
+| Cuota (solo con `false`) | "Falta la cuota. La marca el equipo de Deporteca cuando recibe el pago: te diremos cómo pagarla." |
+| Cuota vencida (solo con `false`) | "Tu cuota venció el dd/mm/aaaa. Para renovarla, escríbenos desde Contacto." |
+| Documentación | "Otro lugar tiene el mismo nombre o CIF que el tuyo y tenemos que comprobarlo. Escríbenos desde Contacto y te diremos qué documento enviar." |
+
+El gestor no puede cambiar nada de esto desde «Mi espacio»: los mensajes dicen quién lo hace, y debajo hay un enlace a Contacto con el asunto ya puesto.
 
 El endpoint `GET /api/lugares/{id}/estado-publicacion/` devuelve este estado para un lugar concreto (también `activo`, `verificado` y `suscripcion_hasta`).
