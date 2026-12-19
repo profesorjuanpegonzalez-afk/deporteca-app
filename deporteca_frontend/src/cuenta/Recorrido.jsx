@@ -110,7 +110,8 @@ export default function Recorrido({ alCerrar }) {
         const menu = document.querySelector('header')?.offsetHeight || 0;
         const arriba = elemento.getBoundingClientRect().top - menu - MARGEN;
         const abajo = tarjeta.current.getBoundingClientRect().bottom - window.innerHeight + MARGEN;
-        window.scrollBy(0, Math.max(arriba, abajo));
+        // Solo lo necesario: tras el alta, arriba está el aviso de que se ha recibido.
+        if (arriba < 0 || abajo > 0) window.scrollBy(0, Math.max(Math.min(arriba, 0), abajo));
     }, [colocado]);
 
     useEffect(() => {
