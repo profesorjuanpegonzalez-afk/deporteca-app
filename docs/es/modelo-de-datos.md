@@ -59,6 +59,8 @@ Para el Django admin existen *modelos proxy* por tipo (`LugarGimnasio`, `LugarPi
 
 El menú del admin no sigue el orden de los modelos: va por tareas («Día a día», «Contenido de la web», «Cuentas y acceso», «Catálogos» y «Registros»). Los grupos están en `GRUPOS_DEL_MENU` (`lugares/admin.py`); un modelo nuevo hay que añadirlo ahí, y si no, sale al final. Los nombres y las ayudas que ve el personal son los `verbose_name` y `help_text` de los modelos: cambiarlos crea una migración que no toca los datos.
 
+La portada del admin empieza por **«Qué hay que hacer hoy»** (`lugares/tareas_admin.py`): solicitudes sin lugar creado, lugares por aprobar, aprobados que no salen en la web (con el motivo), cuotas vencidas o que terminan en 30 días, documentación por revisar y mensajes de contacto de los últimos 7 días (no se guarda cuáles están leídos, así que se cuentan todos). Cada tarjeta abre la lista ya filtrada y solo la ve quien tiene permiso para esa sección. En los lugares, las tarjetas y el filtro «situación» de la lista usan los mismos filtros de `Lugar.objects`: `aprobados_ocultos()`, `cuota_por_renovar()` y `documentacion_por_revisar()`. Los dos últimos no cuentan los lugares rechazados ni los inactivos.
+
 ## `OfertaDeportiva`
 
 Qué ofrece un lugar: **una combinación de deporte × sexo × categoría de edad × tipo de competición × tipo de servicio**. Por ejemplo: *Baloncesto · Femenino · Infantil · Federada · Escuela*. La combinación es única por lugar.

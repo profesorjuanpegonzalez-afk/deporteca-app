@@ -1,27 +1,56 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
+{# Colores del tema de Django, para que se lea igual en claro y en oscuro. #}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tareas { margin-bottom: 32px; }
+  .tareas h2 { margin: 0 0 12px; font-size: 1.125rem; font-weight: 600; }
+  .tareas-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin: 0; padding: 0; }
+  .tareas-lista > li { list-style: none; padding: 14px 16px; border: 1px solid var(--border-color); border-left: 4px solid var(--link-fg); border-radius: 6px; background: var(--darkened-bg); overflow-wrap: anywhere; }
+  .tareas h3 { margin: 0 0 6px; padding: 0; font-size: 1rem; font-weight: 600; color: var(--body-fg); }
+  .tareas h3 a { text-decoration: underline; }
+  .tareas p { margin: 0; padding: 0; font-size: 0.875rem; line-height: 1.45; color: var(--body-fg); }
+  .tareas-lista ul { margin: 8px 0 0; padding: 0 0 0 18px; }
+  .tareas-lista ul li { list-style: disc; font-size: 0.8125rem; line-height: 1.5; color: var(--body-fg); }
+  .tareas-lista ul a { text-decoration: underline; }
+  .tareas .tareas-al-dia { margin-top: 12px; }
+</style>
+{% endblock %}
+
 {# La portada no lleva migas, como en la plantilla de Django: diría «Inicio › Inicio». #}
 {% block breadcrumbs %}{% endblock %}
 
+{# Ni menú lateral: sería la misma lista que hay debajo de las tareas. #}
+{% block nav-sidebar %}{% endblock %}
+
 {% block content %}
   <div id="content-main">
-    {% if pending_contact_requests_count and pending_contact_requests_count > 0 %}
-      <div style="margin-bottom: 16px; border: 1px solid #f59e0b; background: #fffbeb; padding: 12px 14px; border-radius: 8px;">
-        <strong style="color: #92400e;">Solicitudes pendientes:</strong>
-        <span style="color: #78350f;">{{ pending_contact_requests_count }}</span>
-        <a
-          href="{% url 'admin:lugares_contactopendiente_changelist' %}"
-          style="margin-left: 8px; color: #1d4ed8; text-decoration: underline;"
-        >
-          Revisar ahora
-        </a>
-      </div>
-    {% else %}
-      <div style="margin-bottom: 16px; border: 1px solid #10b981; background: #ecfdf5; padding: 12px 14px; border-radius: 8px;">
-        <strong style="color: #065f46;">Solicitudes pendientes:</strong>
-        <span style="color: #065f46;">0</span>
-      </div>
+    {% if hay_tareas_que_mirar %}
+      <section class="tareas" aria-labelledby="tareas-titulo">
+        <h2 id="tareas-titulo">Qué hay que hacer hoy</h2>
+        {% if tareas %}
+          <ul class="tareas-lista">
+            {% for tarea in tareas %}
+              <li>
+                <h3><a href="{{ tarea.enlace }}">{{ tarea.titulo }}</a></h3>
+                <p>{{ tarea.texto }}</p>
+                {% if tarea.ejemplos %}
+                  <ul>
+                    {% for ejemplo in tarea.ejemplos %}
+                      <li><a href="{{ ejemplo.enlace }}">{{ ejemplo.nombre }}</a>: {{ ejemplo.motivo }}</li>
+                    {% endfor %}
+                    {% if tarea.resto %}<li>y {{ tarea.resto }} más en la lista</li>{% endif %}
+                  </ul>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          {% if tareas_al_dia %}<p class="tareas-al-dia">Sin nada pendiente: {{ tareas_al_dia|join:", " }}.</p>{% endif %}
+        {% else %}
+          <p>Todo al día: ahora mismo no hay nada pendiente.</p>
+        {% endif %}
+      </section>
     {% endif %}
 
     {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
