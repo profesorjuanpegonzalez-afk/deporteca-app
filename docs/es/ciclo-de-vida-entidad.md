@@ -80,4 +80,6 @@ La misma regla existe como filtro de base de datos en `Lugar.objects.publicables
 
 El gestor no puede cambiar nada de esto desde «Mi espacio»: los mensajes dicen quién lo hace, y debajo hay un enlace a Contacto con el asunto ya puesto.
 
+Cada lugar lleva además en «Mi espacio» la lista **«Completa tu ficha»** (`src/cuenta/CompletarFicha.jsx`): descripción, logo, un dato de contacto (teléfono, correo o web) y una oferta activa, que son cosa del gestor y enlazan al campo; y la revisión y la cuota, que hace el equipo. Los pasos se marcan con lo que hay guardado, y con todo hecho la lista queda en una línea. Es una ayuda: los cuatro primeros pasos no son obligatorios ni cambian si el lugar sale en la web.
+
 El endpoint `GET /api/lugares/{id}/estado-publicacion/` devuelve este estado para un lugar concreto (también `activo`, `verificado` y `suscripcion_hasta`).

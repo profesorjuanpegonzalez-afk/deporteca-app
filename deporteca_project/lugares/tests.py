@@ -1981,6 +1981,31 @@ class MiLugarTests(APITestCase):
         self.assertNotIn('logo_url', datos[0])
         self.assertEqual(datos[0]['estado_aprobacion'], 'pending')
 
+    def test_datos_para_completar_la_ficha(self):
+        """La web marca los pasos del logo y de la oferta con `tiene_logo` y `ofertas_activas`."""
+        self.client.force_authenticate(self.gestora)
+
+        def datos():
+            lista = self.client.get('/api/mi-lugar/').json()[0]
+            detalle = self.client.get(f'/api/mi-lugar/{self.lugar.id}/').json()
+            for campo in ('tiene_logo', 'ofertas_activas'):
+                self.assertEqual(lista[campo], detalle[campo])
+            return detalle['tiene_logo'], detalle['ofertas_activas']
+
+        self.assertEqual(datos(), (False, 0))  # la oferta del lugar ajeno no cuenta
+        oferta = OfertaDeportiva.objects.create(lugar=self.lugar, deporte=self.deporte, activa=False)
+        self.assertEqual(datos(), (False, 0))  # en pausa no cuenta
+        oferta.activa = True
+        oferta.save()
+        Lugar.objects.filter(pk=self.lugar.pk).update(logo_url='https://x.example/l.png')
+        self.assertEqual(datos(), (True, 1))
+        Lugar.objects.filter(pk=self.lugar.pk).update(logo_url=None, logo='images/logos/l.png')
+        self.assertEqual(datos(), (True, 1))
+
+        respuesta = self.client.patch(
+            f'/api/mi-lugar/{self.lugar.id}/', {'tiene_logo': False, 'ofertas_activas': 9}, format='json')
+        self.assertEqual((respuesta.json()['tiene_logo'], respuesta.json()['ofertas_activas']), (True, 1))
+
     def test_lugar_de_otro_da_404(self):
         self.client.force_authenticate(self.gestora)
         for metodo in ('get', 'patch'):

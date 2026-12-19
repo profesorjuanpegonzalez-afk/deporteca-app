@@ -179,6 +179,7 @@ El gestor de un lugar (campo `gestor`: lo pone el alta con cuenta o el personal 
 
 - **Editables**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (imagen de hasta 2 MB, con `multipart/form-data`; sustituye a `logo_url`), `servicios` (lista de ids) y `accesible`.
 - **Solo lectura** (se ignoran si llegan en un `PATCH`): `nombre`, `cif`, `tipo`, ubicación, `estado_aprobacion`, `suscripcion_activa`, `suscripcion_hasta`, `verificado`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Los cambia el personal en el admin.
+- **Calculados** (solo lectura): `tiene_logo` (`true` también si el logo es una dirección externa puesta por el personal, `logo_url`, que aquí no se envía) y `ofertas_activas` (cuántas ofertas no están en pausa). Los usa la lista «Completa tu ficha» de la web.
 - **Ofertas**: `deporte` (obligatorio), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) y `activa`. El lugar lo pone el servidor. La respuesta añade los nombres (`deporte_nombre`, etc.). Una combinación repetida da 400.
 - Los cambios se publican al momento, sin nueva revisión.
 - **Permisos**: sin sesión, 403. Un lugar de otra cuenta responde **404** (tampoco se dice si existe). El personal solo ve aquí los lugares de los que es gestor.
