@@ -62,6 +62,10 @@ Si cambia la dirección (otro nombre de repositorio o un dominio propio), actual
 
 Los diagramas se escriben en [Mermaid](https://mermaid.js.org/) dentro de bloques ` ```mermaid `.
 
+Las imágenes del [manual de administración](manual-administracion.md) están **duplicadas** en `es/images/manual/` y `en/images/manual/`, porque cada sitio solo ve su carpeta: si cambias una, cambia también la otra. Usa solo lugares y personas inventados, sin códigos QR ni códigos de respaldo.
+
+El manual se lee también en GitHub, donde los recuadros `!!!` no se ven bien y los enlaces a títulos con tildes no coinciden con los de esta web. En la versión española, evita los dos.
+
 ## Tema
 
 El tema es oscuro por defecto, con un botón (arriba a la derecha) para cambiar a claro. La elección se guarda en el navegador y se comparte entre los dos idiomas. Los archivos `stylesheets/theme-toggle.css` y `javascripts/theme-toggle.js` están **duplicados** en `es/` y `en/` (cada sitio solo ve su carpeta): si cambias uno, cambia también el otro. Solo difieren en los textos del botón.

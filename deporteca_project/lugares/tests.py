@@ -1170,6 +1170,9 @@ class PortadaDelAdminTests(TestCase):
         vieja = Contacto.objects.create(name='Consulta vieja', tipo='consulta', **datos)
         Contacto.objects.filter(pk=vieja.pk).update(created_at=timezone.now() - 9 * dia)
 
+    def test_enlaza_al_manual(self):
+        self.assertContains(self.client.get('/admin/'), '/blob/main/docs/es/manual-administracion.md"')
+
     def test_cada_tarjeta_cuenta_lo_que_ensena_su_lista(self):
         self._crear_de_todo()
         comunes = {

@@ -65,6 +65,10 @@ If the address changes (another repository name or a custom domain), update `sit
 
 Diagrams are written in [Mermaid](https://mermaid.js.org/) inside ` ```mermaid ` blocks.
 
+The pictures in the [staff manual](manual-administracion.md) are **duplicated** in `es/images/manual/` and `en/images/manual/`, because each site only sees its own folder: if you change one, change the other too. Only use made-up venues and people, with no QR codes or backup codes.
+
+The manual is also read on GitHub, where `!!!` boxes don't display well and links to headings with accents don't match the ones on this site. Avoid both in the Spanish version.
+
 ## Theme
 
 The theme is dark by default, with a button (top right) to switch to light. The choice is stored in the browser and shared between both languages. `stylesheets/theme-toggle.css` and `javascripts/theme-toggle.js` are **duplicated** in `es/` and `en/` (each site only sees its own folder): if you change one, change the other too. They only differ in the button labels.
