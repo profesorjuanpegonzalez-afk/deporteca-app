@@ -20,7 +20,7 @@ const DATOS_INICIALES = {
     nombre_contacto: '',
     entidad: '',
     cif: '',
-    tipo: 'otro',
+    tipo: '', // se elige: después solo lo puede cambiar el equipo
     deportes: [],
     descripcion: '',
     telefono: '',
@@ -263,7 +263,8 @@ function PasoDeportes({ datos, cambiar, errores, catalogos, onAtras, onSiguiente
                 {campoTexto('entidad', 'Nombre del lugar o entidad', { required: true, maxLength: 200, autoComplete: 'organization', placeholder: 'Ej.: Club Deportivo Norte' })}
                 {campoTexto('cif', 'CIF / NIF', { required: true, maxLength: 20, placeholder: 'Ej.: B12345678', ayuda: 'El identificador fiscal de la entidad o del autónomo.' })}
                 <Campo etiqueta="Tipo de lugar" requerido error={errores.tipo}>
-                    <select value={datos.tipo} onChange={(e) => cambiar({ tipo: e.target.value })} className={claseCampo}>
+                    <select value={datos.tipo} onChange={(e) => cambiar({ tipo: e.target.value })} required className={claseCampo}>
+                        <option value="">Elige el tipo de lugar</option>
                         {tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                     </select>
                 </Campo>
@@ -434,7 +435,7 @@ function PasoUbicacion({ datos, cambiar, errores, catalogos, enviando, mensaje, 
 
             {datos.latitud !== null && (
                 <p className="rounded-lg p-3 text-sm bg-emerald-50 text-emerald-800" role="status">
-                    Ubicación encontrada: {datos.latitud}, {datos.longitud}.
+                    Ubicación encontrada. Ya sabemos dónde va tu lugar en el mapa.
                 </p>
             )}
 

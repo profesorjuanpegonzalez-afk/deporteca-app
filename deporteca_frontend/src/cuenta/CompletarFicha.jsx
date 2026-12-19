@@ -15,6 +15,9 @@ function pasoRevision(lugar) {
         return { ...paso, contacto: true, detalle: 'Otro lugar tiene el mismo nombre o CIF. Escríbenos y te diremos qué documento enviar.' };
     }
     if (lugar.estado_aprobacion !== 'approved') {
+        if (!lugar.cif) {
+            return { ...paso, contacto: true, detalle: 'Lo estamos revisando, pero no tenemos tu CIF o NIF. Escríbenos y lo añadimos.' };
+        }
         return { ...paso, detalle: 'Lo estamos revisando. No tienes que hacer nada.' };
     }
     // Aprobado, pero sin CIF no sale en la web (salvo que se muestren los lugares sin cuota).
@@ -89,7 +92,9 @@ export default function CompletarFicha({ lugar }) {
     if (hechos === pasos.length) {
         return <p className="text-sm font-semibold text-emerald-700">✓ Ficha completa: no te falta nada.</p>;
     }
-    const siguiente = pasos.find((paso) => !paso.hecho && !paso.deEquipo);
+    const suyo = pasos.find((paso) => !paso.hecho && !paso.deEquipo);
+    // En un lugar rechazado o inactivo lo primero es hablar con el equipo, no subir el logo.
+    const siguiente = ['rejected', 'inactive'].includes(lugar.estado_aprobacion) ? undefined : suyo;
     const idTitulo = `completar-${lugar.id}`;
 
     return (
@@ -98,7 +103,7 @@ export default function CompletarFicha({ lugar }) {
                 <h3 id={idTitulo} className="font-bold text-blue-900">Completa tu ficha</h3>
                 <p className="text-sm text-gray-700">{hechos} de {pasos.length} pasos hechos</p>
             </div>
-            {!siguiente && <p className="text-sm text-gray-700">Tu parte de la ficha ya está. Esto es lo que queda:</p>}
+            {!suyo && <p className="text-sm text-gray-700">Tu parte de la ficha ya está. Esto es lo que queda:</p>}
             <ol className="flex flex-col gap-1">
                 {pasos.map((paso, i) => {
                     const esSiguiente = paso === siguiente;

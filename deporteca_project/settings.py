@@ -292,6 +292,10 @@ ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED = True
+# Lo que duran los códigos, en segundos (los valores de allauth). Los correos de
+# templates/account/email/, la web (Acceso.jsx, Ayuda.jsx) y el manual dicen los minutos.
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT = 15 * 60
+ACCOUNT_PASSWORD_RESET_BY_CODE_TIMEOUT = 3 * 60
 ACCOUNT_EMAIL_SUBJECT_PREFIX = '[Deporteca] '
 # Sin correos a direcciones que no tienen cuenta (p. ej. al pedir cambio de contraseña): la
 # respuesta es la misma, así que tampoco se puede saber si un correo está registrado.
