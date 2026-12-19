@@ -73,7 +73,7 @@ else:
 
 The same rule exists as a database filter in `Lugar.objects.publicables()` (`LugarQuerySet` in `lugares/models.py`), which is what the list, the search and the events use.
 
-| Missing… | Message the organisation sees (`avisos_publicacion`) |
+| Missing… | API message for the organisation (`avisos_publicacion`) |
 |---|---|
 | Approval | "El equipo de Deporteca está revisando tu lugar. No tienes que hacer nada." (the team is reviewing it, nothing to do; other texts when rejected or inactive) |
 | CIF (only with `false`) | "Falta el CIF o NIF. Lo añade el equipo de Deporteca: envíanoslo desde Contacto." (the team adds it: send it to us) |
@@ -81,8 +81,8 @@ The same rule exists as a database filter in `Lugar.objects.publicables()` (`Lug
 | Expired fee (only with `false`) | "Tu cuota venció el dd/mm/aaaa. Para renovarla, escríbenos desde Contacto." (to renew it, write to us) |
 | Documentation | "Otro lugar tiene el mismo nombre o CIF que el tuyo y tenemos que comprobarlo. Escríbenos desde Contacto y te diremos qué documento enviar." (another venue has the same name or CIF: write to us) |
 
-The manager can't change any of this from «Mi espacio»: the messages say who does it, and below them there is a link to the Contact page with the subject already filled in.
+The manager can't change any of this from «Mi espacio»: the messages say who does it. The website doesn't show them as they are: the last two steps of the «Completa tu ficha» checklist say the same, with a link to the Contact page with the subject already filled in.
 
-Each venue in «Mi espacio» also has the **«Completa tu ficha»** (complete your profile) checklist (`src/cuenta/CompletarFicha.jsx`): description, logo, one contact detail (phone, email or website) and one active offer, which are up to the manager and link to the field; and the review and the fee, which the team handles. Steps are ticked from the saved data, and once everything is done the list shrinks to one line. It's only a guide: the first four steps aren't required and don't affect whether the venue appears on the site.
+Each venue in «Mi espacio» has the **«Completa tu ficha»** (complete your profile) checklist (`src/cuenta/CompletarFicha.jsx`): description, logo, one contact detail (phone, email or website) and one active offer, which are up to the manager and link to the field; and the review and the fee, which the team handles. Steps are ticked from the saved data, and once everything is done the list shrinks to one line. It's only a guide: the first four steps aren't required and don't affect whether the venue appears on the site.
 
 The `GET /api/lugares/{id}/estado-publicacion/` endpoint returns this status for a specific venue (also `activo`, `verificado` and `suscripcion_hasta`).

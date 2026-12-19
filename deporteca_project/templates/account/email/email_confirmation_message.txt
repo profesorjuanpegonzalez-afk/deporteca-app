@@ -1,0 +1,13 @@
+{% autoescape off %}Hola:
+
+Has usado este correo para crear una cuenta en Deporteca. Para confirmarlo, escribe este código en la página donde lo has pedido:
+
+{% if code %}{{ code }}
+
+Dura 15 minutos. Si ya ha pasado ese tiempo, entra en la web con tu correo y tu contraseña y te enviaremos otro.{% else %}{{ activate_url }}{% endif %}
+
+Si no has sido tú, no tienes que hacer nada.
+
+Un saludo,
+Deporteca
+{% endautoescape %}

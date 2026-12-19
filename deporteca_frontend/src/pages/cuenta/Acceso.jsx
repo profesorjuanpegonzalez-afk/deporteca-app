@@ -243,7 +243,7 @@ export function Recuperar() {
             const respuesta = await auth('/auth/password/request', { method: 'POST', body: { email } });
             if (respuesta.status === 200 || respuesta.status === 401) {
                 setPaso('codigo');
-                setMensaje({ tipo: 'info', texto: 'Si hay una cuenta con ese correo, te llegará un código en unos minutos.' });
+                setMensaje({ tipo: 'info', texto: 'Si hay una cuenta con ese correo, te llegará un código. Úsalo enseguida: dura 3 minutos.' });
             } else {
                 setMensaje({ tipo: 'error', texto: textoError(respuesta) });
             }

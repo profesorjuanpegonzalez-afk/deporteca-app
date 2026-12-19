@@ -105,7 +105,8 @@ const SECCIONES = [
                     dirección. Si sigue sin llegar, pide otro.
                 </li>
                 <li>
-                    <strong>El código no funciona:</strong> caduca pronto y solo vale en el navegador donde lo pediste. Usa el último que te haya llegado.
+                    <strong>El código no funciona:</strong> solo vale en el navegador donde lo pediste. El de confirmar el correo dura 15 minutos; el de
+                    cambiar la contraseña, 3. Usa el último que te haya llegado.
                 </li>
             </ul>
         ),

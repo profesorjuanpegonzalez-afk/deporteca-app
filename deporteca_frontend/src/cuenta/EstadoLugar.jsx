@@ -36,31 +36,25 @@ export function EtiquetaVisible({ lugar }) {
     return lugar.puede_publicar_contenido ? (
         <span className="text-sm text-emerald-700 font-semibold">Visible en la web</span>
     ) : (
-        <span className="text-sm text-gray-600">No visible en la web todavía</span>
+        <span className="text-sm text-gray-600">No visible en la web</span>
     );
 }
 
-/** Estado completo con los avisos que da el servidor (qué falta para salir en la web). */
+/** Estado en la página de edición. Qué falta para salir en la web lo dice «Completa tu ficha», justo debajo. */
 export function BloqueEstado({ lugar }) {
-    const avisos = Array.isArray(lugar.avisos_publicacion) ? lugar.avisos_publicacion : [];
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
                 <EtiquetaEstado lugar={lugar} />
                 <EtiquetaVisible lugar={lugar} />
             </div>
-            {!lugar.puede_publicar_contenido && avisos.length > 0 && (
-                <>
-                    <ul className="list-disc pl-5 text-sm text-gray-700">
-                        {avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
-                    </ul>
-                    <p className="text-sm text-gray-700">
-                        ¿Tienes dudas?{' '}
-                        <Link to="/contacto" state={{ asunto: `Mi lugar «${lugar.nombre}»` }} className={claseEnlace}>
-                            Escríbenos desde Contacto
-                        </Link>
-                    </p>
-                </>
+            {!lugar.puede_publicar_contenido && (
+                <p className="text-sm text-gray-700">
+                    ¿Tienes dudas?{' '}
+                    <Link to="/contacto" state={{ asunto: `Mi lugar «${lugar.nombre}»` }} className={claseEnlace}>
+                        Escríbenos desde Contacto
+                    </Link>
+                </p>
             )}
         </div>
     );

@@ -876,6 +876,56 @@ class CamposDelAdminTests(TestCase):
         })
 
 
+    def _guardar(self, lugar, seccion='lugar', **datos):
+        """Envía la ficha del admin con lo guardado y los cambios de `datos`; devuelve los avisos."""
+        url = f'/admin/lugares/{seccion}/{lugar.pk}/change/'
+        formulario = self.client.get(url).context['adminform'].form
+        campos = {c: formulario[c].value() for c in formulario.fields}
+        campos = {c: v for c, v in campos.items() if v not in (None, False, '')}
+        for inline in ('ofertas_deportivas', 'eventos'):
+            campos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        respuesta = self.client.post(url, {**campos, **datos}, follow=True)
+        lugar.refresh_from_db()
+        return [str(m) for m in respuesta.context['messages']]
+
+    def test_ninguna_casilla_borra_lo_que_tiene_elegido(self):
+        lugar = crear_lugar_publicable('Club Norte', gestor=self.admin)
+        contacto = Contacto.objects.create(name='A', email='a@example.org', subject='x', message='x')
+        for url in (f'lugar/{lugar.pk}/change/', 'lugar/add/', 'evento/add/', 'provincia/add/',
+                    f'contacto/{contacto.pk}/change/'):
+            with self.subTest(url=url):
+                pagina = self.client.get(f'/admin/lugares/{url}')
+                self.assertEqual(pagina.status_code, 200)
+                self.assertNotContains(pagina, 'delete-related')
+                self.assertContains(pagina, 'add-related')  # los demás iconos siguen
+
+    def test_al_completar_lo_que_faltaba_dice_que_ya_sale(self):
+        lugar = crear_lugar_publicable('Club Norte', cif='')
+        aviso = '«Club Norte» ya sale en la web.'
+        self.assertIn(aviso, self._guardar(lugar, cif='B7654321'))
+        self.assertTrue(lugar.puede_publicar_contenido)
+        self.assertNotIn(aviso, self._guardar(lugar, telefono='600'))  # ya salía: no se repite
+        self.assertEqual(lugar.telefono, '600')
+
+    def test_en_las_secciones_por_tipo_el_tipo_no_se_cambia(self):
+        lugar = crear_lugar_publicable('Gimnasio', tipo='gimnasio')
+        url = f'/admin/lugares/lugargimnasio/{lugar.pk}/change/'
+        self.assertNotContains(self.client.get(url), 'name="tipo"')
+        self.assertContains(self.client.get(url), 'field-tipo"')  # pero se ve
+        self.assertNotContains(self.client.get('/admin/lugares/lugargimnasio/add/'), 'field-tipo"')
+        self._guardar(lugar, 'lugargimnasio', tipo='piscina', telefono='600')
+        self.assertEqual((lugar.tipo, lugar.telefono), ('gimnasio', '600'))
+        self._guardar(lugar, tipo='piscina')  # desde «Lugares deportivos», sí
+        self.assertEqual(lugar.tipo, 'piscina')
+
+    def test_un_lugar_creado_en_una_seccion_lleva_su_tipo(self):
+        datos = {'nombre': 'Nuevo', 'estado_aprobacion': 'pending'}
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        self.client.post('/admin/lugares/lugarpiscina/add/', datos)
+        self.assertEqual(Lugar.objects.get(nombre='Nuevo').tipo, 'piscina')
+
+
 class SiguientePasoEnLaFichaTests(TestCase):
     """La ficha del admin dice cómo está el lugar y qué hacer, y deja aprobarlo con un botón."""
 
@@ -1288,6 +1338,18 @@ class CuentasTests(TestCase):
         # Salir
         self.assertEqual(self.client.delete(f'{self.base}/auth/session').status_code, 401)
         self.assertEqual(self.client.get(f'{self.base}/auth/session').status_code, 401)
+
+    def test_los_correos_con_codigo_dicen_cuanto_dura(self):
+        from django.conf import settings
+        from django.core import mail
+        self._post('/auth/signup', {'email': self.email, 'password': self.clave})
+        self._post('/auth/email/verify', {'key': self._codigo()})
+        self._post('/auth/password/request', {'email': self.email}, self.client_class())
+        confirmar, cambiar = mail.outbox
+        self.assertEqual(confirmar.subject, '[Deporteca] Confirma tu correo')
+        self.assertEqual(cambiar.subject, '[Deporteca] Código para cambiar tu contraseña')
+        self.assertIn(f'Dura {settings.ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT // 60} minutos', confirmar.body)
+        self.assertIn(f'Dura solo {settings.ACCOUNT_PASSWORD_RESET_BY_CODE_TIMEOUT // 60} minutos', cambiar.body)
 
     def test_gestor_no_es_personal(self):
         self._post('/auth/signup', {'email': self.email, 'password': self.clave})

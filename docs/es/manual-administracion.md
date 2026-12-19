@@ -147,6 +147,8 @@ El gestor puede cambiar la descripción, el contacto, las redes, el logo y las o
 3. Cambia lo que haga falta. Las casillas con asterisco rojo son obligatorias.
 4. Pulsa **Guardar**, al final de la página. Los cambios se ven en la web al momento.
 
+**El tipo de lugar** solo se puede cambiar así, desde **Lugares deportivos**. En las listas por tipo («Lugares: gimnasios», «Lugares: piscinas»…) se ve, pero no se cambia.
+
 **Si cambias la dirección,** borra también los números de **Latitud** y **Longitud** antes de guardar. Deporteca los busca de nuevo con la dirección nueva. Después, abre **Ver su página en la web** y comprueba que el punto del mapa está bien.
 
 **Las ofertas deportivas** (los deportes que se pueden practicar) están al final de la ficha. Para añadir una, elige el deporte en una fila vacía. Para que deje de verse sin borrarla, desmarca **Activa**.
@@ -176,7 +178,7 @@ Cada lugar tiene un solo gestor, pero una persona puede llevar varios lugares.
 
 La persona anterior deja de ver el lugar en «Mi espacio» y la nueva ya puede cambiarlo. Si el lugar ya había salido en la web, no se envía ningún correo: avisa tú a la persona nueva.
 
-**Cuidado con los iconos que hay junto a la casilla.** El aspa roja grande borra **la cuenta** de esa persona, no solo su relación con el lugar. Para dejar el lugar sin gestor, usa la × pequeña que hay dentro de la casilla.
+Para dejar el lugar sin gestor, pulsa la × que hay dentro de la casilla y guarda. Su cuenta no se borra.
 
 <!-- El ancla va aparte porque GitHub conserva las tildes de los títulos y la web de la documentación, no. -->
 <a id="articulos"></a>
@@ -254,7 +256,6 @@ Mira si el lugar tiene el teléfono escrito, en el apartado **Contacto**. El ges
 ## Lo que es mejor no tocar
 
 - **El botón «Eliminar».** Lo borrado no se puede recuperar desde aquí, y con un lugar se borran también sus ofertas, sus eventos y sus visitas. Para quitar un lugar de la web, ponlo como **Inactivo**.
-- **El aspa roja junto a una casilla** (gestor, provincia…). Borra esa cuenta o esa provincia de todo Deporteca.
 - **Catálogos** (deportes, edades, provincias…). Los usan todos los lugares. Si borras un deporte, se borran las ofertas de ese deporte en todos ellos. Añadir uno nuevo no da problemas, pero comprueba antes que no exista ya.
 - **Cuentas y acceso.** Úsalo solo para consultar. No marques correos como verificados: eso tiene que hacerlo su dueño, con el código. No borres filas de **Doble factor (2FA)**, salvo para ayudar a alguien del personal que ha perdido el móvil.
 - **Registros.** Son las visitas y las búsquedas con las que se hace el ranking.

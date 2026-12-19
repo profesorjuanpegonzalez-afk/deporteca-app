@@ -48,7 +48,9 @@ export function pasoPendiente(datos, id) {
 
 /** Texto de error legible a partir de una respuesta de allauth o de DRF. */
 export function textoError({ status, datos }, porDefecto = 'Algo ha fallado. Inténtalo de nuevo.') {
-    if (status === 429) return 'Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo.';
+    // allauth contesta 400 con este código también si se piden dos correos muy seguidos, sin ningún fallo.
+    const demasiados = Array.isArray(datos?.errors) && datos.errors.some((e) => e.code === 'too_many_login_attempts');
+    if (status === 429 || demasiados) return 'Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo.';
     if (datos && Array.isArray(datos.errors) && datos.errors.length) {
         return datos.errors.map((e) => e.message).join(' ');
     }

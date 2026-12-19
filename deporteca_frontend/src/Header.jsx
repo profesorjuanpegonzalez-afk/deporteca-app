@@ -30,7 +30,7 @@ function Header({ onInicio = () => {} }) {
         <Link
             to="/cuenta/alta"
             onClick={cerrar}
-            className="text-center px-4 py-2 rounded-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors"
+            className="text-center px-4 py-2 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition-colors"
         >
             Registrar entidad
         </Link>

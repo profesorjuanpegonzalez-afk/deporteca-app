@@ -93,7 +93,7 @@ function Portada({ tiposLugar = [], deportes = [], falloCatalogos = false, onBus
                     <p className="text-sm text-gray-700">¿Gestionas un club, un gimnasio o una piscina?</p>
                     <Link
                         to="/cuenta/alta"
-                        className="bg-emerald-600 text-white font-bold py-2 px-4 rounded-xl hover:bg-emerald-700 transition-colors"
+                        className="bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl hover:bg-emerald-800 transition-colors"
                     >
                         Registrar entidad
                     </Link>

@@ -27,14 +27,28 @@ def sin_tildes(*campos):
     return tuple(f'{campo}__unaccent__icontains' for campo in campos)
 
 
+class SinBorrarDesdeLaCasilla:
+    """Quita el aspa roja junto a las casillas (gestor, provincia, deporte…).
+
+    Parecía quitar el valor de la ficha, pero borraba esa cuenta o esa provincia de todo Deporteca.
+    Quien tiene que borrarlas puede hacerlo en su propia sección.
+    """
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if campo and hasattr(campo.widget, 'can_delete_related'):
+            campo.widget.can_delete_related = False
+        return campo
+
+
 # Inline para OfertaDeportiva en LugarAdmin (sin cambios)
-class OfertaDeportivaInline(admin.TabularInline):
+class OfertaDeportivaInline(SinBorrarDesdeLaCasilla, admin.TabularInline):
     model = OfertaDeportiva
     fields = ['deporte', 'sexo_permitido', 'categoria_edad', 'tipo_competicion', 'tipo_servicio', 'activa']
     extra = 1
 
 # --- NUEVO INLINE PARA EVENTOS ---
-class EventoInline(admin.TabularInline):
+class EventoInline(SinBorrarDesdeLaCasilla, admin.TabularInline):
     model = Evento
     fields = ['titulo', 'tipo_evento', 'fecha_inicio', 'fecha_fin', 'precio', 'es_gratuito', 'link_noticia', 'descripcion']
     extra = 1 # Número de formularios vacíos para añadir eventos
@@ -99,7 +113,7 @@ class SituacionFilter(admin.SimpleListFilter):
 
 
 @admin.register(Lugar)
-class LugarAdmin(admin.ModelAdmin):
+class LugarAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     form = LugarAdminForm
     change_form_template = 'admin/lugares/lugar/change_form.html'  # la misma en las secciones por tipo
     list_display = (
@@ -196,10 +210,14 @@ class LugarAdmin(admin.ModelAdmin):
         return "; ".join(obj.motivos_no_visible) or "Nada: sale en la web"
 
     def save_model(self, request, obj, form, change):
+        ya_salia = change and Lugar.objects.publicables().filter(pk=obj.pk).exists()
         super().save_model(request, obj, form, change)
         # Aprobado pero oculto: decir qué falta, para que no parezca que se ha publicado.
         if obj.estado_aprobacion == 'approved' and obj.motivos_no_visible:
             avisar_no_visible(self, request, obj)
+        elif obj.puede_publicar_contenido and not ya_salia:
+            # P. ej. al escribir el CIF que faltaba: tras «Guardar» se vuelve a la lista, sin el recuadro.
+            self.message_user(request, f"«{obj.nombre}» ya sale en la web.", messages.SUCCESS)
 
     # --- Recuadro «cómo está y qué hacer» y botones para aprobar (situacion_admin.py) ---
 
@@ -353,7 +371,7 @@ class ComunidadAutonomaAdmin(admin.ModelAdmin):
     search_fields = sin_tildes('nombre')
 
 @admin.register(Provincia)
-class ProvinciaAdmin(admin.ModelAdmin):
+class ProvinciaAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     list_display = ('nombre', 'comunidad_autonoma')
     list_filter = ('comunidad_autonoma',)
     search_fields = sin_tildes('nombre')
@@ -365,7 +383,7 @@ class TipoEventoAdmin(admin.ModelAdmin):
     search_fields = sin_tildes('nombre')
 
 @admin.register(Evento)
-class EventoAdmin(admin.ModelAdmin):
+class EventoAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     list_display = ('titulo', 'lugar', 'tipo_evento', 'fecha_inicio', 'fecha_fin', 'precio', 'es_gratuito')
     list_filter = ('tipo_evento', 'lugar', 'fecha_inicio', 'fecha_fin')
     search_fields = sin_tildes('titulo', 'descripcion', 'lugar__nombre')
@@ -524,7 +542,7 @@ class ArticuloAdmin(admin.ModelAdmin):
 
 
 @admin.register(Contacto)
-class ContactoAdmin(admin.ModelAdmin):
+class ContactoAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     list_display = (
         'created_at',
         'tipo',
@@ -671,6 +689,18 @@ class LugarTipoAdmin(LugarAdmin):
         if self.tipo_fijo:
             qs = qs.filter(tipo=self.tipo_fijo)
         return qs
+
+    # El tipo lo pone la sección: no se ofrece una casilla que al guardar se desharía en silencio.
+    # Para cambiarlo está «Lugares deportivos».
+    def get_fieldsets(self, request, obj=None):
+        grupos = super().get_fieldsets(request, obj)
+        if obj is not None:
+            return grupos
+        return [(nombre, {**grupo, 'fields': tuple(c for c in grupo['fields'] if c != 'tipo')})
+                for nombre, grupo in grupos]
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*super().get_readonly_fields(request, obj), 'tipo')
 
     def save_model(self, request, obj, form, change):
         if self.tipo_fijo:

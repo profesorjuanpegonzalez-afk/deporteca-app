@@ -150,6 +150,8 @@ The manager can change the description, contact details, social media, logo and 
 3. Change what you need. Fields with a red asterisk are required.
 4. Press **Guardar**, at the bottom of the page. The changes show on the site at once.
 
+**The type of venue** can only be changed this way, from **Lugares deportivos**. The lists by type («Lugares: gimnasios», «Lugares: piscinas»…) show it but don't let you change it.
+
 **If you change the address,** also clear the numbers in **Latitud** and **Longitud** before saving. Deporteca looks them up again with the new address. Then open **Ver su página en la web** (see its page on the site) and check that the point on the map is right.
 
 **Offers** (the sports people can do there) are at the bottom of the page. To add one, choose the sport in an empty row. To stop showing one without deleting it, untick **Activa**.
@@ -179,7 +181,7 @@ Each venue has a single manager, but one person can look after several venues.
 
 The previous person no longer sees the venue in «Mi espacio», and the new one can now change it. If the venue had already been on the site, no email is sent: tell the new person yourself.
 
-**Be careful with the icons next to the field.** The big red cross deletes that person's **account**, not just their link to the venue. To leave the venue without a manager, use the small × inside the field.
+To leave the venue without a manager, press the × inside the field and save. Their account isn't deleted.
 
 ## Articles: writing and publishing
 
@@ -254,7 +256,6 @@ Check whether the venue has the phone number filled in, in the **Contacto** sect
 ## What is best left alone
 
 - **The «Eliminar» (delete) button.** What is deleted can't be recovered from here, and deleting a venue also deletes its offers, events and visits. To take a venue off the site, set it to **Inactivo**.
-- **The red cross next to a field** (manager, province…). It deletes that account or province from all of Deporteca.
 - **Catálogos** (sports, ages, provinces…). Every venue uses them. Deleting a sport deletes the offers for that sport in all of them. Adding a new one is safe, but check first that it doesn't exist already.
 - **Cuentas y acceso** (accounts and access). Only use it to look things up. Don't mark email addresses as verified: their owner has to do that, with the code. Don't delete rows in **Doble factor (2FA)**, except to help a staff member who has lost their phone.
 - **Registros** (records). These are the visits and searches the ranking is made from.

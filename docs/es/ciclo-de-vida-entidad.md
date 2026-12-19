@@ -70,7 +70,7 @@ else:
 
 La misma regla existe como filtro de base de datos en `Lugar.objects.publicables()` (`LugarQuerySet` en `lugares/models.py`), que es lo que usan el listado, la búsqueda y los eventos.
 
-| Falta… | Mensaje que ve la entidad (`avisos_publicacion`) |
+| Falta… | Mensaje de la API para la entidad (`avisos_publicacion`) |
 |---|---|
 | Aprobación | "El equipo de Deporteca está revisando tu lugar. No tienes que hacer nada." (otros textos si está rechazado o inactivo) |
 | CIF (solo con `false`) | "Falta el CIF o NIF. Lo añade el equipo de Deporteca: envíanoslo desde Contacto." |
@@ -78,8 +78,8 @@ La misma regla existe como filtro de base de datos en `Lugar.objects.publicables
 | Cuota vencida (solo con `false`) | "Tu cuota venció el dd/mm/aaaa. Para renovarla, escríbenos desde Contacto." |
 | Documentación | "Otro lugar tiene el mismo nombre o CIF que el tuyo y tenemos que comprobarlo. Escríbenos desde Contacto y te diremos qué documento enviar." |
 
-El gestor no puede cambiar nada de esto desde «Mi espacio»: los mensajes dicen quién lo hace, y debajo hay un enlace a Contacto con el asunto ya puesto.
+El gestor no puede cambiar nada de esto desde «Mi espacio»: los mensajes dicen quién lo hace. La web no los enseña tal cual: cuenta lo mismo en los dos últimos pasos de la lista «Completa tu ficha», con un enlace a Contacto con el asunto ya puesto.
 
-Cada lugar lleva además en «Mi espacio» la lista **«Completa tu ficha»** (`src/cuenta/CompletarFicha.jsx`): descripción, logo, un dato de contacto (teléfono, correo o web) y una oferta activa, que son cosa del gestor y enlazan al campo; y la revisión y la cuota, que hace el equipo. Los pasos se marcan con lo que hay guardado, y con todo hecho la lista queda en una línea. Es una ayuda: los cuatro primeros pasos no son obligatorios ni cambian si el lugar sale en la web.
+Cada lugar lleva en «Mi espacio» la lista **«Completa tu ficha»** (`src/cuenta/CompletarFicha.jsx`): descripción, logo, un dato de contacto (teléfono, correo o web) y una oferta activa, que son cosa del gestor y enlazan al campo; y la revisión y la cuota, que hace el equipo. Los pasos se marcan con lo que hay guardado, y con todo hecho la lista queda en una línea. Es una ayuda: los cuatro primeros pasos no son obligatorios ni cambian si el lugar sale en la web.
 
 El endpoint `GET /api/lugares/{id}/estado-publicacion/` devuelve este estado para un lugar concreto (también `activo`, `verificado` y `suscripcion_hasta`).
