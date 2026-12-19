@@ -908,6 +908,49 @@ class CuentasTests(TestCase):
         usuario.refresh_from_db()
         self.assertTrue(usuario.check_password(nueva))
 
+    def _cambiar_clave(self, nueva='Otra-clave-larga-2027'):
+        from allauth.account.models import EmailAddress
+        usuario = get_user_model().objects.create_user('gestora', self.email, self.clave)
+        EmailAddress.objects.create(user=usuario, email=self.email, verified=True, primary=True)
+        self._post('/auth/password/request', {'email': self.email})
+        respuesta = self._post('/auth/password/reset', {'key': self._codigo(), 'password': nueva})
+        usuario.refresh_from_db()
+        return usuario, respuesta
+
+    @override_settings(FRONTEND_URL='https://web.example.org')
+    def test_aviso_al_cambiar_la_clave(self):
+        from django.core import mail
+        self._cambiar_clave()
+        self.assertEqual(len(mail.outbox), 2)  # el código y el aviso
+        aviso = mail.outbox[1]
+        self.assertEqual(aviso.to, [self.email])
+        self.assertEqual(aviso.subject, '[Deporteca] Tu contraseña ha cambiado')
+        self.assertIn('https://web.example.org/cuenta/recuperar', aviso.body)
+        self.assertNotIn('Otra-clave-larga-2027', aviso.body)
+
+    def test_clave_rechazada_no_avisa(self):
+        from django.core import mail
+        usuario, respuesta = self._cambiar_clave(nueva='12345678')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertTrue(usuario.check_password(self.clave))
+        self.assertEqual(len(mail.outbox), 1)  # solo el código
+
+    def test_si_falla_el_aviso_la_clave_se_cambia_igual(self):
+        from unittest.mock import patch
+        from allauth.account.adapter import DefaultAccountAdapter
+        enviar = DefaultAccountAdapter.send_mail
+
+        def falla_el_aviso(adaptador, plantilla, *args, **kwargs):
+            if plantilla == 'account/email/password_reset':
+                raise OSError('servidor de correo caído')
+            return enviar(adaptador, plantilla, *args, **kwargs)
+
+        with patch.object(DefaultAccountAdapter, 'send_mail', falla_el_aviso), \
+                self.assertLogs('lugares.cuentas', level='ERROR'):
+            usuario, respuesta = self._cambiar_clave()
+        self.assertIn(respuesta.status_code, (200, 401))
+        self.assertTrue(usuario.check_password('Otra-clave-larga-2027'))
+
     def test_correo_desconocido_no_se_distingue(self):
         # Pedir el cambio de contraseña de un correo que no existe responde igual
         respuesta = self._post('/auth/password/request', {'email': 'nadie@example.org'})

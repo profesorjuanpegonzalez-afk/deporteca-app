@@ -81,7 +81,7 @@ Esto describe lo que hace la app, para quien escriba los textos. No es asesorami
 | Filtros y texto de cada búsqueda, número de resultados y fecha | Cada búsqueda | De nadie: no se guarda usuario, IP ni navegador. El texto es libre, así que podría contener lo que alguien escriba |
 | **Recuento de visitas y clics** por lugar y día | Al abrir una ficha o pulsar un contacto | De nadie: solo lugar, tipo, día y total. El texto de privacidad debe mencionarlo |
 
-El correo de la cuenta de un gestor se usa para enviarle los códigos de acceso y para avisarle, una vez, de que su lugar ya sale en la web.
+El correo de la cuenta de un gestor se usa para enviarle los códigos de acceso, para avisarle si cambia su contraseña y para avisarle, una vez, de que su lugar ya sale en la web.
 
 El servidor también usa la IP para limitar el número de peticiones, y puede aparecer en sus registros técnicos.
 
