@@ -24,6 +24,7 @@ A behaviour was chosen in each case so work could go on. All of them can be chan
 | **Order when searching by distance** | Verified venues first and, within each group, the nearest | New issue | Only noticeable if venues that don't pay appear |
 | **Address provider** | Public Nominatim: free, no key, with usage limits | `DEPORTECA_GEOCODER_*` variables. See [the options](produccion.md#address-search-geocoding) | Nothing visible: more room for use |
 | **Opening hours** | No field of their own: they go in the venue's description | New issue | With a field, they could be shown separately or filtered |
+| **How long emailed codes last** | 15 minutes to confirm the email address and 3 to change the password | New issue (`ACCOUNT_*_BY_CODE_TIMEOUT` in `settings.py`, and the texts that state the minutes) | With more time, fewer people would have to ask for another code |
 | **Second factor in the admin** | Mandatory for all staff | No switch, on purpose | — |
 
 !!! note "Variables in production"
@@ -67,7 +68,7 @@ Only the repository administrator can change these, in *Settings*:
 
 ### 5. Pilot
 
-1. **General testing** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): on a phone and on a computer. Search and filters, map and «Cómo llegar», venue page, sign-up with an account, «Mi espacio», contact, articles and ranking. Each bug goes in an issue with the `bug` label. The mobile design was checked in a simulated browser, so it's worth trying on real phones, especially an iPhone. [Installing the app](produccion.md#checking-it-works) on an Android phone and an iPhone is also still to be tried; if it works, close [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
+1. **General testing** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): on a phone and on a computer. Search and filters, map and «Cómo llegar», venue page, sign-up with an account, «Mi espacio», contact, articles and ranking. In the admin, approve a venue by following the [manual](manual-administracion.md#approving-a-venue). Read the `/como-funciona` (how it works) and `/ayuda` (help) pages too: if something isn't clear, that's also a bug. Each bug goes in an issue with the `bug` label. The mobile design was checked in a simulated browser, so it's worth trying on real phones, especially an iPhone. [Installing the app](produccion.md#checking-it-works) on an Android phone and an iPhone is also still to be tried; if it works, close [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
 2. **Test users** ([#67](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/67)): a list of athletes and organisations, a way to collect their feedback and an invitation message.
 
 ## Information for the legal texts
