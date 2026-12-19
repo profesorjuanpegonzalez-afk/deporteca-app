@@ -130,6 +130,7 @@ Things that have caused confusion before:
 - New page → add it to `nav` in both `docs/zensical.toml` and `docs/zensical.en.toml`.
 - When you fix something listed in `docs/es/problemas-conocidos.md`, remove it there (and in EN) in the same change.
 - Update the relevant docs page whenever you change behaviour, the API, models or configuration.
+- If a change adds, removes or alters something a visitor, manager or staff member can do, update `docs/es/funcionalidades.md` (+ EN) in the same change, including its list of what the site doesn't do yet. Keep that page in plain language, without technical terms.
 - Any change to setup, dependencies, env vars or how the app is started must update `docs/es/puesta-en-marcha.md` (+ EN), including the "Volver a arrancar el entorno" and "Si algo falla" sections, and the short version in [Running the app locally](#running-the-app-locally).
 
 ### Git
