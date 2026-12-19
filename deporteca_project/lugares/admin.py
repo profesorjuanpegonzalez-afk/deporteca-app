@@ -9,6 +9,7 @@ from .models import (
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
     Servicio, Articulo, InteraccionLugar
 )
+from .tareas_admin import tareas_de_hoy
 
 
 def sin_tildes(*campos):
@@ -65,6 +66,28 @@ def avisar_no_visible(model_admin, request, lugar, prefijo="guardado"):
     )
 
 
+class SituacionFilter(admin.SimpleListFilter):
+    """Los mismos grupos que las tarjetas de la portada (tareas_admin.py)."""
+    title = "situación"
+    parameter_name = 'situacion'
+
+    def lookups(self, request, model_admin):
+        return [
+            ('ocultos', "Aprobado, pero no sale en la web"),
+            ('cuotas', "Cuota vencida o que termina en 30 días"),
+            ('documentacion', "Con documentación por revisar"),
+        ]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'ocultos':
+            return queryset.aprobados_ocultos()
+        if self.value() == 'cuotas':
+            return queryset.cuota_por_renovar()
+        if self.value() == 'documentacion':
+            return queryset.documentacion_por_revisar()
+        return queryset
+
+
 @admin.register(Lugar)
 class LugarAdmin(admin.ModelAdmin):
     form = LugarAdminForm
@@ -75,6 +98,7 @@ class LugarAdmin(admin.ModelAdmin):
         'display_logo_source'
     )
     list_filter = (
+        SituacionFilter,
         'tipo',
         'estado_aprobacion',
         'comunidad_autonoma', 
@@ -570,8 +594,23 @@ class LugarOtroAdmin(LugarTipoAdmin):
     tipo_fijo = 'otro'
 
 
+class LugarCreadoFilter(admin.SimpleListFilter):
+    title = "lugar creado"
+    parameter_name = 'lugar_creado'
+
+    def lookups(self, request, model_admin):
+        return [('si', "Sí"), ('no', "Todavía no")]
+
+    def queryset(self, request, queryset):
+        if self.value() in ('si', 'no'):
+            return queryset.filter(lugar_vinculado__isnull=self.value() == 'no')
+        return queryset
+
+
 @admin.register(ContactoPendiente)
 class ContactoPendienteAdmin(ContactoAdmin):
+    list_filter = (LugarCreadoFilter, *ContactoAdmin.list_filter)
+
     def get_queryset(self, request):
         return super().get_queryset(request).filter(tipo='alta', estado_solicitud='pending')
 
@@ -582,16 +621,15 @@ class ContactoPendienteAdmin(ContactoAdmin):
         return super().changelist_view(request, extra_context=extra_context)
 
 
-_original_each_context = admin.site.each_context
+_original_index = admin.site.index
 
 
-def _each_context_with_pending_counter(request):
-    context = _original_each_context(request)
-    context['pending_contact_requests_count'] = Contacto.objects.filter(tipo='alta', estado_solicitud='pending').count()
-    return context
+def _portada_con_tareas(request, extra_context=None):
+    """La portada empieza por lo que hay que hacer hoy (templates/admin/index.html)."""
+    return _original_index(request, {**tareas_de_hoy(request), **(extra_context or {})})
 
 
-admin.site.each_context = _each_context_with_pending_counter
+admin.site.index = _portada_con_tareas
 
 
 # --- Nombre del panel y orden del menú: primero el trabajo de cada día ---

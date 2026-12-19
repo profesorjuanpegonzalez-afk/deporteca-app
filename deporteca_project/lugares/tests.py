@@ -913,6 +913,111 @@ class MenuDelAdminTests(TestCase):
         self.assertEqual(self._grupos(redactora), {'Contenido de la web': ['Articulo']})
 
 
+class PortadaDelAdminTests(TestCase):
+    """«Qué hay que hacer hoy»: cada tarjeta cuenta lo mismo que la lista que abre."""
+
+    def setUp(self):
+        self.jefa = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        entrar_como_personal(self.client, self.jefa)
+        self.hoy = timezone.localdate()
+
+    def _tareas(self):
+        return {t['nombre']: t for t in self.client.get('/admin/').context['tareas']}
+
+    def _nombres_de_la_lista(self, tarea):
+        respuesta = self.client.get(tarea['enlace'])
+        self.assertEqual(respuesta.status_code, 200)  # un filtro no válido redirige con ?e=1
+        return sorted(str(getattr(fila, 'nombre', None) or fila.name) for fila in respuesta.context['cl'].result_list)
+
+    def _crear_de_todo(self):
+        dia = datetime.timedelta(days=1)
+        Lugar.objects.create(nombre='Pendiente')
+        crear_lugar_publicable('Visible')
+        crear_lugar_publicable('Termina en 30', suscripcion_hasta=self.hoy + 30 * dia)
+        crear_lugar_publicable('Termina en 31', suscripcion_hasta=self.hoy + 31 * dia)
+        crear_lugar_publicable('Vencido', suscripcion_hasta=self.hoy - dia)
+        crear_lugar_publicable('Vencido e inactivo', suscripcion_hasta=self.hoy - dia, estado_aprobacion='inactive')
+        crear_lugar_publicable('Sin cuota', suscripcion_activa=False)
+        crear_lugar_publicable('Sin CIF', cif='')
+        crear_lugar_publicable('Repetido', cif='B1')
+        crear_lugar_publicable('Repetido', cif='B2')
+        crear_lugar_publicable('Repetido', cif='B3', estado_aprobacion='rejected')
+        datos = {'email': 'a@example.org', 'subject': 'x', 'message': 'x'}
+        Contacto.objects.create(name='Alta sin lugar', tipo='alta', **datos)
+        Contacto.objects.create(name='Alta con lugar', tipo='alta', **datos,
+                                lugar_vinculado=Lugar.objects.get(nombre='Pendiente'))
+        Contacto.objects.create(name='Consulta', tipo='consulta', **datos)
+        vieja = Contacto.objects.create(name='Consulta vieja', tipo='consulta', **datos)
+        Contacto.objects.filter(pk=vieja.pk).update(created_at=timezone.now() - 9 * dia)
+
+    def test_cada_tarjeta_cuenta_lo_que_ensena_su_lista(self):
+        self._crear_de_todo()
+        comunes = {
+            'solicitudes sin lugar creado': ['Alta sin lugar'],
+            'lugares por aprobar': ['Pendiente'],
+            'cuotas por renovar': ['Termina en 30', 'Vencido'],
+            'documentación por revisar': ['Repetido'],
+            'mensajes de los últimos 7 días': ['Consulta'],
+        }
+        ocultos = {False: ['Repetido', 'Sin CIF', 'Sin cuota', 'Vencido'], True: ['Repetido']}
+        for valor, nombres in ocultos.items():
+            with self.subTest(mostrar_no_verificados=valor), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=valor):
+                tareas = self._tareas()
+                esperado = {**comunes, 'lugares aprobados que no se ven': nombres}
+                self.assertEqual({n: self._nombres_de_la_lista(t) for n, t in tareas.items()}, esperado)
+                self.assertEqual({n: t['total'] for n, t in tareas.items()}, {n: len(v) for n, v in esperado.items()})
+
+    def test_dice_el_motivo_y_enlaza_al_lugar(self):
+        lugar = crear_lugar_publicable('Club <b>Sur</b>', suscripcion_activa=False)
+        pagina = self.client.get('/admin/')
+        self.assertContains(pagina, '1 lugar aprobado que no sale en la web')
+        self.assertContains(pagina, f'/admin/lugares/lugar/{lugar.pk}/change/')
+        self.assertContains(pagina, 'Club &lt;b&gt;Sur&lt;/b&gt;</a>: falta la cuota')
+
+    def test_muchos_lugares_no_alargan_la_portada_ni_suman_consultas(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        crear_lugar_publicable('Club 0', suscripcion_activa=False)
+        self.client.get('/admin/')
+        with CaptureQueriesContext(connection) as con_uno:
+            self.client.get('/admin/')
+        for n in range(1, 8):
+            crear_lugar_publicable(f'Club {n}', suscripcion_activa=False)
+        with self.assertNumQueries(len(con_uno)):
+            pagina = self.client.get('/admin/')
+        self.assertEqual(len(pagina.context['tareas'][0]['ejemplos']), 5)
+        self.assertContains(pagina, 'y 3 más en la lista')
+
+    def test_sin_nada_pendiente(self):
+        crear_lugar_publicable('Visible')
+        self.assertContains(self.client.get('/admin/'), 'Todo al día: ahora mismo no hay nada pendiente.')
+
+    def test_solo_ensena_lo_que_la_persona_puede_ver(self):
+        from django.contrib.auth.models import Permission
+        self._crear_de_todo()
+        casos = {
+            'view_lugar': {'lugares por aprobar', 'lugares aprobados que no se ven', 'cuotas por renovar',
+                           'documentación por revisar'},
+            'change_contacto': {'mensajes de los últimos 7 días'},
+            'view_contactopendiente': {'solicitudes sin lugar creado'},
+            'change_articulo': set(),
+        }
+        for permiso, esperado in casos.items():
+            with self.subTest(permiso=permiso):
+                persona = get_user_model().objects.create_user(permiso, password='x', is_staff=True)
+                persona.user_permissions.add(Permission.objects.get(codename=permiso))
+                entrar_como_personal(self.client, persona)
+                self.assertEqual(set(self._tareas()), esperado)
+                contiene = self.assertContains if esperado else self.assertNotContains
+                contiene(self.client.get('/admin/'), 'Qué hay que hacer hoy')
+
+    def test_las_secciones_por_tipo_tambien_filtran(self):
+        crear_lugar_publicable('Gimnasio sin cuota', tipo='gimnasio', suscripcion_activa=False)
+        crear_lugar_publicable('Piscina sin cuota', tipo='piscina', suscripcion_activa=False)
+        lista = self.client.get('/admin/lugares/lugargimnasio/?situacion=ocultos').context['cl'].result_list
+        self.assertEqual([lugar.nombre for lugar in lista], ['Gimnasio sin cuota'])
+
+
 class CuentasTests(TestCase):
     """Cuentas de gestores con allauth en /api/auth/ (#71)."""
 
@@ -1257,8 +1362,8 @@ class AvisoAltasTests(APITestCase):
         admin = get_user_model().objects.create_superuser('jefe', 'jefe@example.org', 'x')
         entrar_como_personal(self.client, admin)
         respuesta = self.client.get('/admin/')
-        self.assertContains(respuesta, 'Revisar ahora')
-        self.assertContains(respuesta, '/admin/lugares/contactopendiente/')
+        self.assertContains(respuesta, '1 solicitud sin lugar creado')
+        self.assertContains(respuesta, '/admin/lugares/contactopendiente/?lugar_creado=no')
 
     def test_correo_a_los_destinatarios(self):
         from django.core import mail
@@ -1522,7 +1627,9 @@ class MensajesDeContactoTests(APITestCase):
         respuesta = self.client.get('/admin/lugares/contactopendiente/')
         self.assertContains(respuesta, 'Club Ana')
         self.assertNotContains(respuesta, 'Luis Consulta')
-        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
+        portada = self.client.get('/admin/')
+        self.assertContains(portada, '1 solicitud sin lugar creado')
+        self.assertContains(portada, '1 mensaje en los últimos 7 días')
 
     def test_crear_lugar_omite_consultas(self):
         alta = Contacto.objects.create(**self.alta)
@@ -1853,7 +1960,7 @@ class AltaConCuentaTests(APITestCase):
         self.client.post('/api/altas/', self.datos(), format='json')
         self.client.force_authenticate(None)
         entrar_como_personal(self.client, staff)
-        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 1)
+        self.assertContains(self.client.get('/admin/'), '1 lugar por aprobar')
         contacto = Contacto.objects.get()
         self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
@@ -1861,7 +1968,8 @@ class AltaConCuentaTests(APITestCase):
         contacto.refresh_from_db()
         self.assertEqual(contacto.estado_solicitud, 'activated')
         self.assertEqual(Lugar.objects.get().estado_aprobacion, 'approved')
-        self.assertEqual(self.client.get('/admin/').context['pending_contact_requests_count'], 0)
+        self.assertNotContains(self.client.get('/admin/'), '1 lugar por aprobar')
+        self.assertNotContains(self.client.get('/admin/lugares/contactopendiente/'), 'solicitud(es) pendiente(s)')
 
     def test_validacion(self):
         self.client.force_authenticate(self.gestora)

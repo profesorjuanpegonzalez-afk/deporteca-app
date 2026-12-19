@@ -62,6 +62,8 @@ The Django admin has *proxy models* per type (`LugarGimnasio`, `LugarPiscina`, `
 
 The admin menu doesn't follow the order of the models: it goes by task («Día a día» (day to day), «Contenido de la web» (site content), «Cuentas y acceso» (accounts and access), «Catálogos» and «Registros» (logs)). The groups are in `GRUPOS_DEL_MENU` (`lugares/admin.py`); a new model must be added there, otherwise it shows up at the end. The names and help texts staff see are the models' `verbose_name` and `help_text`: changing them creates a migration that doesn't touch the data.
 
+The admin start page begins with **«Qué hay que hacer hoy»** (what needs doing today, `lugares/tareas_admin.py`): requests without a venue, venues waiting for approval, approved venues that aren't shown on the site (with the reason), fees that have expired or end within 30 days, documentation to review and contact messages from the last 7 days (there is no record of which ones have been read, so all of them count). Each card opens the list already filtered, and only people with permission for that section see it. For venues, the cards and the list's «situación» (situation) filter use the same `Lugar.objects` filters: `aprobados_ocultos()`, `cuota_por_renovar()` and `documentacion_por_revisar()`. The last two leave out rejected and inactive venues.
+
 ## `OfertaDeportiva` (sports offer)
 
 What a venue offers: **a combination of sport × sex × age category × competition type × service type**. For example: *Basketball · Female · Under-14 · Federated · School*. The combination is unique per venue.

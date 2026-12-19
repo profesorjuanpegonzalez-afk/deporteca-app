@@ -1,3 +1,5 @@
+import datetime
+
 from django.db import IntegrityError, models, transaction # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -282,6 +284,24 @@ class LugarQuerySet(models.QuerySet):
             return qs
         return qs.verificados().exclude(cif__isnull=True).exclude(cif='')
 
+    # --- Lo que el personal tiene que mirar (portada del admin y filtro «situación») ---
+
+    def aprobados_ocultos(self):
+        """Aprobados que el público no ve. El porqué de cada uno está en Lugar.motivos_no_visible."""
+        return self.filter(estado_aprobacion='approved').exclude(pk__in=Lugar.objects.publicables().values('pk'))
+
+    def _en_marcha(self):
+        # En un lugar rechazado o inactivo no hay nada que renovar ni que comprobar.
+        return self.filter(estado_aprobacion__in=['pending', 'approved'])
+
+    def cuota_por_renovar(self, dias=30):
+        """Cuota marcada como pagada que ya venció o termina en los próximos `dias`."""
+        limite = timezone.localdate() + datetime.timedelta(days=dias)
+        return self._en_marcha().filter(suscripcion_activa=True, suscripcion_hasta__lte=limite)
+
+    def documentacion_por_revisar(self):
+        return self._en_marcha().filter(requiere_documentacion=True)
+
     def con_verificado(self):
         """Añade `es_verificado` (1/0) para ordenar: los verificados primero (#39)."""
         return self.annotate(es_verificado=Case(
@@ -536,7 +556,7 @@ class Lugar(models.Model):
     def _cerrar_solicitudes_de_alta(self):
         """Al aprobar o rechazar el lugar, su solicitud de alta deja de contar como pendiente (#33).
 
-        Así el aviso de «Solicitudes pendientes» del admin no se queda con altas ya revisadas,
+        Así «Solicitudes pendientes», en el admin, no se queda con altas ya revisadas,
         se apruebe el lugar desde su ficha o desde la acción de las solicitudes.
         """
         nuevo_estado = {'approved': 'activated', 'rejected': 'rejected'}.get(self.estado_aprobacion)
