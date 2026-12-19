@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/css/forms.css" %}">
+<style>
+  .aprobar { max-width: 640px; overflow-wrap: anywhere; }
+  .aprobar ul.pasara { margin: 0 0 16px; padding: 0 0 0 18px; }
+  .aprobar ul.pasara li { list-style: disc; font-size: 0.875rem; line-height: 1.6; }
+  .aprobar .fecha { margin: 0 0 20px; }
+  .aprobar .fecha label { display: block; margin-bottom: 4px; font-weight: 600; color: var(--body-fg); }
+  .aprobar .fecha .help { margin: 4px 0 0; padding: 0; }
+  .aprobar .botones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .aprobar .botones input, .aprobar .botones a { height: auto; margin: 0; padding: 10px 15px; font-size: 0.875rem; line-height: 1.2; white-space: normal; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">Inicio</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; <a href="{{ volver }}">{{ lugar.nombre|truncatewords:"18" }}</a>
+&rsaquo; Aprobar
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="aprobar">
+  <p>Esto es lo que pasará con «{{ lugar.nombre }}»:</p>
+  <ul class="pasara">
+    {% for frase in que_pasara %}<li>{{ frase }}</li>{% endfor %}
+  </ul>
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form %}
+      {% with campo=form.suscripcion_hasta %}
+        <div class="fecha">
+          {{ campo.errors }}
+          {{ campo.label_tag }}
+          {{ campo }}
+          <p class="help" id="{{ campo.id_for_label }}_helptext">{{ campo.help_text }}</p>
+        </div>
+      {% endwith %}
+    {% endif %}
+    <div class="botones">
+      <input type="submit" class="default" value="{{ boton }}">
+      <a href="{{ volver }}" class="button">Volver sin cambiar nada</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

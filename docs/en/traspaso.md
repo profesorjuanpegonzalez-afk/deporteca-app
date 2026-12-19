@@ -61,7 +61,7 @@ Only the repository administrator can change these, in *Settings*:
 ### 4. Content
 
 1. **Legal texts** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): legal notice, privacy and cookies. With the texts, the maintainer creates the pages and the links. [Information for the legal texts](#information-for-the-legal-texts) lists what the app stores.
-2. **Real venues** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, preferably in one or two provinces. They are added with «Registrar entidad», in the admin, or by sending a spreadsheet to the maintainer. With the current settings, each one needs approval, a CIF and the fee ticked to appear on the map; the admin column *Qué falta para salir en el mapa* shows what is missing.
+2. **Real venues** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, preferably in one or two provinces. They are added with «Registrar entidad», in the admin, or by sending a spreadsheet to the maintainer. With the current settings, each one needs approval, a CIF and the fee ticked to appear on the map; each venue's page in the admin says what is missing and has the button to approve it.
 3. **Articles** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): 3 to 5, own or links. They are written in the admin, under *Contenido de la web → Artículos*; they start as drafts and show once [published](modelo-de-datos.md#articulo-article).
 4. **A larger logo, if there is one** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): the installed app's icon comes from a 344×285 pixel logo, enlarged. The original at 1024×1024 or more (or as SVG) would look sharper.
 

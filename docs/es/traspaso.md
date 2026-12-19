@@ -58,7 +58,7 @@ Solo los puede cambiar quien administra el repositorio, en *Settings*:
 ### 4. Contenido
 
 1. **Textos legales** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): aviso legal, privacidad y cookies. Con los textos, el mantenedor crea las páginas y los enlaces. En [Datos para los textos legales](#datos-para-los-textos-legales) está lo que guarda la app.
-2. **Lugares reales** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, mejor en una o dos provincias. Se dan de alta con «Registrar entidad», en el admin, o enviando una hoja de cálculo al mantenedor. Con los ajustes actuales, cada uno necesita aprobación, CIF y cuota marcada para salir en el mapa; la columna *Qué falta para salir en el mapa* del admin lo indica.
+2. **Lugares reales** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, mejor en una o dos provincias. Se dan de alta con «Registrar entidad», en el admin, o enviando una hoja de cálculo al mantenedor. Con los ajustes actuales, cada uno necesita aprobación, CIF y cuota marcada para salir en el mapa; la ficha de cada lugar en el admin dice qué le falta y tiene el botón para aprobarlo.
 3. **Artículos** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): de 3 a 5, propios o enlaces. Se escriben en el admin, en *Contenido de la web → Artículos*; empiezan como borrador y se ven al [publicarlos](modelo-de-datos.md#articulo).
 4. **Logo en grande, si existe** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): el icono de la app instalada sale de un logo de 344×285 píxeles, ampliado. Con el original en 1024×1024 o más (o en SVG) se vería más nítido.
 

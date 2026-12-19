@@ -1,0 +1,74 @@
+{% extends "admin/change_form.html" %}
+{# Ficha de un lugar (también en las secciones por tipo): encima del formulario, cómo está y qué hacer. #}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .situacion { clear: both; margin: 0 0 24px; padding: 14px 16px; border: 1px solid var(--border-color); border-left: 4px solid var(--body-quiet-color); border-radius: 6px; background: var(--darkened-bg); color: var(--body-fg); overflow-wrap: anywhere; }
+  .situacion-bien { border-left-color: #2e7d32; }
+  .situacion-atencion { border-left-color: #c77700; }
+  .situacion h2 { margin: 0 0 8px; padding: 0; font-size: 1.125rem; font-weight: 600; color: var(--body-fg); background: none; }
+  .situacion p, .situacion li { font-size: 0.875rem; line-height: 1.5; color: var(--body-fg); }
+  .situacion p { margin: 0 0 8px; padding: 0; }
+  .situacion ul { margin: 0 0 8px; padding: 0 0 0 18px; }
+  .situacion li { list-style: disc; }
+  .situacion p a, .situacion li a { text-decoration: underline; }
+  .situacion-botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+  .situacion-botones a { padding: 10px 15px; border: 1px solid var(--link-fg); border-radius: 4px; font-size: 0.875rem; text-decoration: none; color: var(--link-fg); background: var(--body-bg); }
+  .situacion-botones a.principal { border-color: var(--default-button-bg); background: var(--default-button-bg); color: var(--button-fg); }
+  .situacion-botones a:hover, .situacion-botones a:focus { text-decoration: underline; }
+  .situacion-botones a:focus-visible { outline: 2px solid var(--body-fg); outline-offset: 2px; }
+  .situacion p:last-child, .situacion ul:last-child { margin-bottom: 0; }
+  /* Las tablas de ofertas y eventos se desplazan dentro de su sitio y no ensanchan la página. */
+  #content-main, .inline-group, .inline-group .tabular { min-width: 0; max-width: 100%; }
+  .inline-group .tabular fieldset.module { overflow-x: auto; }
+</style>
+{% endblock %}
+
+{% block object-tools %}{{ block.super }}
+{% if situacion %}
+  <section class="situacion situacion-{{ situacion.tono }}" aria-labelledby="situacion-titulo">
+    <h2 id="situacion-titulo">{{ situacion.titulo }}</h2>
+    {% if situacion.enlace %}<p><a href="{{ situacion.enlace }}">Ver su página en la web</a></p>{% endif %}
+    {% if situacion.falta %}
+      <p>Qué falta:</p>
+      <ul>
+        {% for falta in situacion.falta %}
+          <li>
+            {{ falta.texto }}
+            {% for repetido in falta.repetidos %}<a href="{{ repetido.enlace }}">{{ repetido.nombre }}</a>{% if not forloop.last %}, {% else %}.{% endif %}{% endfor %}
+            {% if falta.campo and situacion.puede_cambiar %}<a href="#id_{{ falta.campo }}">Ir a la casilla</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if situacion.puede_cambiar %}
+      <p><strong>Siguiente paso:</strong> {{ situacion.siguiente }}</p>
+      {% if situacion.botones %}
+        <div class="situacion-botones">
+          {% for boton in situacion.botones %}<a href="{{ boton.enlace }}"{% if boton.principal %} class="principal"{% endif %}>{{ boton.texto }}</a>{% endfor %}
+        </div>
+        <p>Antes de cambiar nada te diremos qué va a pasar. Los botones usan los datos guardados: si has cambiado algo en la ficha, guárdalo primero.</p>
+      {% endif %}
+    {% else %}
+      <p>Tu cuenta puede ver este lugar, pero no cambiarlo.</p>
+    {% endif %}
+  </section>
+  {% if situacion.botones %}
+    <script>
+      // Salir hacia «Aprobar» con cambios sin guardar los perdería: se pregunta antes.
+      window.addEventListener('load', function () {
+        const formulario = document.getElementById('{{ opts.model_name }}_form');
+        const datos = () => JSON.stringify([...new FormData(formulario)].map(([campo, valor]) => [campo, valor instanceof File ? valor.name : valor]));
+        const alAbrir = {% if errors %}null{% else %}datos(){% endif %};
+        document.querySelectorAll('.situacion-botones a').forEach(function (boton) {
+          boton.addEventListener('click', function (evento) {
+            if (datos() !== alAbrir && !confirm('Has cambiado algo en la ficha y no lo has guardado. Si sigues, se perderán esos cambios. ¿Quieres seguir?')) {
+              evento.preventDefault();
+            }
+          });
+        });
+      });
+    </script>
+  {% endif %}
+{% endif %}
+{% endblock %}
