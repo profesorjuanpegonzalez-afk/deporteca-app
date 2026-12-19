@@ -182,6 +182,7 @@ A venue's manager (the `gestor` field: set by the account sign-up or by staff in
 
 - **Editable**: `descripcion`, `telefono`, `web`, `instagram_link`, `x_link`, `email`, `logo` (image up to 2 MB, sent as `multipart/form-data`; replaces `logo_url`), `servicios` (list of ids) and `accesible`.
 - **Read-only** (ignored if sent in a `PATCH`): `nombre`, `cif`, `tipo`, location, `estado_aprobacion`, `suscripcion_activa`, `suscripcion_hasta`, `verificado`, `requiere_documentacion`, `motivo_documentacion`, `puede_publicar_contenido`, `avisos_publicacion`. Staff change them in the admin.
+- **Calculated** (read-only): `tiene_logo` (also `true` when the logo is an external address set by staff, `logo_url`, which isn't sent here) and `ofertas_activas` (how many offers aren't paused). The website's «Completa tu ficha» checklist uses them.
 - **Offers**: `deporte` (required), `sexo_permitido`, `categoria_edad`, `tipo_competicion`, `tipo_servicio` (ids) and `activa`. The server sets the venue. The response adds the names (`deporte_nombre`, etc.). A repeated combination returns 400.
 - Changes go live immediately, with no new review.
 - **Permissions**: without a session, 403. Another account's venue returns **404** (it doesn't reveal whether it exists). Staff only see the venues they manage here.

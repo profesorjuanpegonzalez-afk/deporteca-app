@@ -3,7 +3,8 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import appLogo from '../../assets/logo.png';
 import { api } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { EtiquetaEstado, EtiquetaVisible } from '../../cuenta/EstadoLugar';
+import CompletarFicha from '../../cuenta/CompletarFicha';
+import { EtiquetaEstado,EtiquetaVisible } from '../../cuenta/EstadoLugar';
 import { Mensaje, claseBoton, claseBotonSecundario, claseEnlace, useTitulo } from '../../cuenta/ui';
 
 /** Las pantallas de «Mi espacio» piden sesión: sin ella, a /cuenta/entrar y vuelta aquí después. */
@@ -11,7 +12,7 @@ export function RequiereSesion({ children }) {
     const { cargando, usuario } = useSesion();
     const location = useLocation();
     if (cargando) return <div className="min-h-[50vh] flex items-center justify-center text-gray-600">Cargando…</div>;
-    if (!usuario) return <Navigate to="/cuenta/entrar" replace state={{ siguiente: location.pathname }} />;
+    if (!usuario) return <Navigate to="/cuenta/entrar" replace state={{ siguiente: location.pathname + location.hash }} />;
     return children;
 }
 
@@ -48,6 +49,7 @@ export function MisLugares() {
     useTitulo('Mi espacio');
     const location = useLocation();
     const aviso = location.state?.aviso; // p. ej. al terminar el alta (#32)
+    const lugarNuevo = location.state?.lugarNuevo;
     const [lugares, setLugares] = useState(null);
     const [error, setError] = useState(false);
 
@@ -57,11 +59,18 @@ export function MisLugares() {
             .then(({ status, datos }) => {
                 if (cancelado) return;
                 if (status !== 200) throw new Error(`HTTP ${status}`);
-                setLugares(Array.isArray(datos) ? datos : []);
+                const lista = Array.isArray(datos) ? datos : [];
+                // El que se acaba de registrar va primero: ahí está lo que queda por hacer.
+                setLugares([...lista].sort((a, b) => (b.id === lugarNuevo) - (a.id === lugarNuevo)));
             })
             .catch(() => { if (!cancelado) setError(true); });
         return () => { cancelado = true; };
-    }, []);
+    }, [lugarNuevo]);
+
+    // El asistente de alta termina al final de una página larga.
+    useEffect(() => {
+        if (lugarNuevo) window.scrollTo(0, 0);
+    }, [lugarNuevo]);
 
     return (
         <main className="container mx-auto max-w-4xl p-4 flex flex-col gap-6">
@@ -87,29 +96,32 @@ export function MisLugares() {
             {lugares && lugares.length > 0 && (
                 <ul className="flex flex-col gap-4">
                     {lugares.map((lugar) => (
-                        <li key={lugar.id} className="bg-white rounded-3xl shadow-xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:items-center">
-                            <img
-                                src={lugar.logo || appLogo}
-                                alt=""
-                                className="h-16 w-16 rounded-full object-cover border border-gray-200 shrink-0"
-                                onError={(e) => { e.target.onerror = null; e.target.src = appLogo; }}
-                            />
-                            <div className="flex flex-col gap-1 min-w-0 grow">
-                                <h2 className="text-lg font-bold text-blue-900 break-words">{lugar.nombre}</h2>
-                                <p className="text-sm text-gray-600">
-                                    {[TIPOS_LUGAR[lugar.tipo], lugar.provincia?.nombre].filter(Boolean).join(' · ')}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <EtiquetaEstado lugar={lugar} />
-                                    <EtiquetaVisible lugar={lugar} />
+                        <li key={lugar.id} className="bg-white rounded-3xl shadow-xl p-4 sm:p-6 flex flex-col gap-4">
+                            <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
+                                <img
+                                    src={lugar.logo || appLogo}
+                                    alt=""
+                                    className="h-16 w-16 rounded-full object-cover border border-gray-200 shrink-0"
+                                    onError={(e) => { e.target.onerror = null; e.target.src = appLogo; }}
+                                />
+                                <div className="flex flex-col gap-1 min-w-0 grow">
+                                    <h2 className="text-lg font-bold text-blue-900 break-words">{lugar.nombre}</h2>
+                                    <p className="text-sm text-gray-600">
+                                        {[TIPOS_LUGAR[lugar.tipo], lugar.provincia?.nombre].filter(Boolean).join(' · ')}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <EtiquetaEstado lugar={lugar} />
+                                        <EtiquetaVisible lugar={lugar} />
+                                    </div>
                                 </div>
+                                <Link
+                                    to={`/cuenta/lugar/${lugar.id}`}
+                                    className="text-center px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors shrink-0"
+                                >
+                                    Editar ficha
+                                </Link>
                             </div>
-                            <Link
-                                to={`/cuenta/lugar/${lugar.id}`}
-                                className="text-center px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors shrink-0"
-                            >
-                                Editar ficha
-                            </Link>
+                            <CompletarFicha lugar={lugar} />
                         </li>
                     ))}
                 </ul>

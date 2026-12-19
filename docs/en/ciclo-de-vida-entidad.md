@@ -83,4 +83,6 @@ The same rule exists as a database filter in `Lugar.objects.publicables()` (`Lug
 
 The manager can't change any of this from «Mi espacio»: the messages say who does it, and below them there is a link to the Contact page with the subject already filled in.
 
+Each venue in «Mi espacio» also has the **«Completa tu ficha»** (complete your profile) checklist (`src/cuenta/CompletarFicha.jsx`): description, logo, one contact detail (phone, email or website) and one active offer, which are up to the manager and link to the field; and the review and the fee, which the team handles. Steps are ticked from the saved data, and once everything is done the list shrinks to one line. It's only a guide: the first four steps aren't required and don't affect whether the venue appears on the site.
+
 The `GET /api/lugares/{id}/estado-publicacion/` endpoint returns this status for a specific venue (also `activo`, `verificado` and `suscripcion_hasta`).

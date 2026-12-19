@@ -525,7 +525,10 @@ export default function AsistenteAlta({ catalogos }) {
             if (respuesta.status === 201) {
                 navigate('/cuenta', {
                     replace: true,
-                    state: { aviso: `Hemos recibido el alta de «${respuesta.datos?.nombre || cuerpo.entidad}». Está en revisión: te avisaremos cuando salga en Deporteca.` },
+                    state: {
+                        aviso: `Hemos recibido el alta de «${respuesta.datos?.nombre || cuerpo.entidad}». Está en revisión: te avisaremos cuando salga en Deporteca.`,
+                        lugarNuevo: respuesta.datos?.id,
+                    },
                 });
                 return;
             }

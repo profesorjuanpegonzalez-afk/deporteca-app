@@ -719,7 +719,7 @@ class MiLugarViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
     http_method_names = ['get', 'patch', 'head', 'options']
 
     def get_queryset(self):
-        return Lugar.objects.filter(gestor=self.request.user).order_by('nombre')
+        return Lugar.objects.filter(gestor=self.request.user).prefetch_related('ofertas_deportivas').order_by('nombre')
 
 
 class MiOfertaViewSet(viewsets.ModelViewSet):

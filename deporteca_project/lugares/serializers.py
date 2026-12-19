@@ -304,6 +304,9 @@ class MiLugarSerializer(serializers.ModelSerializer):
     puede_publicar_contenido = serializers.BooleanField(read_only=True)
     avisos_publicacion = serializers.ListField(child=serializers.CharField(), read_only=True)
     verificado = serializers.BooleanField(read_only=True)
+    # Para la lista «Completa tu ficha» de la web.
+    tiene_logo = serializers.SerializerMethodField()
+    ofertas_activas = serializers.SerializerMethodField()
 
     class Meta:
         model = Lugar
@@ -316,13 +319,20 @@ class MiLugarSerializer(serializers.ModelSerializer):
             'nombre', 'cif', 'tipo', 'direccion', 'provincia', 'comunidad_autonoma', 'latitud', 'longitud',
             'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta', 'verificado',
             'requiere_documentacion', 'motivo_documentacion',
-            'puede_publicar_contenido', 'avisos_publicacion',
+            'puede_publicar_contenido', 'avisos_publicacion', 'tiene_logo', 'ofertas_activas',
         ]
         read_only_fields = [
             'nombre', 'cif', 'tipo', 'direccion', 'latitud', 'longitud',
             'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion',
             'motivo_documentacion',
         ]
+
+    def get_tiene_logo(self, obj) -> bool:
+        """Cuenta también el logo puesto por el personal como dirección (`logo_url`, que aquí no se envía)."""
+        return bool(obj.logo or obj.logo_url)
+
+    def get_ofertas_activas(self, obj) -> int:
+        return sum(oferta.activa for oferta in obj.ofertas_deportivas.all())
 
     def validate_logo(self, logo):
         if logo and logo.size > LOGO_MAX_BYTES:

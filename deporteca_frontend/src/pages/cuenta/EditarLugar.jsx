@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import appLogo from '../../assets/logo.png';
 import { api, erroresPorCampo, textoError } from '../../cuenta/api';
+import CompletarFicha from '../../cuenta/CompletarFicha';
 import { BloqueEstado } from '../../cuenta/EstadoLugar';
 import { Campo, Mensaje, NotaObligatorios, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 import { FichaContenido } from '../FichaLugar';
@@ -45,6 +46,7 @@ function DatoFijo({ etiqueta, valor }) {
  */
 function EditarLugar({ catalogos }) {
     const { id } = useParams();
+    const location = useLocation();
     const [lugar, setLugar] = useState(null);
     const [estado, setEstado] = useState('cargando'); // cargando | ok | no-encontrado | error
     const [form, setForm] = useState(null);
@@ -59,7 +61,11 @@ function EditarLugar({ catalogos }) {
 
     const cargarOfertas = useCallback(async () => {
         const { status, datos } = await api(`/mi-lugar/${encodeURIComponent(id)}/ofertas/`);
-        if (status === 200 && Array.isArray(datos)) setOfertas(datos);
+        if (status === 200 && Array.isArray(datos)) {
+            setOfertas(datos);
+            // «Completa tu ficha» cuenta las ofertas activas.
+            setLugar((previo) => previo && { ...previo, ofertas_activas: datos.filter((o) => o.activa).length });
+        }
     }, [id]);
 
     useEffect(() => {
@@ -81,6 +87,16 @@ function EditarLugar({ catalogos }) {
         cargarOfertas().catch(() => {});
         return () => { cancelado = true; };
     }, [id, cargarOfertas]);
+
+    // Los pasos de «Completa tu ficha» enlazan a un campo (#descripcion, #logo…): se deja el cursor
+    // en él. `location.key` cambia en cada clic, así que funciona también al repetir el mismo enlace.
+    useEffect(() => {
+        if (estado !== 'ok' || !location.hash) return;
+        const campo = document.getElementById(location.hash.slice(1));
+        if (!campo) return;
+        campo.scrollIntoView({ block: 'center' }); // centrado: arriba lo taparía el menú fijo
+        campo.focus({ preventScroll: true });
+    }, [estado, location.hash, location.key]);
 
     // Vista previa: la ficha pública con lo que hay en el formulario (aunque no esté guardado).
     const previa = useMemo(() => {
@@ -152,7 +168,12 @@ function EditarLugar({ catalogos }) {
             const respuesta = await api(`/mi-lugar/${lugar.id}/`, { method: 'PATCH', body: cuerpo });
             if (respuesta.status === 200) {
                 tomarRespuesta(respuesta.datos);
-                setMensaje({ tipo: 'ok', texto: 'Cambios guardados. Ya se ven en tu ficha pública.' });
+                setMensaje({
+                    tipo: 'ok',
+                    texto: respuesta.datos.puede_publicar_contenido
+                        ? 'Cambios guardados. Ya se ven en tu ficha pública.'
+                        : 'Cambios guardados. Se verán cuando tu lugar salga en la web.',
+                });
             } else if (respuesta.status === 400) {
                 setErrores(erroresPorCampo(respuesta.datos));
                 setMensaje({ tipo: 'error', texto: 'Revisa los campos marcados.' });
@@ -174,6 +195,7 @@ function EditarLugar({ catalogos }) {
 
             <Seccion titulo={lugar.nombre}>
                 <BloqueEstado lugar={lugar} />
+                <CompletarFicha lugar={lugar} />
                 <dl className="flex flex-col gap-2 text-sm">
                     <DatoFijo etiqueta="CIF / NIF" valor={lugar.cif} />
                     <DatoFijo etiqueta="Dirección" valor={[lugar.direccion, lugar.provincia?.nombre].filter(Boolean).join(' · ')} />
@@ -207,11 +229,11 @@ function EditarLugar({ catalogos }) {
                 <form onSubmit={guardar} className="flex flex-col gap-3">
                     <p className="text-sm text-gray-600">Todos los campos son opcionales, pero cuanto más completa esté la ficha, mejor.</p>
                     <Campo etiqueta="Descripción" ayuda="Qué ofrecéis, horarios, instalaciones…" error={errores.descripcion}>
-                        <textarea name="descripcion" value={form.descripcion} onChange={cambiar} rows={6} placeholder="Ej.: Club de baloncesto con equipos desde los 6 años. Entrenamos de lunes a jueves por la tarde." className={claseCampo} />
+                        <textarea id="descripcion" name="descripcion" value={form.descripcion} onChange={cambiar} rows={6} placeholder="Ej.: Club de baloncesto con equipos desde los 6 años. Entrenamos de lunes a jueves por la tarde." className={claseCampo} />
                     </Campo>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Campo etiqueta="Teléfono" error={errores.telefono}>
-                            <input name="telefono" type="tel" value={form.telefono} onChange={cambiar} maxLength={20} autoComplete="tel" placeholder="Ej.: 600 123 456" className={claseCampo} />
+                            <input id="telefono" name="telefono" type="tel" value={form.telefono} onChange={cambiar} maxLength={20} autoComplete="tel" placeholder="Ej.: 600 123 456" className={claseCampo} />
                         </Campo>
                         <Campo etiqueta="Correo de contacto" error={errores.email}>
                             <input name="email" type="email" value={form.email} onChange={cambiar} placeholder="info@tuclub.es" className={claseCampo} />
@@ -251,7 +273,8 @@ function EditarLugar({ catalogos }) {
                 </form>
             </Seccion>
 
-            <Logo lugar={lugar} alCambiar={tomarRespuesta} />
+            {/* Solo cambia el lugar: el formulario puede tener texto sin guardar. */}
+            <Logo lugar={lugar} alCambiar={setLugar} />
 
             <Ofertas lugarId={lugar.id} ofertas={ofertas} recargar={cargarOfertas} catalogos={catalogos} />
         </main>
@@ -304,11 +327,15 @@ function Logo({ lugar, alCambiar }) {
                     onError={(e) => { e.target.onerror = null; e.target.src = appLogo; }}
                 />
                 <div className="flex flex-col gap-2 min-w-0">
+                    {lugar.tiene_logo && !lugar.logo && (
+                        <p className="text-sm text-gray-700">Tu ficha ya tiene un logo, puesto por el equipo de Deporteca. Si subes otro, lo sustituye.</p>
+                    )}
                     <input
+                        id="logo"
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif"
                         onChange={(e) => setArchivo(e.target.files[0] || null)}
-                        className="text-sm max-w-full py-2"
+                        className="text-sm max-w-full p-2 rounded-lg focus:outline focus:outline-2 focus:outline-blue-700"
                         aria-label="Elegir imagen del logo"
                     />
                     <span className="text-sm text-gray-500">Imagen PNG, JPG, WebP o GIF de hasta 2 MB. Mejor cuadrada.</span>
@@ -327,10 +354,10 @@ function Logo({ lugar, alCambiar }) {
     );
 }
 
-function Selector({ etiqueta, name, valor, opciones, onChange, requerido = false, textoVacio = 'Cualquiera' }) {
+function Selector({ id, etiqueta, name, valor, opciones, onChange, requerido = false, textoVacio = 'Cualquiera' }) {
     return (
         <Campo etiqueta={etiqueta} requerido={requerido}>
-            <select name={name} value={valor} onChange={onChange} required={requerido} className={claseCampo}>
+            <select id={id} name={name} value={valor} onChange={onChange} required={requerido} className={claseCampo}>
                 <option value="">{requerido ? 'Elige…' : textoVacio}</option>
                 {opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
             </select>
@@ -420,7 +447,7 @@ function Ofertas({ lugarId, ofertas, recargar, catalogos }) {
                 <h3 className="font-semibold text-blue-900">Añadir una oferta</h3>
                 <NotaObligatorios />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Selector etiqueta="Deporte" name="deporte" valor={nueva.deporte} opciones={catalogos.deportes} onChange={cambiar} requerido />
+                    <Selector id="oferta" etiqueta="Deporte" name="deporte" valor={nueva.deporte} opciones={catalogos.deportes} onChange={cambiar} requerido />
                     <Selector etiqueta="Tipo de servicio" name="tipo_servicio" valor={nueva.tipo_servicio} opciones={catalogos.tiposServicio} onChange={cambiar} />
                     <Selector etiqueta="Edad" name="categoria_edad" valor={nueva.categoria_edad} opciones={catalogos.edadOptions} onChange={cambiar} />
                     <Selector etiqueta="Sexo" name="sexo_permitido" valor={nueva.sexo_permitido} opciones={catalogos.sexoOptions} onChange={cambiar} />
