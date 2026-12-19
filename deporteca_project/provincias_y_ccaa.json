@@ -348,5 +348,10 @@
     "model": "lugares.provincia",
     "pk": 51,
     "fields": { "nombre": "Melilla", "comunidad_autonoma": 19 }
+  },
+  {
+    "model": "lugares.provincia",
+    "pk": 52,
+    "fields": { "nombre": "Asturias", "comunidad_autonoma": 3 }
   }
 ]

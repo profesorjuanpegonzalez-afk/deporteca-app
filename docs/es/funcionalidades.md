@@ -103,7 +103,7 @@ El [manual de administración](manual-administracion.md) explica cada tarea paso
 - [Marcar y renovar cuotas](manual-administracion.md#marcar-y-renovar-cuotas), con la fecha en la que terminan.
 - Revisar los lugares que tienen el mismo nombre o CIF que otro.
 - Crear lugares a mano, cambiar cualquier dato y elegir quién los gestiona.
-- Añadir **eventos** a un lugar, con sus fechas y su precio.
+- Añadir **eventos** a un lugar, con sus fechas y su precio. Cuando terminan, dejan de salir en la web.
 - Escribir artículos, publicarlos o dejarlos en borrador.
 - Leer los mensajes de contacto. Se contestan desde el correo, no desde aquí.
 - Cambiar las listas de deportes, edades, provincias, servicios y demás.
@@ -151,7 +151,7 @@ La lista completa de datos que se guardan está en [Traspaso](traspaso.md#datos-
 - **Valoraciones u opiniones** de los lugares.
 - **Cuentas para visitantes**, favoritos o búsquedas guardadas. Tampoco se puede compartir una búsqueda con un enlace.
 - **Reclamar un lugar que ya existe** desde la web. Hay que escribir desde Contacto y el personal cambia el gestor.
-- **Eventos creados por los gestores.** Solo los añade el personal. Los que ya han pasado siguen saliendo hasta que se borran.
+- **Eventos creados por los gestores.** Solo los añade el personal.
 - **Horarios en su propia casilla.** Se escriben en la descripción.
 - **Avisar por correo de que termina la cuota**, o de que un lugar se ha rechazado.
 - **Textos legales:** faltan el aviso legal, la privacidad y las cookies.

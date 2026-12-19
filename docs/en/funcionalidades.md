@@ -104,7 +104,7 @@ The [staff manual](manual-administracion.md) explains each task step by step, wi
 - [Mark and renew fees](manual-administracion.md#marking-and-renewing-fees), with the date they end.
 - Review venues with the same name or CIF as another one.
 - Create venues by hand, change any detail and choose who manages them.
-- Add **events** to a venue, with their dates and price.
+- Add **events** to a venue, with their dates and price. Once they are over, they disappear from the site.
 - Write articles, publish them or leave them as drafts.
 - Read contact messages. They are answered by email, not from here.
 - Change the lists of sports, ages, provinces, services and so on.
@@ -150,7 +150,7 @@ The full list of stored data is in [Handover](traspaso.md#information-for-the-le
 - **Ratings or reviews** of venues.
 - **Visitor accounts**, favourites or saved searches. A search can't be shared with a link either.
 - **Claiming a venue that already exists** from the site. The person writes from the contact page and staff change the manager.
-- **Events created by managers.** Only staff add them. Past events stay on the page until they are deleted.
+- **Events created by managers.** Only staff add them.
 - **A separate field for opening hours.** They go in the description.
 - **Emailing managers when the fee is ending**, or when a venue is rejected.
 - **Legal texts:** the legal notice, privacy and cookies pages are missing.

@@ -43,7 +43,7 @@ Returns **publishable** venues only (the rule depends on `DEPORTECA_MOSTRAR_NO_V
 | `deporte_id`, `sexo_id`, `categoria_edad_id`, `tipo_competicion_id`, `tipo_servicio_oferta_id` | id | Sports-offer filters. When combined, **one and the same offer** must match them all ("football" + "female" = a women's football offer, not a venue with men's football and women's basketball). Paused offers don't count |
 | `accesible` | `true` | Accessible venues only |
 | `servicio_id` | id | Only venues with that facility service (`/api/servicios/`: changing rooms, parking…) |
-| `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters |
+| `tipo_evento_id`, `con_eventos`, `sin_eventos` | id / `true` | Event filters. Events that are over don't count |
 | `latitud`, `longitud` | number | Starting point: sorts by distance (verified venues still come first; venues without coordinates last) and fills `distance_from_query_point` (km) on each venue |
 | `radio_km` | number | With `latitud` and `longitud`: only venues inside the radius. Ignored without a starting point, or if 0 or negative |
 | `page`, `page_size` | number | Pagination (`page_size` max. 100, default 20) |
@@ -108,7 +108,7 @@ Returns nothing about who searches or visits. Venues that aren't publishable nev
 | `/api/comunidades-autonomas/` | Autonomous communities |
 | `/api/provincias/` | Provinces |
 | `/api/tipos-evento/` | Event types |
-| `/api/eventos/` | Events |
+| `/api/eventos/` | Events that aren't over (staff see them all) |
 | `/api/servicios/` | Services. Public read; write is Admin only |
 
 ## Articles (read-only)

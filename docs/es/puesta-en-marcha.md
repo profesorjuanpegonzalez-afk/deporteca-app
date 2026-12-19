@@ -99,7 +99,7 @@ python manage.py createsuperuser      # usuario para /admin/
 Para la ubicación y los datos, elige una de estas dos opciones:
 
 ```bash
-# A) Solo las comunidades autónomas y provincias reales (70 registros), sin lugares
+# A) Solo las comunidades autónomas y provincias reales (71 registros), sin lugares
 python manage.py loaddata provincias_y_ccaa.json
 
 # B) Demo: lo de A (si la tabla está vacía), los catálogos y 14 lugares ficticios ya publicables

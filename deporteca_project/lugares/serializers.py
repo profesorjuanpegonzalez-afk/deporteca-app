@@ -217,7 +217,7 @@ class LugarSerializer(serializers.ModelSerializer):
     def get_eventos(self, obj):
         if not obj.puede_publicar_contenido:
             return []
-        queryset = obj.eventos.all()
+        queryset = obj.eventos.vigentes()
         return EventoSerializer(queryset, many=True, context=self.context).data
 
     def get_distance_from_query_point(self, obj):

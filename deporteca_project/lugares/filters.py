@@ -1,7 +1,7 @@
 import logging
 
 import django_filters
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from geopy.distance import geodesic
 from geopy.point import Point
 
@@ -94,9 +94,8 @@ class LugarFilter(django_filters.FilterSet):
 
     # --- NUEVO FILTRO PARA TIPO DE EVENTO ---
     tipo_evento_id = django_filters.NumberFilter(
-        field_name='eventos__tipo_evento__id',
-        distinct=True,
-        help_text="Filtra lugares por el ID del tipo de evento asociado. Ej: /api/lugares/?tipo_evento_id=1"
+        method='filter_by_tipo_evento',
+        help_text="Filtra lugares por el ID del tipo de evento asociado (sin contar los terminados). Ej: /api/lugares/?tipo_evento_id=1"
     )
     # --- FIN NUEVO FILTRO ---
 
@@ -113,6 +112,10 @@ class LugarFilter(django_filters.FilterSet):
     def filtrar_por_oferta(self, queryset, name, value):
         """Lugares con una oferta activa que cumple el filtro; las pausadas no se ven en la ficha."""
         return queryset.filter(**{name: value, 'ofertas_deportivas__activa': True}).distinct()
+
+    def filter_by_tipo_evento(self, queryset, name, value):
+        vigentes = Evento.objects.vigentes().filter(lugar=OuterRef('pk'), tipo_evento_id=value)
+        return queryset.filter(Exists(vigentes))
 
     def filter_by_radius(self, queryset, name, value):
         user_lat = self.data.get('latitud')

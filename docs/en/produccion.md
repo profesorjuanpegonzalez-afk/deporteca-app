@@ -35,6 +35,17 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 !!! warning "The site is built with its configuration"
     `VITE_*` variables end up inside the JavaScript at build time. If you change `.env.demo`, run `up -d --build` again. A `.env.demo` from before the move to Vite (#80) still works: `REACT_APP_MAP_TILE_URL` and `REACT_APP_MAP_TILE_ATTRIBUTION` are used when the new `VITE_…` ones are missing or empty.
 
+### With real venues, without the demo
+
+`seed_demo_lugares` creates 14 made-up venues. For a site with real venues, run these two commands instead, **once only**, on a newly created database:
+
+```bash
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py loaddata provincias_y_ccaa.json
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py seed_catalogos
+```
+
+The first loads the autonomous communities and provinces; the second, the sports, ages and other lists. **Without provinces nobody can register a venue**, because the sign-up requires one. Facility services and event types start empty: add them in the admin, under *Catálogos*.
+
 ### Database
 
 PostgreSQL 13 or later (`compose.demo.yaml` uses 15). Accent-insensitive search (#155) needs the `unaccent` extension, which ships with PostgreSQL. The migration creates it by itself when the API starts: it's a "trusted" extension, so it's enough for the app's user to own the database (or have the `CREATE` privilege on it); no superuser is needed. If the hosting offers managed PostgreSQL, check that it allows `unaccent`.

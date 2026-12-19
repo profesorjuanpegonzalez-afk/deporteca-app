@@ -77,6 +77,8 @@ What a venue offers: **a combination of sport × sex × age category × competit
 
 A venue's events (tournaments, open days, etc.): `titulo`, `tipo_evento`, `descripcion` (max. 140 characters), `fecha_inicio`, `fecha_fin`, `precio`, `es_gratuito`, `link_noticia`.
 
+The public only sees those that aren't over (`Evento.objects.vigentes()`). Without a `fecha_fin`, an event lasts until the end of the day of `fecha_inicio`; with no dates at all, it always shows. Nothing is deleted: the admin still lists them all.
+
 ## Requests and suggestions
 
 | Model | What it is | How it's created |

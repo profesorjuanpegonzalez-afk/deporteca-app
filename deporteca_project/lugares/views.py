@@ -264,12 +264,14 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
                 ofertas_deportivas__activa=True,
                 **{f'ofertas_deportivas__{campo}': valor for campo, valor in filtros_oferta.items()},
             )
+        # Los eventos terminados no cuentan: tampoco salen en la ficha.
+        eventos = Evento.objects.vigentes().filter(lugar=OuterRef('pk'))
         if tipo_evento_id:
-            qs = qs.filter(eventos__tipo_evento_id=tipo_evento_id)
+            qs = qs.filter(Exists(eventos.filter(tipo_evento_id=tipo_evento_id)))
         if con_eventos:
-            qs = qs.filter(eventos__isnull=False)
+            qs = qs.filter(Exists(eventos))
         if sin_eventos and not con_eventos:
-            qs = qs.filter(eventos__isnull=True)
+            qs = qs.filter(~Exists(eventos))
 
         # Los verificados primero (#39); dentro de cada grupo, relevancia del texto y nombre.
         qs = qs.con_verificado().distinct()
@@ -538,11 +540,11 @@ class EventoViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
 
     def get_queryset(self):
-        # El público solo ve eventos de lugares publicables; el personal los ve todos (#72).
+        # El público solo ve eventos sin terminar de lugares publicables; el personal los ve todos (#72).
         qs = super().get_queryset()
         if self.request.user and self.request.user.is_staff:
             return qs
-        return qs.filter(lugar__in=Lugar.objects.publicables())
+        return qs.vigentes().filter(lugar__in=Lugar.objects.publicables())
 
 class ServicioViewSet(viewsets.ModelViewSet):
     """
