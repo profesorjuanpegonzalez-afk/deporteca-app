@@ -20,6 +20,7 @@ El plan, con sus fases y fechas, está en los [milestones de GitHub](https://git
 
 ## Por dónde empezar
 
+- **Quiero ver todo lo que hace la web** → [Qué puede hacer Deporteca](funcionalidades.md)
 - **Quiero aprobar lugares, marcar cuotas o publicar artículos** → [Manual de administración](manual-administracion.md)
 - **Quiero saber qué queda por decidir y por hacer** → [Traspaso](traspaso.md)
 - **Quiero arrancar el proyecto en mi máquina** → [Puesta en marcha](puesta-en-marcha.md)

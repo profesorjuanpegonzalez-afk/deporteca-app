@@ -9,6 +9,7 @@ site_dir = "site/en"
 
 nav = [
   {"Home" = "index.md"},
+  {"What it can do" = "funcionalidades.md"},
   {"Staff manual" = "manual-administracion.md"},
   {"Architecture" = "arquitectura.md"},
   {"Data model" = "modelo-de-datos.md"},
