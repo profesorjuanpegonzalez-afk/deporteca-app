@@ -35,13 +35,15 @@ class LugarAdminForm(forms.ModelForm):
     class Meta:
         model = Lugar
         fields = '__all__'
-        labels = {'cif': 'CIF / NIF'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # No es obligatorio para guardar, pero sin él el lugar no se publica.
-        if 'cif' in self.fields and not settings.DEPORTECA_MOSTRAR_NO_VERIFICADOS:
-            self.fields['cif'].help_text = 'Necesario para que el lugar salga en la web.'
+        # No son obligatorios para guardar, pero sin ellos el lugar no se publica.
+        if not settings.DEPORTECA_MOSTRAR_NO_VERIFICADOS:
+            if 'cif' in self.fields:
+                self.fields['cif'].help_text = 'Necesario para que el lugar salga en la web.'
+            if 'suscripcion_activa' in self.fields:
+                self.fields['suscripcion_activa'].help_text += ' Sin ella, el lugar no sale en la web.'
 
     def clean(self):
         cleaned_data = super().clean()
@@ -50,7 +52,7 @@ class LugarAdminForm(forms.ModelForm):
 
         if logo and logo_url:
             raise forms.ValidationError(
-                "Por favor, elige solo una opción para el logo: subir un archivo o proporcionar una URL, no ambas."
+                "Elige solo una opción para el logo: sube un archivo o pon la dirección de una imagen, no las dos cosas."
             )
         return cleaned_data
 
@@ -68,7 +70,7 @@ class LugarAdmin(admin.ModelAdmin):
     form = LugarAdminForm
     list_display = (
         'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'verificado',
-        'visible', 'que_falta', 'requiere_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
+        'visible', 'que_falta', 'falta_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
         'web_link', 'instagram_link_display', 'x_link_display', 
         'display_logo_source'
     )
@@ -89,27 +91,33 @@ class LugarAdmin(admin.ModelAdmin):
     search_fields = sin_tildes('nombre', 'descripcion', 'direccion')
     inlines = [OfertaDeportivaInline, EventoInline] # --- AÑADIR EventoInline AQUÍ ---
     # La documentación pendiente la calcula Lugar.save(); el personal la resuelve con «Documentación revisada».
-    readonly_fields = ('que_falta', 'requiere_documentacion', 'motivo_documentacion', 'aviso_publicacion_enviado')
+    readonly_fields = ('que_falta', 'falta_documentacion', 'motivo_documentacion', 'aviso_publicacion_enviado')
     autocomplete_fields = ('gestor',)
     
     fieldsets = (
-        (None, {
-            'fields': ('nombre', 'tipo', 'accesible', 'que_falta', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'requiere_documentacion', 'motivo_documentacion', 'documentacion_revisada', 'descripcion', 'direccion', 'latitud', 'longitud')
+        ('Datos básicos', {
+            'fields': ('nombre', 'tipo', 'cif', 'descripcion', 'accesible'),
+        }),
+        ('Aprobación y cuota', {
+            'fields': ('que_falta', 'estado_aprobacion', 'suscripcion_activa', 'suscripcion_hasta'),
+        }),
+        ('Documentación', {
+            'fields': ('falta_documentacion', 'motivo_documentacion', 'documentacion_revisada'),
+            'description': 'Solo hace falta cuando dos lugares tienen el mismo nombre o CIF. Se comprueba solo al '
+                           'guardar y, mientras falte, este lugar no sale en la web.',
+        }),
+        ('Ubicación', {
+            'fields': ('direccion', 'provincia', 'comunidad_autonoma', 'latitud', 'longitud'),
         }),
         ('Gestor', {
             'fields': ('gestor', 'aviso_publicacion_enviado'),
-            'description': 'Cuenta que puede editar la ficha y las ofertas desde «Mi espacio».',
         }),
-        ('Ubicación', {
-            'fields': ('comunidad_autonoma', 'provincia'),
-            'classes': ('collapse',) 
-        }),
-        ('Información de Contacto', {
-            'fields': ('email', 'telefono', 'web', 'instagram_link', 'x_link')
+        ('Contacto', {
+            'fields': ('telefono', 'email', 'web', 'instagram_link', 'x_link'),
         }),
         ('Logo', {
-            'fields': ('logo', 'logo_url'), 
-            'description': 'Puedes subir un archivo de logo O proporcionar una URL externa, pero no ambas.'
+            'fields': ('logo', 'logo_url'),
+            'description': 'Sube un archivo o pon la dirección de una imagen, solo una de las dos cosas.',
         }),
     )
 
@@ -127,19 +135,24 @@ class LugarAdmin(admin.ModelAdmin):
 
     def display_logo_source(self, obj):
         if obj.logo:
-            return "Archivo Subido"
+            return "Archivo subido"
         elif obj.logo_url:
-            return "URL Externa"
-        return "No hay logo"
-    display_logo_source.short_description = "Origen del Logo"
+            return "Imagen de otra web"
+        return "Sin logo"
+    display_logo_source.short_description = "Logo"
 
     @admin.display(boolean=True, description="Verificado (cuota al día)")
     def verificado(self, obj):
         return obj.verificado
 
-    @admin.display(boolean=True, description="Visible")
+    @admin.display(boolean=True, description="Sale en la web")
     def visible(self, obj):
         return obj.puede_publicar_contenido
+
+    # Con palabras: el icono de Django pondría una cruz roja cuando todo está bien.
+    @admin.display(description="Falta revisar documentación", ordering='requiere_documentacion')
+    def falta_documentacion(self, obj):
+        return "Sí" if obj.requiere_documentacion else "No"
 
     @admin.display(description="Qué falta para salir en el mapa")
     def que_falta(self, obj):
@@ -166,11 +179,11 @@ class DeporteAdminForm(forms.ModelForm):
 
         if not icon_image and not icon_url:
             raise forms.ValidationError(
-                "Debes proporcionar un Icono (subir archivo) o una URL de Icono para el deporte."
+                "Falta el icono del deporte: sube un archivo o pon la dirección de una imagen."
             )
         if icon_image and icon_url:
             raise forms.ValidationError(
-                "Por favor, elige solo una opción para el icono del deporte: subir un archivo o proporcionar una URL, no ambas."
+                "Elige solo una opción para el icono: sube un archivo o pon la dirección de una imagen, no las dos cosas."
             )
         return cleaned_data
 
@@ -183,11 +196,11 @@ class DeporteAdmin(admin.ModelAdmin):
 
     def display_icon_source(self, obj):
         if obj.icon_image:
-            return "Archivo Subido"
+            return "Archivo subido"
         elif obj.icon_url:
-            return "URL Externa"
-        return "No hay icono"
-    display_icon_source.short_description = "Origen del Icono"
+            return "Imagen de otra web"
+        return "Sin icono"
+    display_icon_source.short_description = "Icono"
 
 
 # Registra los demás modelos con sus administradores usando @admin.register() (sin cambios)
@@ -295,9 +308,33 @@ class DobleFactorAdmin(admin.ModelAdmin):
 
     Borrar las filas de una persona le restablece el 2FA: lo activará de nuevo al entrar.
     """
-    list_display = ('user', 'type', 'created_at', 'last_used_at')
+    list_display = ('cuenta', 'tipo', 'creado', 'ultimo_uso')
     list_filter = ('type',)
-    exclude = ('data',)
+    fields = readonly_fields = list_display  # sin `data`, que guarda los secretos
+
+    @admin.display(description="Cuenta", ordering='user')
+    def cuenta(self, obj):
+        return obj.user
+
+    @admin.display(description="Tipo", ordering='type')
+    def tipo(self, obj):
+        return {
+            Authenticator.Type.TOTP: "App del móvil",
+            Authenticator.Type.RECOVERY_CODES: "Códigos de respaldo",
+        }.get(obj.type, obj.get_type_display())
+
+    @admin.display(description="Activado", ordering='created_at')
+    def creado(self, obj):
+        return obj.created_at
+
+    @admin.display(description="Último uso", ordering='last_used_at', empty_value="Nunca")
+    def ultimo_uso(self, obj):
+        return obj.last_used_at
+
+    # El modelo es de allauth y su nombre está en inglés: aquí se cambia el título de la página.
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(
+            request, {'title': "Doble factor de cada cuenta", **(extra_context or {})})
 
     def has_add_permission(self, request):
         return False
@@ -384,10 +421,11 @@ class ContactoAdmin(admin.ModelAdmin):
                 'cif',
                 'telefono',
                 'presentacion',
+                'subject',
                 'message',
             )
         }),
-        ('Datos de ubicacion y tipo', {
+        ('Tipo y ubicación', {
             'fields': (
                 'tipo_lugar',
                 'comunidad_autonoma',
@@ -397,8 +435,8 @@ class ContactoAdmin(admin.ModelAdmin):
                 'longitud',
             )
         }),
-        ('Links', {
-            'fields': ('web', 'instagram_link', 'x_link', 'subject')
+        ('Web y redes', {
+            'fields': ('web', 'instagram_link', 'x_link')
         }),
     )
 
@@ -407,9 +445,9 @@ class ContactoAdmin(admin.ModelAdmin):
             return '-'
         return obj.presentacion[:80] + ('...' if len(obj.presentacion) > 80 else '')
 
-    presentacion_resumen.short_description = 'Presentacion'
+    presentacion_resumen.short_description = 'Presentación'
 
-    @admin.action(description='Crear lugar pendiente desde solicitudes seleccionadas')
+    @admin.action(description='Crear un lugar pendiente con cada solicitud seleccionada')
     def crear_lugar_pendiente(self, request, queryset):
         creados = 0
         omitidos = 0
@@ -456,7 +494,7 @@ class ContactoAdmin(admin.ModelAdmin):
         if mensajes:
             self.message_user(request, f"{mensajes} omitido(s): son mensajes de contacto, no solicitudes de alta.", level=messages.WARNING)
 
-    @admin.action(description='Activar lugares vinculados de las solicitudes seleccionadas')
+    @admin.action(description='Aprobar el lugar de cada solicitud seleccionada')
     def activar_lugar_vinculado(self, request, queryset):
         activados = 0
         sin_lugar = 0
@@ -478,11 +516,11 @@ class ContactoAdmin(admin.ModelAdmin):
 
         visibles = activados - len(ocultos)
         if visibles:
-            self.message_user(request, f"{visibles} lugar(es) activados y visibles en el mapa.", level=messages.SUCCESS)
+            self.message_user(request, f"{visibles} lugar(es) aprobado(s): ya salen en el mapa.", level=messages.SUCCESS)
         for lugar in ocultos:
-            avisar_no_visible(self, request, lugar, prefijo="activado")
+            avisar_no_visible(self, request, lugar, prefijo="aprobado")
         if sin_lugar:
-            self.message_user(request, f"{sin_lugar} solicitud(es) no tienen lugar vinculado todavia.", level=messages.WARNING)
+            self.message_user(request, f"{sin_lugar} solicitud(es) todavía no tienen un lugar creado.", level=messages.WARNING)
 
 
 @admin.register(Sugerencia)
@@ -554,3 +592,65 @@ def _each_context_with_pending_counter(request):
 
 
 admin.site.each_context = _each_context_with_pending_counter
+
+
+# --- Nombre del panel y orden del menú: primero el trabajo de cada día ---
+admin.site.site_header = "Administración de Deporteca"
+admin.site.site_title = "Deporteca"
+admin.site.index_title = "Inicio"
+
+# Modelos de otras apps cuyo nombre está en inglés o no se entiende en el menú.
+NOMBRES_EN_EL_MENU = {
+    'auth.Group': "Grupos de permisos",
+    'account.EmailAddress': "Correos de las cuentas",
+    'mfa.Authenticator': "Doble factor (2FA)",
+}
+GRUPOS_DEL_MENU = [
+    ("Día a día", [
+        'lugares.ContactoPendiente', 'lugares.Lugar', 'lugares.Contacto', 'lugares.Sugerencia',
+        # Los mismos lugares, separados por tipo.
+        'lugares.LugarClubAsociacion', 'lugares.LugarGimnasio', 'lugares.LugarPiscina',
+        'lugares.LugarCentroDeportivo', 'lugares.LugarOtro',
+    ]),
+    ("Contenido de la web", ['lugares.Articulo', 'lugares.Evento']),
+    ("Cuentas y acceso", ['auth.User', 'account.EmailAddress', 'mfa.Authenticator', 'auth.Group']),
+    ("Catálogos", [
+        'lugares.Deporte', 'lugares.Sexo', 'lugares.CategoriaEdad', 'lugares.TipoCompeticion',
+        'lugares.TipoServicioOferta', 'lugares.Servicio', 'lugares.TipoEvento',
+        'lugares.ComunidadAutonoma', 'lugares.Provincia',
+    ]),
+    ("Registros", ['lugares.InteraccionLugar', 'lugares.SearchLog']),
+]
+
+_original_get_app_list = admin.site.get_app_list
+
+
+def _menu_por_grupos(request, app_label=None):
+    """El menú y la portada, agrupados por tarea. Parte de la lista de Django, que ya respeta los permisos.
+
+    Un modelo que no esté en GRUPOS_DEL_MENU sigue saliendo, al final y con el nombre de su app.
+    """
+    apps = _original_get_app_list(request, app_label)
+    if app_label:
+        return apps  # página de una sola app (/admin/lugares/)
+
+    modelos = {modelo['model']._meta.label: modelo for app in apps for modelo in app['models']}
+    for etiqueta, nombre in NOMBRES_EN_EL_MENU.items():
+        if etiqueta in modelos:
+            modelos[etiqueta]['name'] = nombre
+
+    grupos = []
+    for numero, (nombre, etiquetas) in enumerate(GRUPOS_DEL_MENU, start=1):
+        del_grupo = [modelos.pop(etiqueta) for etiqueta in etiquetas if etiqueta in modelos]
+        if del_grupo:
+            # Sin app_url: un grupo no tiene página propia (ver templates/admin/app_list.html).
+            grupos.append({'name': nombre, 'app_label': f'grupo-{numero}', 'app_url': '',
+                           'has_module_perms': True, 'models': del_grupo})
+    for app in apps:
+        resto = [modelo for modelo in app['models'] if modelo['model']._meta.label in modelos]
+        if resto:
+            grupos.append({**app, 'models': resto})
+    return grupos
+
+
+admin.site.get_app_list = _menu_por_grupos

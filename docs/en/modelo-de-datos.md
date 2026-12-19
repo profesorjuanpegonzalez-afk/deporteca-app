@@ -60,6 +60,8 @@ A venue is a sports organisation that appears in the search.
 
 The Django admin has *proxy models* per type (`LugarGimnasio`, `LugarPiscina`, `LugarClubAsociacion`, `LugarCentroDeportivo`, `LugarOtro`). They are the same table filtered by `tipo`.
 
+The admin menu doesn't follow the order of the models: it goes by task («Día a día» (day to day), «Contenido de la web» (site content), «Cuentas y acceso» (accounts and access), «Catálogos» and «Registros» (logs)). The groups are in `GRUPOS_DEL_MENU` (`lugares/admin.py`); a new model must be added there, otherwise it shows up at the end. The names and help texts staff see are the models' `verbose_name` and `help_text`: changing them creates a migration that doesn't touch the data.
+
 ## `OfertaDeportiva` (sports offer)
 
 What a venue offers: **a combination of sport × sex × age category × competition type × service type**. For example: *Basketball · Female · Under-14 · Federated · School*. The combination is unique per venue.
@@ -100,7 +102,7 @@ Sport, health and training news (#26). One model for both kinds:
 
 The list goes from newest to oldest (`fecha`, then `creado`).
 
-**In the admin** (*Lugares → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status and date and searched by title, summary or content.
+**In the admin** (*Contenido de la web → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status and date and searched by title, summary or content.
 
 **On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, date, title and summary. An own article is read on its own page, `/articulos/{slug}` (#30): image, date, title, summary and content, with a «Compartir» (share) button. The content is plain text: a blank line starts a new paragraph. The admin's «Ver en el sitio» (view on site) button opens that page (or the other website, for an external article); a draft shows «Artículo no encontrado» there until it's published.
 
@@ -117,7 +119,7 @@ Every search in `busqueda-avanzada` (#60) stores one row with the chosen filters
 - **No personal data**: nothing about who searched is stored (no user, no IP, no browser).
 - An id missing from the catalogue or an unknown `tipo_lugar` is stored empty.
 - Aggregated queries on the model: `SearchLog.objects.filtrar(provincia=…, genero=…, desde=…, hasta=…)` and `.agrupar('provincia', 'deporte', …)` (also `'dia'`), by any combination of filters. Used by `GET /api/lugares/estadisticas-busqueda/` (staff only, see [API](api.md#estadisticas-busqueda)) and by the public ranking `GET /api/ranking/` (#55, see [API](api.md#ranking-apiranking)).
-- In the admin (*Registros de Busqueda*) they can be viewed and deleted, but not created or edited.
+- In the admin (*Búsquedas en la web*) they can be viewed and deleted, but not created or edited.
 
 ## Analytics: `InteraccionLugar` (visits and clicks)
 

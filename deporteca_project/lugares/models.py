@@ -12,8 +12,8 @@ from .geocodificacion import crear_geocodificador
 TIPO_LUGAR_CHOICES = [
     ('gimnasio', 'Gimnasio'),
     ('piscina', 'Piscina'),
-    ('centro', 'Centro Deportivo'),
-    ('club_asociacion', 'Club/Asociacion'),
+    ('centro', 'Centro deportivo'),
+    ('club_asociacion', 'Club / asociación'),
     ('otro', 'Otro'),
 ]
 
@@ -21,13 +21,14 @@ class ComunidadAutonoma(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     def __str__(self): return self.nombre
     class Meta:
-        verbose_name = "Comunidad Autónoma"
-        verbose_name_plural = "Comunidades Autónomas"
+        verbose_name = "Comunidad autónoma"
+        verbose_name_plural = "Comunidades autónomas"
         ordering = ['nombre']
 
 class Provincia(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
-    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.CASCADE, related_name='provincias')
+    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.CASCADE, related_name='provincias',
+                                           verbose_name="Comunidad autónoma")
     def __str__(self): return self.nombre
     class Meta:
         verbose_name = "Provincia"
@@ -42,14 +43,14 @@ class Deporte(models.Model):
         blank=True,
         null=True,
         verbose_name="Icono (archivo)",
-        help_text="Sube un archivo de imagen para el icono del deporte."
+        help_text="Imagen que acompaña al deporte. Sube un archivo o pon una dirección, solo una de las dos."
     )
     icon_url = models.URLField(
         max_length=200,
         blank=True,
         null=True,
-        verbose_name="Icono (URL externa)",
-        help_text="Opcional: URL de una imagen externa para el icono del deporte."
+        verbose_name="Icono (dirección de una imagen en otra web)",
+        help_text="Empieza por https://"
     )
     def __str__(self): return self.nombre
     class Meta:
@@ -58,19 +59,19 @@ class Deporte(models.Model):
         ordering = ['nombre']
 
 class Sexo(models.Model):
-    opcion = models.CharField(max_length=50, unique=True)
+    opcion = models.CharField(max_length=50, unique=True, verbose_name="Opción")
     def __str__(self): return self.opcion
     class Meta:
-        verbose_name = "Sexo permitido"
-        verbose_name_plural = "Sexos permitidos"
+        verbose_name = "Sexo"
+        verbose_name_plural = "Sexos"
         ordering = ['opcion']
 
 class CategoriaEdad(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     def __str__(self): return self.nombre
     class Meta:
-        verbose_name = "Categoría de Edad"
-        verbose_name_plural = "Categorías de Edad"
+        verbose_name = "Categoría de edad"
+        verbose_name_plural = "Categorías de edad"
         ordering = ['nombre']
 
 class TipoCompeticion(models.Model):
@@ -80,8 +81,8 @@ class TipoCompeticion(models.Model):
         return self.nombre
 
     class Meta:
-        verbose_name = "Tipo de Competición"
-        verbose_name_plural = "Tipos de Competición"
+        verbose_name = "Tipo de competición"
+        verbose_name_plural = "Tipos de competición"
         ordering = ['nombre']
 
 class TipoServicioOferta(models.Model):
@@ -91,23 +92,27 @@ class TipoServicioOferta(models.Model):
         return self.nombre
 
     class Meta:
-        verbose_name = "Tipo de Servicio Deportivo"
-        verbose_name_plural = "Tipos de Servicio Deportivo"
+        verbose_name = "Tipo de servicio deportivo"
+        verbose_name_plural = "Tipos de servicio deportivo"
         ordering = ['nombre']
 
 class OfertaDeportiva(models.Model):
     lugar = models.ForeignKey('Lugar', on_delete=models.CASCADE, related_name='ofertas_deportivas')
     deporte = models.ForeignKey(Deporte, on_delete=models.CASCADE, related_name='ofertas_asociadas')
-    sexo_permitido = models.ForeignKey(Sexo, on_delete=models.PROTECT, related_name='ofertas_por_sexo', null=True, blank=True)
-    categoria_edad = models.ForeignKey(CategoriaEdad, on_delete=models.PROTECT, related_name='ofertas_por_categoria', null=True, blank=True)
-    tipo_competicion = models.ForeignKey(TipoCompeticion, on_delete=models.PROTECT, related_name='ofertas', null=True, blank=True)
-    tipo_servicio = models.ForeignKey(TipoServicioOferta, on_delete=models.PROTECT, related_name='ofertas', null=True, blank=True)
-    activa = models.BooleanField(default=True)
+    sexo_permitido = models.ForeignKey(Sexo, on_delete=models.PROTECT, related_name='ofertas_por_sexo', null=True, blank=True,
+                                       verbose_name="Sexo")
+    categoria_edad = models.ForeignKey(CategoriaEdad, on_delete=models.PROTECT, related_name='ofertas_por_categoria', null=True, blank=True,
+                                       verbose_name="Categoría de edad")
+    tipo_competicion = models.ForeignKey(TipoCompeticion, on_delete=models.PROTECT, related_name='ofertas', null=True, blank=True,
+                                         verbose_name="Tipo de competición")
+    tipo_servicio = models.ForeignKey(TipoServicioOferta, on_delete=models.PROTECT, related_name='ofertas', null=True, blank=True,
+                                      verbose_name="Tipo de servicio")
+    activa = models.BooleanField(default=True, help_text="Desmárcala para dejar de mostrar la oferta sin borrarla.")
 
     def __str__(self):
         sexo = self.sexo_permitido.opcion if self.sexo_permitido else "Sin sexo"
-        categoria = self.categoria_edad.nombre if self.categoria_edad else "Sin categoria"
-        competicion = self.tipo_competicion.nombre if self.tipo_competicion else "Sin competicion"
+        categoria = self.categoria_edad.nombre if self.categoria_edad else "Sin categoría"
+        competicion = self.tipo_competicion.nombre if self.tipo_competicion else "Sin competición"
         servicio = self.tipo_servicio.nombre if self.tipo_servicio else "Sin servicio"
         return f"{self.lugar.nombre} - {self.deporte.nombre} - {sexo} - {categoria} - {competicion} - {servicio}"
 
@@ -118,8 +123,8 @@ class OfertaDeportiva(models.Model):
         super().save(*args, **kwargs)
 
     class Meta:
-        verbose_name = "Oferta Deportiva"
-        verbose_name_plural = "Ofertas Deportivas"
+        verbose_name = "Oferta deportiva"
+        verbose_name_plural = "Ofertas deportivas"
         unique_together = (
             'lugar',
             'deporte',
@@ -136,22 +141,24 @@ class TipoEvento(models.Model):
         return self.nombre
 
     class Meta:
-        verbose_name = "Tipo de Evento"
-        verbose_name_plural = "Tipos de Evento"
+        verbose_name = "Tipo de evento"
+        verbose_name_plural = "Tipos de evento"
         ordering = ['nombre']
 
 class Evento(models.Model):
     lugar = models.ForeignKey('Lugar', on_delete=models.CASCADE, related_name='eventos')
-    tipo_evento = models.ForeignKey(TipoEvento, on_delete=models.SET_NULL, null=True, blank=True, related_name='eventos_por_tipo')
-    titulo = models.CharField(max_length=200)
-    link_noticia = models.URLField(max_length=200, blank=True, null=True, verbose_name="Enlace a la Noticia")
-    descripcion = models.TextField(max_length=140, blank=True, null=True, help_text="Máximo 140 caracteres.")
+    tipo_evento = models.ForeignKey(TipoEvento, on_delete=models.SET_NULL, null=True, blank=True, related_name='eventos_por_tipo',
+                                    verbose_name="Tipo de evento")
+    titulo = models.CharField(max_length=200, verbose_name="Título")
+    link_noticia = models.URLField(max_length=200, blank=True, null=True, verbose_name="Enlace a la noticia")
+    descripcion = models.TextField(max_length=140, blank=True, null=True, verbose_name="Descripción",
+                                   help_text="Máximo 140 caracteres.")
 
     # Campos de fecha y hora para los eventos
-    fecha_inicio = models.DateTimeField(blank=True, null=True)
-    fecha_fin = models.DateTimeField(blank=True, null=True)
-    precio = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    es_gratuito = models.BooleanField(default=True)
+    fecha_inicio = models.DateTimeField(blank=True, null=True, verbose_name="Empieza")
+    fecha_fin = models.DateTimeField(blank=True, null=True, verbose_name="Termina")
+    precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Precio (€)")
+    es_gratuito = models.BooleanField(default=True, verbose_name="Es gratuito")
 
     def __str__(self):
         return f"{self.titulo} ({self.lugar.nombre})"
@@ -171,11 +178,11 @@ class Servicio(models.Model):
     Representa un servicio que puede ofrecer un lugar deportivo (ej. 'Vestuarios', 'Parking').
     """
     nombre = models.CharField(max_length=100, unique=True)
-    descripcion = models.TextField(blank=True, null=True)
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
 
     class Meta:
-        verbose_name = "Servicio"
-        verbose_name_plural = "Servicios"
+        verbose_name = "Servicio de la instalación"
+        verbose_name_plural = "Servicios de la instalación"
         ordering = ['nombre']
 
     def __str__(self):
@@ -198,30 +205,35 @@ class Contacto(models.Model):
     ]
 
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='alta')
-    name = models.CharField(max_length=100)
-    email = models.EmailField()
-    entidad = models.CharField(max_length=200, blank=True, null=True)
-    cif = models.CharField(max_length=20, blank=True, null=True)
-    telefono = models.CharField(max_length=30, blank=True, null=True)
-    web = models.URLField(max_length=200, blank=True, null=True)
-    instagram_link = models.URLField(max_length=200, blank=True, null=True)
-    x_link = models.URLField(max_length=200, blank=True, null=True)
-    tipo_lugar = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, default='otro')
-    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.SET_NULL, null=True, blank=True)
+    name = models.CharField(max_length=100, verbose_name="Nombre de quien escribe")
+    email = models.EmailField(verbose_name="Correo")
+    entidad = models.CharField(max_length=200, blank=True, null=True, verbose_name="Nombre del lugar")
+    cif = models.CharField(max_length=20, blank=True, null=True, verbose_name="CIF / NIF")
+    telefono = models.CharField(max_length=30, blank=True, null=True, verbose_name="Teléfono")
+    web = models.URLField(max_length=200, blank=True, null=True, verbose_name="Página web")
+    instagram_link = models.URLField(max_length=200, blank=True, null=True, verbose_name="Instagram")
+    x_link = models.URLField(max_length=200, blank=True, null=True, verbose_name="X (Twitter)")
+    tipo_lugar = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, default='otro', verbose_name="Tipo de lugar")
+    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.SET_NULL, null=True, blank=True,
+                                           verbose_name="Comunidad autónoma")
     provincia = models.ForeignKey(Provincia, on_delete=models.SET_NULL, null=True, blank=True)
-    direccion = models.CharField(max_length=300, blank=True, null=True)
+    direccion = models.CharField(max_length=300, blank=True, null=True, verbose_name="Dirección")
     latitud = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
     longitud = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
-    presentacion = models.CharField(max_length=200, blank=True, null=True)
-    subject = models.CharField(max_length=200)
-    message = models.TextField()
-    estado_solicitud = models.CharField(max_length=20, choices=ESTADO_SOLICITUD_CHOICES, default='pending')
-    lugar_vinculado = models.ForeignKey('Lugar', on_delete=models.SET_NULL, null=True, blank=True, related_name='solicitudes_contacto')
-    created_at = models.DateTimeField(auto_now_add=True)
+    presentacion = models.CharField(max_length=200, blank=True, null=True, verbose_name="Presentación")
+    subject = models.CharField(max_length=200, verbose_name="Asunto")
+    message = models.TextField(verbose_name="Mensaje")
+    estado_solicitud = models.CharField(
+        max_length=20, choices=ESTADO_SOLICITUD_CHOICES, default='pending', verbose_name="Estado de la solicitud",
+        help_text="Solo cuenta en las solicitudes de alta. Cambia solo al aprobar o rechazar el lugar.",
+    )
+    lugar_vinculado = models.ForeignKey('Lugar', on_delete=models.SET_NULL, null=True, blank=True, related_name='solicitudes_contacto',
+                                        verbose_name="Lugar de esta solicitud")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Recibido")
 
     class Meta:
-        verbose_name = "Mensaje de Contacto"
-        verbose_name_plural = "Mensajes de Contacto"
+        verbose_name = "Mensaje o solicitud"
+        verbose_name_plural = "Mensajes y solicitudes"
         ordering = ['-created_at']
 
     def __str__(self):
@@ -231,14 +243,14 @@ class Sugerencia(models.Model):
     """
     Modelo para almacenar sugerencias de nuevos lugares deportivos.
     """
-    name = models.CharField(max_length=200)
-    address = models.CharField(max_length=300)
-    description = models.TextField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    name = models.CharField(max_length=200, verbose_name="Nombre del lugar")
+    address = models.CharField(max_length=300, verbose_name="Dirección")
+    description = models.TextField(blank=True, null=True, verbose_name="Descripción")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Recibida")
 
     class Meta:
-        verbose_name = "Sugerencia de Lugar"
-        verbose_name_plural = "Sugerencias de Lugares"
+        verbose_name = "Sugerencia de lugar"
+        verbose_name_plural = "Sugerencias de lugares"
         ordering = ['-created_at']
 
     def __str__(self):
@@ -281,7 +293,7 @@ class LugarQuerySet(models.QuerySet):
 
 class Lugar(models.Model):
     ESTADO_APROBACION_CHOICES = [
-        ('pending', 'Pendiente de revision'),
+        ('pending', 'Pendiente de revisión'),
         ('approved', 'Aprobado'),
         ('rejected', 'Rechazado'),
         ('inactive', 'Inactivo'),
@@ -289,27 +301,43 @@ class Lugar(models.Model):
 
     nombre = models.CharField(max_length=200)
     # Se mantiene nullable para no romper datos históricos; el flujo de alta lo exige obligatoriamente.
-    cif = models.CharField(max_length=20, blank=True, null=True, db_index=True)
-    estado_aprobacion = models.CharField(max_length=20, choices=ESTADO_APROBACION_CHOICES, default='pending')
-    suscripcion_activa = models.BooleanField(default=False)
+    cif = models.CharField(max_length=20, blank=True, null=True, db_index=True, verbose_name="CIF / NIF")
+    estado_aprobacion = models.CharField(
+        max_length=20, choices=ESTADO_APROBACION_CHOICES, default='pending', verbose_name="Aprobación",
+        help_text="Solo los lugares aprobados pueden salir en la web. Aprobar un lugar no marca su cuota: son dos "
+                  "pasos. «Inactivo» lo quita de la web sin borrarlo.",
+    )
+    suscripcion_activa = models.BooleanField(
+        default=False, verbose_name="Cuota pagada",
+        help_text="Márcala cuando llegue el pago. Con la cuota al día, el lugar sale como «Verificado» y enseña su "
+                  "teléfono, correo y web.",
+    )
     # Estos dos se calculan en save(); a mano solo se marca documentacion_revisada.
-    requiere_documentacion = models.BooleanField(default=False)
-    motivo_documentacion = models.CharField(max_length=255, blank=True, null=True)
+    requiere_documentacion = models.BooleanField(
+        default=False, verbose_name="Falta revisar documentación",
+        help_text="Se marca sola si otro lugar tiene el mismo nombre o CIF. Mientras siga así, este no sale en la web.",
+    )
+    motivo_documentacion = models.CharField(max_length=255, blank=True, null=True, verbose_name="Motivo")
     documentacion_revisada = models.BooleanField(
         default=False,
         verbose_name="Documentación revisada",
         help_text="Márcala cuando hayas visto los documentos de la entidad: aunque otra tenga el mismo nombre "
                   "o CIF, este lugar deja de estar bloqueado. Se desmarca sola si cambian el nombre o el CIF.",
     )
-    descripcion = models.TextField(blank=True, null=True)
-    direccion = models.CharField(max_length=255, blank=True, null=True)
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
+    direccion = models.CharField(
+        max_length=255, blank=True, null=True, verbose_name="Dirección",
+        help_text="Al guardar, si la latitud y la longitud están vacías, se buscan solas con esta dirección. "
+                  "Si cambias la dirección, bórralas para que se busquen de nuevo.",
+    )
 
     comunidad_autonoma = models.ForeignKey(
         ComunidadAutonoma,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='lugares_por_comunidad'
+        related_name='lugares_por_comunidad',
+        verbose_name="Comunidad autónoma",
     )
     provincia = models.ForeignKey(
         Provincia,
@@ -321,20 +349,21 @@ class Lugar(models.Model):
     latitud = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
     longitud = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
 
-    telefono = models.CharField(max_length=20, blank=True, null=True)
-    web = models.URLField(max_length=200, blank=True, null=True)
+    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono")
+    web = models.URLField(max_length=200, blank=True, null=True, verbose_name="Página web")
     instagram_link = models.URLField(max_length=200, blank=True, null=True, verbose_name="Enlace a Instagram")
     x_link = models.URLField(max_length=200, blank=True, null=True, verbose_name="Enlace a X (Twitter)")
 
-    email = models.EmailField(blank=True, null=True)
-    logo = models.ImageField(upload_to='images/logos/', blank=True, null=True)
-    logo_url = models.URLField(max_length=200, blank=True, null=True, verbose_name="URL del Logo (externa)")
+    email = models.EmailField(blank=True, null=True, verbose_name="Correo")
+    logo = models.ImageField(upload_to='images/logos/', blank=True, null=True, verbose_name="Logo (archivo)")
+    logo_url = models.URLField(max_length=200, blank=True, null=True,
+                               verbose_name="Logo (dirección de una imagen en otra web)")
 
     servicios = models.ManyToManyField(Servicio, related_name='lugares', blank=True)
 
     TIPO_CHOICES = TIPO_LUGAR_CHOICES
-    tipo = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, default='otro')
-    accesible = models.BooleanField(default=False)
+    tipo = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, default='otro', verbose_name="Tipo de lugar")
+    accesible = models.BooleanField(default=False, verbose_name="Instalaciones accesibles")
 
     # Cuenta que mantiene la ficha desde «Mi espacio» (#72). Un gestor puede tener varios lugares.
     gestor = models.ForeignKey(
@@ -343,7 +372,8 @@ class Lugar(models.Model):
         null=True,
         blank=True,
         related_name='lugares_gestionados',
-        help_text="Usuario que puede editar la ficha y las ofertas desde «Mi espacio».",
+        help_text="Cuenta que puede editar la ficha y las ofertas desde «Mi espacio», en la web. "
+                  "Se busca por su correo.",
     )
 
     suscripcion_hasta = models.DateField(
@@ -351,7 +381,7 @@ class Lugar(models.Model):
         blank=True,
         verbose_name="Cuota pagada hasta",
         help_text="Último día cubierto por la cuota. Vacío = sin fecha de fin. "
-                  "Pasada la fecha, el lugar deja de estar verificado aunque «Suscripción activa» siga marcada.",
+                  "Pasada la fecha, el lugar deja de estar verificado aunque «Cuota pagada» siga marcada.",
     )
 
     # Lo pone signals.py al enviar el correo; impide que se envíe dos veces.
@@ -389,7 +419,7 @@ class Lugar(models.Model):
 
     def _motivo_cuota(self):
         if not self.suscripcion_activa:
-            return "falta la cuota (suscripción activa)"
+            return "falta la cuota"
         if self.cuota_vencida:
             return f"la cuota venció el {self.suscripcion_hasta:%d/%m/%Y}"
         return None
@@ -402,10 +432,13 @@ class Lugar(models.Model):
         """
         motivos = []
         if self.estado_aprobacion != 'approved':
-            motivos.append(f"estado: {self.get_estado_aprobacion_display().lower()}")
+            motivos.append({
+                'rejected': "está rechazado",
+                'inactive': "está inactivo",
+            }.get(self.estado_aprobacion, "falta aprobarlo"))
         if not mostrar_no_verificados():
             if not self.cif:
-                motivos.append("falta el CIF")
+                motivos.append("falta el CIF / NIF")
             motivo_cuota = self._motivo_cuota()
             if motivo_cuota:
                 motivos.append(motivo_cuota)
@@ -415,22 +448,24 @@ class Lugar(models.Model):
 
     @property
     def avisos_publicacion(self):
+        """Lo mismo, contado al gestor: qué falta y quién lo hace (casi todo lo hace el equipo)."""
         avisos = []
         if self.estado_aprobacion == 'pending':
-            avisos.append("Tu entidad está pendiente de revisión por administración.")
+            avisos.append("El equipo de Deporteca está revisando tu lugar. No tienes que hacer nada.")
         elif self.estado_aprobacion == 'rejected':
-            avisos.append("Tu entidad ha sido rechazada. Contacta con administración para regularizarla.")
+            avisos.append("El equipo de Deporteca no ha aprobado tu lugar. Escríbenos desde Contacto para saber por qué.")
         elif self.estado_aprobacion == 'inactive':
-            avisos.append("Tu entidad está inactiva y no puede publicar contenido.")
+            avisos.append("Tu lugar está inactivo. Si quieres que vuelva a salir, escríbenos desde Contacto.")
         if not mostrar_no_verificados():
             if not self.cif:
-                avisos.append("Debes completar el CIF para poder publicar ofertas y eventos.")
+                avisos.append("Falta el CIF o NIF. Lo añade el equipo de Deporteca: envíanoslo desde Contacto.")
             if not self.suscripcion_activa:
-                avisos.append("Debes activar la cuota para publicar ofertas y eventos.")
+                avisos.append("Falta la cuota. La marca el equipo de Deporteca cuando recibe el pago: te diremos cómo pagarla.")
             elif self.cuota_vencida:
-                avisos.append(f"Tu cuota venció el {self.suscripcion_hasta:%d/%m/%Y}: renuévala para volver a publicar.")
+                avisos.append(f"Tu cuota venció el {self.suscripcion_hasta:%d/%m/%Y}. Para renovarla, escríbenos desde Contacto.")
         if self.requiere_documentacion:
-            avisos.append(self.motivo_documentacion or "Se requiere verificación documental por concurrencia.")
+            avisos.append("Otro lugar tiene el mismo nombre o CIF que el tuyo y tenemos que comprobarlo. "
+                          "Escríbenos desde Contacto y te diremos qué documento enviar.")
         return avisos
 
     def _calcular_motivos_documentacion(self, nombre, cif):
@@ -514,8 +549,8 @@ class Lugar(models.Model):
         return self.nombre
 
     class Meta:
-        verbose_name = "Lugar Deportivo"
-        verbose_name_plural = "Lugares Deportivos"
+        verbose_name = "Lugar deportivo"
+        verbose_name_plural = "Lugares deportivos"
         ordering = ['nombre']
 
 
@@ -597,28 +632,32 @@ class SearchLog(models.Model):
     Sin datos personales: no se guarda quién busca (ni usuario, ni IP, ni navegador).
     Se guarda una fila por búsqueda (la primera página), no por cada «Cargar más».
     """
-    query = models.CharField(max_length=255, blank=True, null=True)
+    query = models.CharField(max_length=255, blank=True, null=True, verbose_name="Texto buscado")
     provincia = models.ForeignKey(Provincia, on_delete=models.SET_NULL, null=True, blank=True)
-    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.SET_NULL, null=True, blank=True)
+    comunidad_autonoma = models.ForeignKey(ComunidadAutonoma, on_delete=models.SET_NULL, null=True, blank=True,
+                                           verbose_name="Comunidad autónoma")
     deporte = models.ForeignKey(Deporte, on_delete=models.SET_NULL, null=True, blank=True)
     sexo = models.ForeignKey(Sexo, on_delete=models.SET_NULL, null=True, blank=True)
-    categoria_edad = models.ForeignKey(CategoriaEdad, on_delete=models.SET_NULL, null=True, blank=True)
-    tipo_competicion = models.ForeignKey(TipoCompeticion, on_delete=models.SET_NULL, null=True, blank=True)
-    tipo_servicio_oferta = models.ForeignKey(TipoServicioOferta, on_delete=models.SET_NULL, null=True, blank=True)
+    categoria_edad = models.ForeignKey(CategoriaEdad, on_delete=models.SET_NULL, null=True, blank=True,
+                                       verbose_name="Categoría de edad")
+    tipo_competicion = models.ForeignKey(TipoCompeticion, on_delete=models.SET_NULL, null=True, blank=True,
+                                         verbose_name="Tipo de competición")
+    tipo_servicio_oferta = models.ForeignKey(TipoServicioOferta, on_delete=models.SET_NULL, null=True, blank=True,
+                                             verbose_name="Tipo de servicio")
     tipo_lugar = models.CharField(max_length=50, choices=TIPO_LUGAR_CHOICES, blank=True, default='',
                                   verbose_name='Tipo de lugar')
-    result_count = models.PositiveIntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    result_count = models.PositiveIntegerField(default=0, verbose_name="Resultados")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Fecha")
 
     objects = SearchLogQuerySet.as_manager()
 
     class Meta:
-        verbose_name = "Registro de Busqueda"
-        verbose_name_plural = "Registros de Busqueda"
+        verbose_name = "Búsqueda en la web"
+        verbose_name_plural = "Búsquedas en la web"
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Busqueda '{self.query or ''}' ({self.created_at:%Y-%m-%d %H:%M})"
+        return f"Búsqueda «{self.query or ''}» ({timezone.localtime(self.created_at):%d/%m/%Y %H:%M})"
 
 
 TIPO_INTERACCION_CHOICES = [
@@ -662,9 +701,9 @@ class InteraccionLugar(models.Model):
     ni navegador, ni la hora exacta; una fila por lugar, tipo y día que se va sumando.
     """
     lugar = models.ForeignKey(Lugar, on_delete=models.CASCADE, related_name='interacciones')
-    tipo = models.CharField(max_length=20, choices=TIPO_INTERACCION_CHOICES)
-    dia = models.DateField(db_index=True)
-    total = models.PositiveIntegerField(default=0)
+    tipo = models.CharField(max_length=20, choices=TIPO_INTERACCION_CHOICES, verbose_name="Qué se ha contado")
+    dia = models.DateField(db_index=True, verbose_name="Día")
+    total = models.PositiveIntegerField(default=0, verbose_name="Veces")
 
     objects = InteraccionLugarQuerySet.as_manager()
 
@@ -717,7 +756,8 @@ class Articulo(models.Model):
         max_length=220,
         unique=True,
         blank=True,
-        help_text="Parte final de la dirección del artículo. Vacío = se genera a partir del título.",
+        verbose_name="Final de la dirección web",
+        help_text="Lo que va detrás de /articulos/ en la dirección de la página. Déjalo vacío y sale solo del título.",
     )
     resumen = models.CharField(
         max_length=300,
@@ -734,12 +774,12 @@ class Articulo(models.Model):
         max_length=500,
         blank=True,
         default='',
-        verbose_name="URL externa",
-        help_text="Enlace al artículo de otra web. Déjalo vacío si el artículo es propio.",
+        verbose_name="Enlace externo",
+        help_text="Dirección del artículo en la otra web. Déjalo vacío si el artículo es propio.",
     )
     estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='borrador')
     creado = models.DateTimeField(auto_now_add=True)
-    actualizado = models.DateTimeField(auto_now=True)
+    actualizado = models.DateTimeField(auto_now=True, verbose_name="Último cambio")
 
     objects = ArticuloQuerySet.as_manager()
 
@@ -755,10 +795,10 @@ class Articulo(models.Model):
         tiene_url = bool(self.url_externa)
         if tiene_contenido and tiene_url:
             raise ValidationError(
-                "Un artículo es propio (contenido) o un enlace externo (URL externa), no las dos cosas."
+                "Un artículo es propio («Contenido») o está en otra web («Enlace externo»), no las dos cosas."
             )
         if not tiene_contenido and not tiene_url:
-            raise ValidationError("Escribe el contenido del artículo o pon la URL del artículo externo.")
+            raise ValidationError("Escribe el contenido del artículo o pon el enlace externo.")
 
     def _slug_libre(self):
         base = slugify(self.titulo)[:200] or 'articulo'
@@ -805,36 +845,36 @@ class Articulo(models.Model):
 class LugarClubAsociacion(Lugar):
     class Meta:
         proxy = True
-        verbose_name = "Lugar - Club/Asociacion"
-        verbose_name_plural = "Lugares - Clubes/Asociaciones"
+        verbose_name = "Club / asociación"
+        verbose_name_plural = "Lugares: clubes y asociaciones"
 
 
 class LugarGimnasio(Lugar):
     class Meta:
         proxy = True
-        verbose_name = "Lugar - Gimnasio"
-        verbose_name_plural = "Lugares - Gimnasios"
+        verbose_name = "Gimnasio"
+        verbose_name_plural = "Lugares: gimnasios"
 
 
 class LugarPiscina(Lugar):
     class Meta:
         proxy = True
-        verbose_name = "Lugar - Piscina"
-        verbose_name_plural = "Lugares - Piscinas"
+        verbose_name = "Piscina"
+        verbose_name_plural = "Lugares: piscinas"
 
 
 class LugarCentroDeportivo(Lugar):
     class Meta:
         proxy = True
-        verbose_name = "Lugar - Centro Deportivo"
-        verbose_name_plural = "Lugares - Centros Deportivos"
+        verbose_name = "Centro deportivo"
+        verbose_name_plural = "Lugares: centros deportivos"
 
 
 class LugarOtro(Lugar):
     class Meta:
         proxy = True
-        verbose_name = "Lugar - Otro"
-        verbose_name_plural = "Lugares - Otros"
+        verbose_name = "Otro lugar"
+        verbose_name_plural = "Lugares: otros"
 
 
 class ContactoPendiente(Contacto):

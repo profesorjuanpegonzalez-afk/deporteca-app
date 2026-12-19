@@ -1,6 +1,9 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
+{# La portada no lleva migas, como en la plantilla de Django: diría «Inicio › Inicio». #}
+{% block breadcrumbs %}{% endblock %}
+
 {% block content %}
   <div id="content-main">
     {% if pending_contact_requests_count and pending_contact_requests_count > 0 %}

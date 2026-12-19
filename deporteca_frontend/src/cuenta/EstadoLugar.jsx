@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { claseEnlace } from './ui';
 
 /**
  * Estado de un lugar para su gestor (#73): «En revisión», «Activo», «Verificado»…
@@ -48,9 +50,17 @@ export function BloqueEstado({ lugar }) {
                 <EtiquetaVisible lugar={lugar} />
             </div>
             {!lugar.puede_publicar_contenido && avisos.length > 0 && (
-                <ul className="list-disc pl-5 text-sm text-gray-700">
-                    {avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
-                </ul>
+                <>
+                    <ul className="list-disc pl-5 text-sm text-gray-700">
+                        {avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+                    </ul>
+                    <p className="text-sm text-gray-700">
+                        ¿Tienes dudas?{' '}
+                        <Link to="/contacto" state={{ asunto: `Mi lugar «${lugar.nombre}»` }} className={claseEnlace}>
+                            Escríbenos desde Contacto
+                        </Link>
+                    </p>
+                </>
             )}
         </div>
     );
