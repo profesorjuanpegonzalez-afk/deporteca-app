@@ -2,6 +2,12 @@ from django.contrib import admin
 from django.contrib import messages
 from django import forms
 from django.conf import settings
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from allauth.mfa.models import Authenticator
 from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
@@ -9,7 +15,11 @@ from .models import (
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
     Servicio, Articulo, InteraccionLugar
 )
+from .situacion_admin import CuotaForm, aplicar_aprobacion, que_pasara, situacion
 from .tareas_admin import tareas_de_hoy
+
+APROBAR = "Aprobar"
+APROBAR_CON_CUOTA = "Aprobar y marcar la cuota como pagada"
 
 
 def sin_tildes(*campos):
@@ -58,10 +68,10 @@ class LugarAdminForm(forms.ModelForm):
         return cleaned_data
 
 def avisar_no_visible(model_admin, request, lugar, prefijo="guardado"):
-    """Aviso en el admin: el lugar está aprobado pero no sale en el mapa, y por qué."""
+    """Aviso en el admin: el lugar está aprobado pero no sale en la web, y por qué."""
     model_admin.message_user(
         request,
-        f"«{lugar.nombre}» {prefijo}, pero no sale en el mapa: {'; '.join(lugar.motivos_no_visible)}.",
+        f"«{lugar.nombre}» {prefijo}, pero no sale en la web: {'; '.join(lugar.motivos_no_visible)}.",
         level=messages.WARNING,
     )
 
@@ -91,6 +101,7 @@ class SituacionFilter(admin.SimpleListFilter):
 @admin.register(Lugar)
 class LugarAdmin(admin.ModelAdmin):
     form = LugarAdminForm
+    change_form_template = 'admin/lugares/lugar/change_form.html'  # la misma en las secciones por tipo
     list_display = (
         'nombre', 'tipo', 'estado_aprobacion', 'cif', 'suscripcion_activa', 'suscripcion_hasta', 'verificado',
         'visible', 'que_falta', 'falta_documentacion', 'comunidad_autonoma', 'provincia', 'telefono', 'email', 
@@ -178,17 +189,115 @@ class LugarAdmin(admin.ModelAdmin):
     def falta_documentacion(self, obj):
         return "Sí" if obj.requiere_documentacion else "No"
 
-    @admin.display(description="Qué falta para salir en el mapa")
+    @admin.display(description="Qué falta para salir en la web")
     def que_falta(self, obj):
         if obj.pk is None:
             return "-"
-        return "; ".join(obj.motivos_no_visible) or "Nada: sale en el mapa"
+        return "; ".join(obj.motivos_no_visible) or "Nada: sale en la web"
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         # Aprobado pero oculto: decir qué falta, para que no parezca que se ha publicado.
         if obj.estado_aprobacion == 'approved' and obj.motivos_no_visible:
             avisar_no_visible(self, request, obj)
+
+    # --- Recuadro «cómo está y qué hacer» y botones para aprobar (situacion_admin.py) ---
+
+    def _direccion(self, pagina, lugar):
+        # Cada sección por tipo vuelve a la suya, no a la lista general.
+        return reverse(f'admin:{self.opts.app_label}_{self.opts.model_name}_{pagina}', args=[lugar.pk])
+
+    def _botones_aprobar(self, lugar):
+        if lugar.estado_aprobacion == 'approved':
+            return []
+        aprobar = {'texto': APROBAR, 'enlace': self._direccion('aprobar', lugar)}
+        if lugar.verificado:
+            return [{**aprobar, 'principal': True}]  # la cuota ya está al día
+        return [
+            {'texto': APROBAR_CON_CUOTA, 'enlace': self._direccion('aprobar_con_cuota', lugar), 'principal': True},
+            aprobar,
+        ]
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        if change and obj is not None and not context.get('is_popup'):
+            # De la base de datos: si el formulario tiene errores, `obj` lleva ya los cambios sin guardar.
+            guardado = Lugar.objects.get(pk=obj.pk)
+            puede_cambiar = self.has_change_permission(request, obj)
+            context['situacion'] = {
+                **situacion(guardado),
+                'puede_cambiar': puede_cambiar,
+                'botones': self._botones_aprobar(guardado) if puede_cambiar else [],
+            }
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def get_urls(self):
+        nombre = f'{self.opts.app_label}_{self.opts.model_name}'
+        return [
+            path('<path:object_id>/aprobar/', self.admin_site.admin_view(self.aprobar_view),
+                 name=f'{nombre}_aprobar'),
+            path('<path:object_id>/aprobar-con-cuota/', self.admin_site.admin_view(self.aprobar_view),
+                 {'con_cuota': True}, name=f'{nombre}_aprobar_con_cuota'),
+            *super().get_urls(),
+        ]
+
+    def aprobar_view(self, request, object_id, con_cuota=False):
+        """Con GET solo explica qué va a pasar; con POST aprueba, por el guardado normal de Lugar."""
+        lugar = self.get_object(request, unquote(object_id))
+        if lugar is None:
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+        if not self.has_change_permission(request, lugar):
+            raise PermissionDenied
+
+        volver = self._direccion('change', lugar)
+        if lugar.estado_aprobacion == 'approved':
+            # Doble clic, u otra persona lo ha aprobado mientras tanto.
+            self.message_user(request, f"«{lugar.nombre}» ya estaba aprobado. No se ha cambiado nada.", messages.INFO)
+            return HttpResponseRedirect(volver)
+
+        form = None
+        if con_cuota:
+            vigente = None if lugar.cuota_vencida else lugar.suscripcion_hasta
+            form = CuotaForm(request.POST if request.method == 'POST' else None,
+                             initial={'suscripcion_hasta': vigente})
+
+        if request.method == 'POST' and (form is None or form.is_valid()):
+            self._aprobar(request, lugar, con_cuota, form.cleaned_data['suscripcion_hasta'] if form else None)
+            return HttpResponseRedirect(volver)
+
+        return TemplateResponse(request, 'admin/lugares/lugar/aprobar.html', {
+            **self.admin_site.each_context(request),
+            'title': "Aprobar el lugar y marcar la cuota como pagada" if con_cuota else "Aprobar el lugar",
+            'opts': self.opts,
+            'lugar': lugar,
+            'que_pasara': que_pasara(lugar, con_cuota),
+            'form': form,
+            'boton': APROBAR_CON_CUOTA if con_cuota else APROBAR,
+            'volver': volver,
+        })
+
+    def _aprobar(self, request, lugar, con_cuota, hasta):
+        ya_avisado = lugar.aviso_publicacion_enviado
+        with transaction.atomic():
+            # Solo estos campos: el gestor puede estar editando los demás a la vez.
+            lugar.save(update_fields=aplicar_aprobacion(lugar, con_cuota, hasta))
+            historial = "Lugar aprobado."
+            if con_cuota:
+                historial += f" Cuota pagada hasta el {hasta:%d/%m/%Y}." if hasta else " Cuota pagada, sin fecha de fin."
+            self.log_change(request, lugar, historial)
+
+        if lugar.motivos_no_visible:
+            avisar_no_visible(self, request, lugar, prefijo="aprobado")
+            return
+        self.message_user(request, f"«{lugar.nombre}» aprobado: ya sale en la web.", messages.SUCCESS)
+        if ya_avisado or not (lugar.gestor and lugar.gestor.email):
+            return
+        # El correo sale al terminar la transacción (signals.py), que solo anota la fecha si se ha enviado.
+        if Lugar.objects.filter(pk=lugar.pk, aviso_publicacion_enviado__isnull=False).exists():
+            self.message_user(request, f"Hemos avisado a su gestor en {lugar.gestor.email}.", messages.SUCCESS)
+        else:
+            self.message_user(
+                request, f"No se ha podido enviar el correo a su gestor ({lugar.gestor.email}). Se intentará otra vez "
+                         "la próxima vez que se guarde el lugar.", messages.WARNING)
 
 # Formulario personalizado para DeporteAdmin (sin cambios)
 class DeporteAdminForm(forms.ModelForm):
@@ -540,7 +649,7 @@ class ContactoAdmin(admin.ModelAdmin):
 
         visibles = activados - len(ocultos)
         if visibles:
-            self.message_user(request, f"{visibles} lugar(es) aprobado(s): ya salen en el mapa.", level=messages.SUCCESS)
+            self.message_user(request, f"{visibles} lugar(es) aprobado(s): ya salen en la web.", level=messages.SUCCESS)
         for lugar in ocultos:
             avisar_no_visible(self, request, lugar, prefijo="aprobado")
         if sin_lugar:

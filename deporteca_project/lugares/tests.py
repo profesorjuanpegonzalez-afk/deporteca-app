@@ -476,8 +476,8 @@ class MotivosNoVisibleTests(APITestCase):
             'action': 'activar_lugar_vinculado', '_selected_action': ids,
         }, follow=True)
         mensajes = self._mensajes(respuesta)
-        self.assertIn('1 lugar(es) aprobado(s): ya salen en el mapa.', mensajes)
-        self.assertIn('«Club sin cuota» aprobado, pero no sale en el mapa: falta la cuota.', mensajes)
+        self.assertIn('1 lugar(es) aprobado(s): ya salen en la web.', mensajes)
+        self.assertIn('«Club sin cuota» aprobado, pero no sale en la web: falta la cuota.', mensajes)
 
     def test_guardar_aprobado_oculto_avisa(self):
         from django.contrib import admin as django_admin
@@ -492,7 +492,7 @@ class MotivosNoVisibleTests(APITestCase):
         django_admin.site._registry[Lugar].save_model(peticion, lugar, form=None, change=True)
         self.assertEqual(
             [str(m) for m in peticion._messages],
-            ['«Club aprobado» guardado, pero no sale en el mapa: falta el CIF / NIF; falta la cuota.'],
+            ['«Club aprobado» guardado, pero no sale en la web: falta el CIF / NIF; falta la cuota.'],
         )
 
     def test_paginas_del_admin(self):
@@ -635,7 +635,7 @@ class DocumentacionRevisadaTests(APITestCase):
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.pk],
         }, follow=True)
-        return '1 lugar(es) aprobado(s): ya salen en el mapa.' in [str(m) for m in respuesta.context['messages']]
+        return '1 lugar(es) aprobado(s): ya salen en la web.' in [str(m) for m in respuesta.context['messages']]
 
     def test_aprobar_y_activar_dicen_la_visibilidad_real(self):
         """El aviso guardado puede estar anticuado en los dos sentidos: aprobar lo pone al día."""
@@ -774,7 +774,7 @@ class ActivoVerificadoTests(APITestCase):
         respuesta = self.client.post('/admin/lugares/contacto/', {
             'action': 'activar_lugar_vinculado', '_selected_action': [contacto.id],
         }, follow=True)
-        self.assertIn('1 lugar(es) aprobado(s): ya salen en el mapa.', [str(m) for m in respuesta.context['messages']])
+        self.assertIn('1 lugar(es) aprobado(s): ya salen en la web.', [str(m) for m in respuesta.context['messages']])
         self.client.logout()
         self.assertEqual(self.client.get(f'/api/lugares/{lugar.id}/').status_code, 200)
 
@@ -874,6 +874,226 @@ class CamposDelAdminTests(TestCase):
             'comunidad_autonoma', 'provincia', 'email', 'telefono', 'web', 'instagram_link', 'x_link',
             'logo', 'logo_url',
         })
+
+
+class SiguientePasoEnLaFichaTests(TestCase):
+    """La ficha del admin dice cómo está el lugar y qué hacer, y deja aprobarlo con un botón."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.jefa = User.objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        self.gestora = User.objects.create_user('gestora', 'gestora@example.org', 'x')
+        self.hoy = timezone.localdate()
+        entrar_como_personal(self.client, self.jefa)
+
+    def _pendiente(self, nombre='Club Nuevo', **campos):
+        return crear_lugar_publicable(nombre, **{
+            'estado_aprobacion': 'pending', 'suscripcion_activa': False, 'gestor': self.gestora, **campos})
+
+    def _url(self, lugar, pagina, seccion='lugar'):
+        return f'/admin/lugares/{seccion}/{lugar.pk}/{pagina}/'
+
+    def _situacion(self, lugar, seccion='lugar'):
+        return self.client.get(self._url(lugar, 'change', seccion)).context['situacion']
+
+    def _aprobar(self, lugar, pagina='aprobar', seccion='lugar', **datos):
+        """Pulsa el botón de la confirmación; devuelve los avisos que salen después en la ficha."""
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(self._url(lugar, pagina, seccion), datos)
+        self.assertRedirects(respuesta, self._url(lugar, 'change', seccion), fetch_redirect_response=False)
+        lugar.refresh_from_db()
+        return [str(m) for m in self.client.get(respuesta.url).context['messages']]
+
+    def test_que_dice_en_cada_caso(self):
+        ayer = self.hoy - datetime.timedelta(days=1)
+        # campos del lugar → (título, lo que falta) sin y con los no verificados a la vista
+        visible = ('Este lugar sale en la web', [])
+        basica = ('Este lugar sale en la web, con la ficha básica', [])
+        oculto = 'Este lugar está aprobado, pero no sale en la web'
+        pendiente = 'Este lugar está por aprobar: todavía no sale en la web'
+        casos = {
+            'visible': ({}, visible, visible),
+            'pendiente': ({'estado_aprobacion': 'pending', 'suscripcion_activa': False},
+                          (pendiente, ['suscripcion_activa']), (pendiente, [])),
+            'sin cuota': ({'suscripcion_activa': False}, (oculto, ['suscripcion_activa']), basica),
+            'cuota vencida': ({'suscripcion_hasta': ayer}, (oculto, ['suscripcion_hasta']), basica),
+            'sin CIF': ({'cif': ''}, (oculto, ['cif']), visible),
+            'rechazado': ({'estado_aprobacion': 'rejected'},
+                          *[('Este lugar está rechazado: no sale en la web', [])] * 2),
+            'inactivo': ({'estado_aprobacion': 'inactive'},
+                         *[('Este lugar está inactivo: no sale en la web', [])] * 2),
+        }
+        for nombre, (campos, *esperados) in casos.items():
+            lugar = crear_lugar_publicable(nombre, **campos)
+            for mostrar, esperado in zip((False, True), esperados):
+                with self.subTest(nombre, mostrar=mostrar), override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=mostrar):
+                    recuadro = self._situacion(lugar)
+                    self.assertEqual((recuadro['titulo'], [f['campo'] for f in recuadro['falta']]), esperado)
+                    self.assertTrue(recuadro['siguiente'])
+                    self.assertEqual(bool(recuadro['enlace']), lugar.puede_publicar_contenido)
+
+    def test_documentacion_dice_con_que_lugar_coincide(self):
+        primero = crear_lugar_publicable('Repetido', cif='B1')
+        segundo = crear_lugar_publicable('Repetido', cif='B2')
+        falta = self._situacion(segundo)['falta'][0]
+        self.assertEqual(falta['campo'], 'documentacion_revisada')
+        self.assertEqual(falta['repetidos'], [{'nombre': 'Repetido', 'enlace': self._url(primero, 'change')}])
+        Lugar.objects.filter(pk=primero.pk).update(nombre='Otro nombre')
+        self.assertIn('Guarda la ficha y se desbloqueará', self._situacion(segundo)['falta'][0]['texto'])
+
+    def test_botones_segun_el_estado(self):
+        casos = [
+            ({}, ['Aprobar y marcar la cuota como pagada', 'Aprobar']),
+            ({'suscripcion_activa': True}, ['Aprobar']),  # la cuota ya está al día
+            ({'estado_aprobacion': 'rejected'}, ['Aprobar y marcar la cuota como pagada', 'Aprobar']),
+            ({'estado_aprobacion': 'approved'}, []),
+        ]
+        for n, (campos, textos) in enumerate(casos):
+            with self.subTest(campos=campos):
+                botones = self._situacion(self._pendiente(f'Club {n}', **campos))['botones']
+                self.assertEqual([b['texto'] for b in botones], textos)
+                for boton in botones:
+                    self.assertEqual(self.client.get(boton['enlace']).status_code, 200)
+
+    def test_con_errores_en_el_formulario_ensena_lo_guardado(self):
+        lugar = self._pendiente()
+        datos = {'nombre': '', 'tipo': 'otro', 'estado_aprobacion': 'approved'}
+        for inline in ('ofertas_deportivas', 'eventos'):
+            datos.update({f'{inline}-TOTAL_FORMS': 0, f'{inline}-INITIAL_FORMS': 0})
+        respuesta = self.client.post(self._url(lugar, 'change'), datos)
+        self.assertTrue(respuesta.context['errors'])
+        self.assertIn('por aprobar', respuesta.context['situacion']['titulo'])
+
+    def test_abrir_la_confirmacion_no_cambia_nada(self):
+        lugar = self._pendiente()
+        antes = Lugar.objects.filter(pk=lugar.pk).values().get()
+        for pagina in ('aprobar', 'aprobar-con-cuota'):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.client.get(self._url(lugar, pagina)).status_code, 200)
+        self.assertEqual(Lugar.objects.filter(pk=lugar.pk).values().get(), antes)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_la_confirmacion_cuenta_lo_que_va_a_pasar(self):
+        lugar = self._pendiente('Club <b>Sur</b>')
+        pagina = self.client.get(self._url(lugar, 'aprobar-con-cuota'))
+        self.assertContains(pagina, 'Club &lt;b&gt;Sur&lt;/b&gt;')
+        self.assertContains(pagina, 'Saldrá en la web al momento.')
+        self.assertContains(pagina, 'recibirá un correo en gestora@example.org')
+        pagina = self.client.get(self._url(lugar, 'aprobar'))
+        self.assertContains(pagina, 'Todavía no saldrá en la web: falta la cuota.')
+        Lugar.objects.filter(pk=lugar.pk).update(gestor=None)
+        self.assertContains(self.client.get(self._url(lugar, 'aprobar-con-cuota')), 'No se avisará a nadie')
+        # Un duplicado que aún no está anotado: se comprueba en el momento, como al guardar.
+        crear_lugar_publicable('Otro', cif=lugar.cif)
+        self.assertContains(self.client.get(self._url(lugar, 'aprobar-con-cuota')), 'documentación pendiente')
+
+    def test_aprobar_y_marcar_la_cuota(self):
+        lugar = self._pendiente()
+        solicitud = Contacto.objects.create(name='A', email='a@example.org', subject='Alta', message='-',
+                                            lugar_vinculado=lugar)
+        hasta = self.hoy + datetime.timedelta(days=365)
+        avisos = self._aprobar(lugar, 'aprobar-con-cuota', suscripcion_hasta=hasta.isoformat())
+        self.assertIn('«Club Nuevo» aprobado: ya sale en la web.', avisos)
+        self.assertTrue(Lugar.objects.publicables().filter(pk=lugar.pk).exists())
+        self.assertEqual(lugar.suscripcion_hasta, hasta)
+        solicitud.refresh_from_db()
+        self.assertEqual(solicitud.estado_solicitud, 'activated')
+        self.assertEqual([correo.to for correo in mail.outbox], [['gestora@example.org']])
+        historial = self.client.get(self._url(lugar, 'history'))
+        self.assertContains(historial, f'Lugar aprobado. Cuota pagada hasta el {hasta:%d/%m/%Y}.')
+
+    def test_aprobar_sin_cuota_dice_por_que_no_se_ve(self):
+        lugar = self._pendiente()
+        self.assertIn('«Club Nuevo» aprobado, pero no sale en la web: falta la cuota.', self._aprobar(lugar))
+        self.assertEqual((lugar.estado_aprobacion, lugar.suscripcion_activa), ('approved', False))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(self._situacion(lugar)['botones'], [])
+
+    @override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=True)
+    def test_aprobar_sin_cuota_si_el_interruptor_los_muestra(self):
+        lugar = self._pendiente()
+        self.assertContains(self.client.get(self._url(lugar, 'aprobar')), 'con la ficha básica')
+        self.assertIn('«Club Nuevo» aprobado: ya sale en la web.', self._aprobar(lugar))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_con_la_cuota_pero_oculto_por_otra_cosa(self):
+        crear_lugar_publicable('Repetido')
+        for campos, motivo in (({'cif': ''}, 'falta el CIF / NIF'), ({'nombre': 'Repetido'}, 'documentación pendiente')):
+            with self.subTest(motivo=motivo):
+                lugar = self._pendiente(**campos)
+                avisos = self._aprobar(lugar, 'aprobar-con-cuota')
+                self.assertTrue(any('pero no sale en la web' in a and motivo in a for a in avisos), avisos)
+                self.assertTrue(lugar.suscripcion_activa)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_fecha_de_la_cuota(self):
+        ayer = self.hoy - datetime.timedelta(days=1)
+        lugar = self._pendiente(suscripcion_activa=True, suscripcion_hasta=ayer)
+        url = self._url(lugar, 'aprobar-con-cuota')
+        self.assertIsNone(self.client.get(url).context['form'].initial['suscripcion_hasta'])
+        self.assertContains(self.client.post(url, {'suscripcion_hasta': ayer.isoformat()}), 'Esa fecha ya ha pasado')
+        lugar.refresh_from_db()
+        self.assertEqual(lugar.estado_aprobacion, 'pending')
+        self._aprobar(lugar, 'aprobar-con-cuota', suscripcion_hasta='')  # vacía = sin fecha de fin
+        self.assertIsNone(lugar.suscripcion_hasta)
+        self.assertTrue(lugar.puede_publicar_contenido)
+
+    def test_no_pisa_lo_que_el_gestor_cambia_a_la_vez(self):
+        lugar = self._pendiente(descripcion='Antes')
+        original = Lugar.save
+
+        def guardar(self, *args, **kwargs):
+            Lugar.objects.filter(pk=self.pk).update(descripcion='Del gestor')
+            return original(self, *args, **kwargs)
+
+        with mock.patch.object(Lugar, 'save', guardar):
+            self._aprobar(lugar)
+        self.assertEqual((lugar.descripcion, lugar.estado_aprobacion), ('Del gestor', 'approved'))
+
+    def test_ya_aprobado_no_cambia_nada(self):
+        lugar = self._pendiente(estado_aprobacion='approved')
+        self.assertIn('«Club Nuevo» ya estaba aprobado. No se ha cambiado nada.',
+                      self._aprobar(lugar, 'aprobar-con-cuota'))
+        self.assertFalse(lugar.suscripcion_activa)
+
+    def test_hace_falta_permiso_de_cambio(self):
+        from django.contrib.auth.models import Permission
+        lugar = self._pendiente()
+        lectora = get_user_model().objects.create_user('lectora', password='x', is_staff=True)
+        lectora.user_permissions.add(Permission.objects.get(codename='view_lugar'))
+        entrar_como_personal(self.client, lectora)
+        recuadro = self._situacion(lugar)
+        self.assertEqual((recuadro['puede_cambiar'], recuadro['botones']), (False, []))
+        for usuario, esperado in ((lectora, 403), (self.gestora, 302), (None, 302)):  # 302: a la página de entrada
+            self.client.logout()
+            if usuario:
+                entrar_como_personal(self.client, usuario)
+            for pagina in ('aprobar', 'aprobar-con-cuota'):
+                for metodo in (self.client.get, self.client.post):
+                    with self.subTest(usuario=usuario, pagina=pagina, metodo=metodo.__name__):
+                        respuesta = metodo(self._url(lugar, pagina))
+                        self.assertEqual(respuesta.status_code, esperado)
+                        if esperado == 302:
+                            self.assertNotIn('/change/', respuesta.url)
+        lugar.refresh_from_db()
+        self.assertEqual(lugar.estado_aprobacion, 'pending')
+
+    def test_el_boton_pide_csrf(self):
+        from django.test import Client
+        lugar = self._pendiente()
+        cliente = Client(enforce_csrf_checks=True)
+        entrar_como_personal(cliente, self.jefa)
+        self.assertEqual(cliente.post(self._url(lugar, 'aprobar')).status_code, 403)
+
+    def test_secciones_por_tipo(self):
+        lugar = self._pendiente(tipo='gimnasio')
+        self.assertEqual(self._situacion(lugar, 'lugargimnasio')['botones'][0]['enlace'],
+                         self._url(lugar, 'aprobar-con-cuota', 'lugargimnasio'))
+        self._aprobar(lugar, 'aprobar-con-cuota', 'lugargimnasio')
+        self.assertTrue(lugar.puede_publicar_contenido)
+        self.assertEqual(len(mail.outbox), 1)
+        # Un gimnasio no está en la sección de piscinas.
+        self.assertRedirects(self.client.get(self._url(lugar, 'aprobar', 'lugarpiscina')), '/admin/')
 
 
 class MenuDelAdminTests(TestCase):
