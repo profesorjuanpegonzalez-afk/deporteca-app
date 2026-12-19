@@ -92,7 +92,7 @@ Changes are published at once, with no further review. **Only staff can change t
 ### Help and password
 
 - The first time, a short walkthrough shows the parts of «Mi espacio». The **Ayuda** button repeats it.
-- The `/ayuda` page answers the most common questions.
+- The `/ayuda` page answers the most common questions and shows how to register a venue, with a short video and with pictures.
 - Anyone who forgets their password, or wants to change it, asks for a code by email.
 
 ## Deporteca staff

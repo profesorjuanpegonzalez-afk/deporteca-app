@@ -1,6 +1,7 @@
 # Python
 venv/
 .venv/
+.venv-guias/
 __pycache__/
 *.py[cod]
 *.sqlite3
