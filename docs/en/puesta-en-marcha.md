@@ -102,7 +102,7 @@ python manage.py createsuperuser      # user for /admin/
 For locations and data, pick one of these two options:
 
 ```bash
-# A) Only the real autonomous communities and provinces (70 records), no venues
+# A) Only the real autonomous communities and provinces (71 records), no venues
 python manage.py loaddata provincias_y_ccaa.json
 
 # B) Demo: A (if the table is empty), the catalogues and 14 fictitious venues, already publishable

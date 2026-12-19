@@ -24,7 +24,7 @@ from rest_framework.test import APIClient, APITestCase
 from .filters import LugarFilter
 from .models import (
     Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, InteraccionLugar, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
-    TipoCompeticion, TipoServicioOferta,
+    TipoCompeticion, TipoEvento, TipoServicioOferta,
 )
 
 
@@ -2003,6 +2003,71 @@ class ContenidoAntesDePublicarTests(APITestCase):
         datos = respuesta.json()
         self.assertEqual([o['id'] for o in datos['ofertas_deportivas']], [self.oferta_preparada.id])
         self.assertEqual([e['id'] for e in datos['eventos']], [self.evento_preparado.id])
+
+
+
+class ProvinciasTests(TestCase):
+    """El archivo de provincias está completo: el alta de un lugar obliga a elegir una."""
+
+    def test_estan_las_50_provincias_ceuta_y_melilla(self):
+        from django.core.management import call_command
+        call_command('loaddata', 'provincias_y_ccaa.json', verbosity=0)
+        self.assertEqual(Provincia.objects.count(), 52)
+        self.assertEqual(ComunidadAutonoma.objects.count(), 19)
+        self.assertFalse(ComunidadAutonoma.objects.filter(provincias__isnull=True).exists())
+
+
+class EventosTerminadosTests(APITestCase):
+    """El público no ve los eventos que ya han terminado, ni cuentan en los filtros."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tipo = TipoEvento.objects.create(nombre='Torneo')
+        cls.staff = get_user_model().objects.create_user('personal', password='x', is_staff=True)
+        cls.con_vigentes = crear_lugar_publicable('Club con eventos')
+        cls.solo_pasados = crear_lugar_publicable('Club de antes')
+        ahora = timezone.now()
+        hoy = timezone.localtime(ahora).replace(hour=0, minute=0, second=0, microsecond=0)
+        dia = datetime.timedelta(days=1)
+        for titulo, inicio, fin in (
+            ('Sin fechas', None, None),
+            ('Futuro', ahora + dia, None),
+            ('Hoy, sin fin', hoy, None),
+            ('En marcha', ahora - 3 * dia, ahora + dia),
+        ):
+            cls._crear(cls.con_vigentes, titulo, inicio, fin)
+        for lugar in (cls.con_vigentes, cls.solo_pasados):
+            cls._crear(lugar, 'Ayer, sin fin', hoy - datetime.timedelta(minutes=1), None)
+            cls._crear(lugar, 'Terminado', ahora - dia, ahora - datetime.timedelta(minutes=1))
+        cls.vigentes = {'Sin fechas', 'Futuro', 'Hoy, sin fin', 'En marcha'}
+
+    @classmethod
+    def _crear(cls, lugar, titulo, inicio, fin):
+        Evento.objects.create(lugar=lugar, titulo=titulo, fecha_inicio=inicio, fecha_fin=fin, tipo_evento=cls.tipo)
+
+    def _buscar(self, **filtros):
+        datos = self.client.get('/api/lugares/busqueda-avanzada/', filtros).json()
+        return [lugar['nombre'] for lugar in datos['results']]
+
+    def test_la_ficha_solo_ensena_los_vigentes(self):
+        datos = self.client.get(f'/api/lugares/{self.con_vigentes.id}/').json()
+        self.assertEqual({e['titulo'] for e in datos['eventos']}, self.vigentes)
+        self.assertEqual(self.client.get(f'/api/lugares/{self.solo_pasados.id}/').json()['eventos'], [])
+
+    def test_el_listado_de_eventos_esconde_los_terminados_menos_al_personal(self):
+        self.assertEqual({e['titulo'] for e in self.client.get('/api/eventos/').json()}, self.vigentes)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(len(self.client.get('/api/eventos/').json()), Evento.objects.count())
+
+    def test_los_filtros_de_la_busqueda_no_cuentan_los_terminados(self):
+        self.assertEqual(self._buscar(con_eventos='true'), ['Club con eventos'])
+        self.assertEqual(self._buscar(tipo_evento_id=self.tipo.id), ['Club con eventos'])
+        self.assertEqual(self._buscar(sin_eventos='true'), ['Club de antes'])
+
+    def test_el_filtro_del_listado_de_lugares_tampoco(self):
+        datos = self.client.get('/api/lugares/', {'tipo_evento_id': self.tipo.id}).json()
+        filas = datos['results'] if isinstance(datos, dict) else datos
+        self.assertEqual([lugar['nombre'] for lugar in filas], ['Club con eventos'])
 
 
 class MiLugarTests(APITestCase):

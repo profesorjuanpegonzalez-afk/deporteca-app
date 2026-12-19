@@ -147,6 +147,22 @@ class TipoEvento(models.Model):
         verbose_name_plural = "Tipos de evento"
         ordering = ['nombre']
 
+class EventoQuerySet(models.QuerySet):
+    def vigentes(self):
+        """Los que no han terminado: lo que ve el público.
+
+        Sin fecha de fin, un evento dura hasta que acaba el día en que empieza (hora de España).
+        Sin ninguna fecha, no termina nunca.
+        """
+        ahora = timezone.now()
+        hoy = timezone.localtime(ahora).replace(hour=0, minute=0, second=0, microsecond=0)
+        return self.filter(
+            Q(fecha_fin__gte=ahora)
+            | Q(fecha_fin__isnull=True, fecha_inicio__isnull=True)
+            | Q(fecha_fin__isnull=True, fecha_inicio__gte=hoy)
+        )
+
+
 class Evento(models.Model):
     lugar = models.ForeignKey('Lugar', on_delete=models.CASCADE, related_name='eventos')
     tipo_evento = models.ForeignKey(TipoEvento, on_delete=models.SET_NULL, null=True, blank=True, related_name='eventos_por_tipo',
@@ -161,6 +177,8 @@ class Evento(models.Model):
     fecha_fin = models.DateTimeField(blank=True, null=True, verbose_name="Termina")
     precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Precio (€)")
     es_gratuito = models.BooleanField(default=True, verbose_name="Es gratuito")
+
+    objects = EventoQuerySet.as_manager()
 
     def __str__(self):
         return f"{self.titulo} ({self.lugar.nombre})"

@@ -35,6 +35,17 @@ La web queda en `http://127.0.0.1:8080` (solo en la propia máquina). Delante ha
 !!! warning "La web se compila con su configuración"
     Las variables `VITE_*` quedan dentro del JavaScript al compilar. Si cambias `.env.demo`, vuelve a ejecutar `up -d --build`. Un `.env.demo` anterior al cambio a Vite (#80) sigue sirviendo: `REACT_APP_MAP_TILE_URL` y `REACT_APP_MAP_TILE_ATTRIBUTION` se usan si las nuevas `VITE_…` no están o están vacías.
 
+### Con lugares reales, sin la demo
+
+`seed_demo_lugares` crea 14 lugares inventados. Para una web con lugares reales, ejecuta en su lugar estos dos comandos, **una sola vez**, con la base de datos recién creada:
+
+```bash
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py loaddata provincias_y_ccaa.json
+docker compose -p deporteca-demo -f compose.demo.yaml --env-file .env.demo exec api python manage.py seed_catalogos
+```
+
+El primero carga las comunidades autónomas y las provincias; el segundo, los deportes, las edades y las demás listas. **Sin provincias nadie puede registrar un lugar**, porque el alta obliga a elegir una. Los servicios de la instalación y los tipos de evento empiezan vacíos: se añaden en el admin, en *Catálogos*.
+
 ### Base de datos
 
 PostgreSQL 13 o posterior (`compose.demo.yaml` usa la 15). La búsqueda sin tildes (#155) necesita la extensión `unaccent`, que viene con PostgreSQL. La crea sola la migración al arrancar la API: es una extensión «de confianza», así que basta con que el usuario de la app sea el propietario de la base de datos (o tenga permiso `CREATE` en ella); no hace falta un superusuario. Si el alojamiento ofrece PostgreSQL gestionado, comprueba que permite `unaccent`.

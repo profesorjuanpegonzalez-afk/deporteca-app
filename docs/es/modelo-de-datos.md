@@ -74,6 +74,8 @@ Qué ofrece un lugar: **una combinación de deporte × sexo × categoría de eda
 
 Eventos de un lugar (torneos, jornadas, etc.): `titulo`, `tipo_evento`, `descripcion` (máx. 140 caracteres), `fecha_inicio`, `fecha_fin`, `precio`, `es_gratuito`, `link_noticia`.
 
+El público solo ve los que no han terminado (`Evento.objects.vigentes()`). Sin `fecha_fin`, un evento dura hasta que acaba el día de `fecha_inicio`; sin ninguna fecha, sale siempre. No se borra nada: en el admin siguen todos.
+
 ## Solicitudes y sugerencias
 
 | Modelo | Qué es | Cómo se crea |
