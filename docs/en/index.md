@@ -23,6 +23,7 @@ The plan, with its phases and dates, is in the [GitHub milestones](https://githu
 
 ## Where to start
 
+- **I want to see everything the site does** → [What Deporteca can do](funcionalidades.md)
 - **I want to approve venues, mark fees or publish articles** → [Staff manual](manual-administracion.md)
 - **I want to know what is left to decide and do** → [Handover](traspaso.md)
 - **I want to run the project on my machine** → [Getting started](puesta-en-marcha.md)
