@@ -56,7 +56,10 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     const [error, setError] = useState(null);
     const [totalLugares, setTotalLugares] = useState(0);
     const [buscando, setBuscando] = useState(true);
-    // Qué ha pasado con la ubicación escrita en la portada: buscándola, no encontrada o fallo.
+    // La ubicación escrita en la portada se busca a la vez que los lugares: hasta que acaban las dos,
+    // la pantalla dice «Buscando…» y no «sin resultados».
+    const [buscandoUbicacion, setBuscandoUbicacion] = useState(false);
+    // Qué ha pasado con esa ubicación: no encontrada o fallo.
     const [avisoUbicacion, setAvisoUbicacion] = useState('');
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -230,6 +233,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
     const ultimaUbicacionRef = useRef(0);
     const olvidarUbicacionPedida = useCallback(() => {
         ultimaUbicacionRef.current += 1;
+        setBuscandoUbicacion(false);
         setAvisoUbicacion('');
     }, []);
 
@@ -323,19 +327,22 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         if (!lugar) return;
 
         const pedida = ultimaUbicacionRef.current;
-        setAvisoUbicacion(`Buscando «${lugar}»…`);
+        setBuscandoUbicacion(true);
         geocodificarDireccion(lugar)
             .then(coords => {
                 if (pedida !== ultimaUbicacionRef.current) return;
+                setBuscandoUbicacion(false);
                 if (coords) {
+                    // El punto nuevo lanza otra búsqueda: sin hueco entre las dos, «sin resultados» no parpadea.
+                    setBuscando(true);
                     setLocationCoordinates({ latitude: coords.latitude, longitude: coords.longitude });
-                    setAvisoUbicacion('');
                 } else {
                     setAvisoUbicacion(`No encontramos «${lugar}», así que no hemos tenido en cuenta la ubicación. Prueba en «Cerca de» con la calle y la ciudad, o elige una provincia.`);
                 }
             })
             .catch(e => {
                 if (pedida !== ultimaUbicacionRef.current) return;
+                setBuscandoUbicacion(false);
                 console.error('No se ha podido geocodificar la ubicación de la portada:', e);
                 setAvisoUbicacion(`No hemos podido buscar «${lugar}», así que no hemos tenido en cuenta la ubicación. Inténtalo de nuevo en «Cerca de» o elige una provincia.`);
             });
@@ -346,7 +353,7 @@ export default function useBusquedaLugares({ comunidadesAutonomas, provincias })
         hasMoreLugares,
         onLoadMore,
         totalLugares,
-        buscando,
+        buscando: buscando || buscandoUbicacion,
         error,
         reintentar,
         avisoUbicacion,
