@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib import messages
 from django import forms
+from django.conf import settings
 from allauth.mfa.models import Authenticator
 from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
@@ -34,6 +35,13 @@ class LugarAdminForm(forms.ModelForm):
     class Meta:
         model = Lugar
         fields = '__all__'
+        labels = {'cif': 'CIF / NIF'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # No es obligatorio para guardar, pero sin él el lugar no se publica.
+        if 'cif' in self.fields and not settings.DEPORTECA_MOSTRAR_NO_VERIFICADOS:
+            self.fields['cif'].help_text = 'Necesario para que el lugar salga en la web.'
 
     def clean(self):
         cleaned_data = super().clean()

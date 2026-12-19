@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Campo, Mensaje, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, NotaObligatorios, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Pantallas de acceso de los gestores (#73), sobre la API de allauth (/api/auth/browser/v1):
@@ -62,10 +62,11 @@ export function Entrar() {
         <TarjetaCuenta titulo="Entrar en Mi espacio">
             <p className="text-gray-700">Para gestionar la ficha de tu lugar en Deporteca.</p>
             <form onSubmit={enviar} className="flex flex-col gap-3">
-                <Campo etiqueta="Correo">
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={claseCampo} />
+                <NotaObligatorios />
+                <Campo etiqueta="Correo" requerido>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
                 </Campo>
-                <Campo etiqueta="Contraseña">
+                <Campo etiqueta="Contraseña" requerido>
                     <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" className={claseCampo} />
                 </Campo>
                 <Mensaje mensaje={mensaje} />
@@ -127,13 +128,14 @@ export function Registro() {
                 ¿Tu lugar aún no está en Deporteca? <Link to="/cuenta/alta" className={claseEnlace}>Regístralo paso a paso</Link>: la cuenta se crea en el primer paso.
             </p>
             <form onSubmit={enviar} className="flex flex-col gap-3">
-                <Campo etiqueta="Correo">
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={claseCampo} />
+                <NotaObligatorios />
+                <Campo etiqueta="Correo" requerido>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
                 </Campo>
-                <Campo etiqueta="Contraseña" ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
+                <Campo etiqueta="Contraseña" requerido ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
                     <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
                 </Campo>
-                <Campo etiqueta="Repite la contraseña">
+                <Campo etiqueta="Repite la contraseña" requerido>
                     <input type="password" value={repetida} onChange={(e) => setRepetida(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
                 </Campo>
                 <Mensaje mensaje={mensaje} />
@@ -285,7 +287,7 @@ export function Recuperar() {
                 <form onSubmit={pedirCodigo} className="flex flex-col gap-3">
                     <p className="text-gray-700">Escribe el correo de tu cuenta y te enviaremos un código.</p>
                     <Campo etiqueta="Correo">
-                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={claseCampo} />
+                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
                     </Campo>
                     <Mensaje mensaje={mensaje} />
                     <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Enviando…' : 'Enviar código'}</button>
@@ -293,10 +295,11 @@ export function Recuperar() {
             ) : (
                 <form onSubmit={cambiar} className="flex flex-col gap-3">
                     <Mensaje mensaje={mensaje} />
-                    <Campo etiqueta="Código">
+                    <NotaObligatorios />
+                    <Campo etiqueta="Código" requerido>
                         <input value={codigo} onChange={(e) => setCodigo(e.target.value)} required autoComplete="one-time-code" autoCapitalize="characters" className={`${claseCampo} tracking-widest text-lg`} />
                     </Campo>
-                    <Campo etiqueta="Contraseña nueva" ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
+                    <Campo etiqueta="Contraseña nueva" requerido ayuda="Al menos 8 caracteres, que no sea solo números ni una contraseña muy común.">
                         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
                     </Campo>
                     <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Guardando…' : 'Cambiar contraseña'}</button>

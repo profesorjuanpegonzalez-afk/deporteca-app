@@ -400,7 +400,7 @@ class AltaLugarSerializer(serializers.Serializer):
     def validate_cif(self, cif):
         cif = cif.strip().upper()
         if not cif:
-            raise serializers.ValidationError('El CIF es obligatorio.')
+            raise serializers.ValidationError('El CIF / NIF es obligatorio.')
         return cif
 
     def validate(self, datos):
