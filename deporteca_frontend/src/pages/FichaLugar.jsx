@@ -100,11 +100,11 @@ function FichaLugar() {
             }
             await navigator.clipboard.writeText(url);
             setAviso('Enlace copiado');
+            setTimeout(() => setAviso(''), 3000);
         } catch (e) {
             if (e && e.name === 'AbortError') return; // el usuario cerró el menú de compartir
-            setAviso(url);
+            setAviso(`Copia este enlace: ${url}`); // se queda a la vista: hay que poder copiarlo
         }
-        setTimeout(() => setAviso(''), 3000);
     };
 
     if (estado === 'cargando') {
@@ -229,7 +229,15 @@ export function FichaContenido({ lugar, onContacto }) {
                 {/* Nombres y enlaces largos se parten en vez de ensanchar la página (#53) */}
                 <div className="flex flex-col gap-2 w-full min-w-0 break-words text-center sm:text-left">
                     <h1 className="text-2xl md:text-3xl font-bold text-blue-900">{lugar.nombre}</h1>
-                    {verificado && <div><SelloVerificado /></div>}
+                    {verificado && (
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3">
+                            <SelloVerificado />
+                            {/* Solo en la ficha pública: en la vista previa, salir perdería texto sin guardar. */}
+                            {onContacto && (
+                                <Link to="/como-funciona#verificado" className="py-2 text-sm text-blue-700 underline">¿Qué significa?</Link>
+                            )}
+                        </div>
+                    )}
                     <p className="text-gray-600">
                         {TIPOS_LUGAR[lugar.tipo] || 'Lugar deportivo'}
                         {lugar.accesible && <span> · Accesible</span>}
@@ -273,7 +281,7 @@ export function FichaContenido({ lugar, onContacto }) {
             <section className="bg-white rounded-3xl shadow-xl p-6">
                 <h2 className="text-lg font-bold text-blue-900 mb-3">Oferta deportiva</h2>
                 {ofertas.length === 0 ? (
-                    <p className="text-gray-600">Este lugar todavía no tiene ofertas publicadas.</p>
+                    <p className="text-gray-600">Este lugar todavía no ha indicado qué deportes ofrece.</p>
                 ) : (
                     <ul className="flex flex-col gap-3">
                         {ofertas.map((oferta) => (

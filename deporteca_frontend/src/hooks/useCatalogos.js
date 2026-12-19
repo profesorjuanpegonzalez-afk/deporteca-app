@@ -3,7 +3,8 @@ import { backendApiBase } from '../config';
 
 /**
  * Catálogos para los filtros (deportes, provincias, sexos...), cargados una vez desde Django.
- * Si falla la carga, los desplegables quedan vacíos y el error va a la consola.
+ * Si falla la carga, los desplegables quedan vacíos, `falloCatalogos` es true (la portada y los
+ * filtros lo dicen) y el error va a la consola.
  */
 export default function useCatalogos() {
     const [catalogos, setCatalogos] = useState({
@@ -18,6 +19,7 @@ export default function useCatalogos() {
         tiposServicio: [],
         // Servicios de la instalación (vestuarios, parking…), no de la oferta deportiva.
         serviciosLugar: [],
+        falloCatalogos: false,
     });
 
     useEffect(() => {
@@ -73,9 +75,11 @@ export default function useCatalogos() {
                     tiposServicio: tiposServicioData || [],
                     tiposLugar: tiposLugarData || [],
                     serviciosLugar: serviciosData || [],
+                    falloCatalogos: false,
                 });
             } catch (e) {
                 console.error('Error cargando catálogos backend:', e);
+                setCatalogos(previos => ({ ...previos, falloCatalogos: true }));
                 // Sin conexión al abrir la app (#54): otra vez cuando vuelva.
                 window.addEventListener('online', cargar, { once: true });
             }

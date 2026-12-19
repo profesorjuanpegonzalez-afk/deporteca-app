@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { claseBoton, claseEnlace, useTitulo } from '../cuenta/ui';
+import PaginaTemas from '../PaginaTemas.jsx';
+import { claseBoton, claseEnlace } from '../cuenta/ui';
 
 const enlace = `${claseEnlace} underline`;
 
@@ -126,37 +127,17 @@ const SECCIONES = [
 
 /** /ayuda: dudas comunes de quien gestiona un lugar. Pública: también la lee quien no puede entrar. */
 function Ayuda() {
-    useTitulo('Ayuda');
-
-    // El navegador no encuentra #estados al cargar, porque React aún no ha pintado la página.
-    useEffect(() => {
-        const seccion = window.location.hash && document.getElementById(window.location.hash.slice(1));
-        if (seccion) seccion.scrollIntoView();
-        else window.scrollTo(0, 0);
-    }, []);
-
     return (
-        <main className="container mx-auto max-w-3xl p-4 flex flex-col gap-6">
-            <section className="bg-white rounded-3xl shadow-xl p-4 sm:p-6 flex flex-col gap-4">
-                <h1 className="text-2xl md:text-3xl font-bold text-blue-900">Ayuda</h1>
-                <p className="text-gray-700">Para quien gestiona un club, un gimnasio, una piscina u otro lugar deportivo.</p>
-                <nav aria-label="Temas de ayuda">
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6">
-                        {SECCIONES.map(({ id, titulo }) => (
-                            <li key={id}><a href={`#${id}`} className={`${enlace} inline-block py-2.5`}>{titulo}</a></li>
-                        ))}
-                    </ul>
-                </nav>
-            </section>
-
-            {SECCIONES.map(({ id, titulo, contenido }) => (
-                // scroll-mt: el título no queda debajo del menú fijo.
-                <section key={id} id={id} aria-labelledby={`${id}-titulo`} className="scroll-mt-24 bg-white rounded-3xl shadow-xl p-4 sm:p-6 flex flex-col gap-3 text-gray-700">
-                    <h2 id={`${id}-titulo`} className="text-lg font-bold text-blue-900">{titulo}</h2>
-                    {contenido}
-                </section>
-            ))}
-        </main>
+        <PaginaTemas
+            titulo="Ayuda"
+            intro={(
+                <>
+                    Para quien gestiona un club, un gimnasio, una piscina u otro lugar deportivo. ¿Buscas dónde hacer
+                    deporte? Mira <Link to="/como-funciona" className={enlace}>cómo funciona Deporteca</Link>.
+                </>
+            )}
+            secciones={SECCIONES}
+        />
     );
 }
 

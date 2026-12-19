@@ -8,6 +8,7 @@ import Ranking from './pages/Ranking.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
 import Ayuda from './pages/Ayuda.jsx';
+import ComoFunciona from './pages/ComoFunciona.jsx';
 import Articulos from './pages/Articulos.jsx';
 import ArticuloPagina from './pages/ArticuloPagina.jsx';
 import useCatalogos from './hooks/useCatalogos';
@@ -26,7 +27,7 @@ import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
  * - Portada (buscador inicial): pages/Portada.jsx · Resultados (lista y mapa): MainContent.jsx
  * - Ficha de un lugar: pages/FichaLugar.jsx
  * - Listado de artículos: pages/Articulos.jsx · Página de un artículo: pages/ArticuloPagina.jsx
- * - Ayuda para quien gestiona un lugar: pages/Ayuda.jsx
+ * - Ayuda para quien gestiona un lugar: pages/Ayuda.jsx · Para visitantes: pages/ComoFunciona.jsx
  * - Ranking (lo más buscado y los lugares más vistos): pages/Ranking.jsx
  */
 function App() {
@@ -52,25 +53,16 @@ function App() {
         setActiveView(modoMapa ? 'map' : 'list');
     }, [buscarDesdePortada]);
 
-    // Página de inicio: buscador inicial, error o resultados (#24: el menú va por encima de todas).
+    // Página de inicio: buscador inicial o resultados (#24: el menú va por encima de todas).
     let inicio;
     if (showLanding) {
         inicio = (
             <Portada
                 tiposLugar={catalogos.tiposLugar}
                 deportes={catalogos.deportes}
+                falloCatalogos={catalogos.falloCatalogos}
                 onBuscar={handleLandingSearch}
-                onRegistrarse={() => navigate('/cuenta/alta')}
             />
-        );
-    } else if (busqueda.error) {
-        inicio = (
-            <div className="flex items-center justify-center min-h-screen bg-red-50 p-8">
-                <div className="bg-white p-6 rounded-lg shadow-md text-center">
-                    <p className="text-red-600 font-semibold mb-2">Ha ocurrido un error:</p>
-                    <p className="text-gray-700">{busqueda.error}</p>
-                </div>
-            </div>
         );
     } else {
         inicio = (
@@ -95,6 +87,7 @@ function App() {
                 <Route path="/articulos/:slug" element={<ArticuloPagina />} />
                 <Route path="/contacto" element={<Contacto />} />
                 <Route path="/ayuda" element={<Ayuda />} />
+                <Route path="/como-funciona" element={<ComoFunciona />} />
                 {/* «Mi espacio» de los gestores (#73). Las rutas de acceso coinciden con
                     HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}
                 <Route path="/cuenta" element={<RequiereSesion><MisLugares /></RequiereSesion>} />

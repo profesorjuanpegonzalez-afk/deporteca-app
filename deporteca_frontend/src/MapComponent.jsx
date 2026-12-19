@@ -237,9 +237,10 @@ function MapComponent({
                     {origenEsMiUbicacion ? 'Centrar en mi ubicación' : 'Centrar en el punto de partida'}
                 </button>
             )}
-            {lugaresConCoordenadas.length === 0 && (
+            {/* Sin lugares no se dice nada aquí: la página de resultados ya lo explica encima. */}
+            {lugares.length > 0 && lugaresConCoordenadas.length === 0 && (
                 <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(255,255,255,0.9)', padding: '2rem', borderRadius: '1rem', boxShadow: '0 2px 8px #0002', zIndex: 10, textAlign: 'center' }}>
-                    <span className="text-gray-700 text-lg font-semibold">No hay lugares con coordenadas para mostrar en el mapa.</span>
+                    <span className="text-gray-700 text-lg font-semibold">Estos lugares no tienen su ubicación en el mapa. Puedes verlos en la lista.</span>
                 </div>
             )}
         </div>

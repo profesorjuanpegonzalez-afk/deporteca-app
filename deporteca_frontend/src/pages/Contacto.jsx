@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../cuenta/api';
-import { Campo, NotaObligatorios, claseCampo } from '../cuenta/ui';
+import { Campo, Mensaje, NotaObligatorios, claseCampo, claseEnlace } from '../cuenta/ui';
 
 const VACIO = { name: '', email: '', subject: '', message: '' };
 
@@ -51,9 +51,18 @@ function Contacto() {
             <section className="bg-white rounded-3xl shadow-xl p-6 flex flex-col gap-4">
                 <h1 className="text-2xl font-bold text-blue-900">Contacto</h1>
                 <p className="text-gray-700">
-                    ¿Tienes una duda, una sugerencia o has visto algún error? Escríbenos.
-                    Si quieres dar de alta tu entidad, usa «Registrar entidad» en el menú.
+                    ¿Tienes una duda sobre Deporteca, una sugerencia o has visto algún error? Escríbenos.
                 </p>
+                <ul className="list-disc pl-5 flex flex-col gap-2 text-gray-700">
+                    <li>
+                        Este mensaje llega al equipo de Deporteca, no a los lugares. Para preguntar a un club o a un
+                        gimnasio por horarios, precios o plazas, usa los datos de contacto de su ficha.
+                    </li>
+                    <li>
+                        Si quieres que tu club, gimnasio o piscina salga en la web,{' '}
+                        <Link to="/cuenta/alta" className={`${claseEnlace} underline`}>registra tu entidad</Link>.
+                    </li>
+                </ul>
 
                 <form onSubmit={enviar} className="flex flex-col gap-3">
                     <NotaObligatorios />
@@ -64,20 +73,13 @@ function Contacto() {
                         <input type="email" name="email" value={datos.email} onChange={cambiar} required autoComplete="email" placeholder="nombre@ejemplo.es" className={claseCampo} />
                     </Campo>
                     <Campo etiqueta="Asunto" requerido>
-                        <input name="subject" value={datos.subject} onChange={cambiar} required maxLength={200} placeholder="Ej.: Duda sobre los horarios de un lugar" className={claseCampo} />
+                        <input name="subject" value={datos.subject} onChange={cambiar} required maxLength={200} placeholder="Ej.: Un dato de una ficha está mal" className={claseCampo} />
                     </Campo>
                     <Campo etiqueta="Mensaje" requerido>
                         <textarea name="message" value={datos.message} onChange={cambiar} required rows={6} className={claseCampo} />
                     </Campo>
 
-                    {estado && (
-                        <p
-                            role={estado.tipo === 'error' ? 'alert' : 'status'}
-                            className={`rounded-lg p-3 text-sm ${estado.tipo === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}
-                        >
-                            {estado.texto}
-                        </p>
-                    )}
+                    <Mensaje mensaje={estado} />
 
                     <button
                         type="submit"
