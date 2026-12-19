@@ -53,6 +53,8 @@ Para que funcione hay que activar GitHub Pages una vez. Solo puede hacerlo el ad
 
 Mientras no esté activado, esas direcciones no existen: el workflow compila, deja un aviso y no publica nada.
 
+Cuando las dos direcciones se abran, cambia el enlace al manual que hay en el inicio del admin (`deporteca_project/templates/admin/index.html`): ahora lleva a GitHub, y en la web publicada se lee mejor.
+
 Si cambia la dirección (otro nombre de repositorio o un dominio propio), actualiza `site_url` en `docs/zensical.toml` y `docs/zensical.en.toml`.
 
 ## Añadir una página

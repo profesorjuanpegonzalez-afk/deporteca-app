@@ -21,6 +21,7 @@ Para poder avanzar se eligió un comportamiento en cada caso. Todos se pueden ca
 | **Orden de la búsqueda por cercanía** | Primero los verificados y, dentro de cada grupo, los más cercanos | Issue nuevo | Solo se nota si salen lugares que no pagan |
 | **Proveedor de direcciones** | Nominatim público: gratis, sin clave y con límites de uso | Variables `DEPORTECA_GEOCODER_*`. Ver [las opciones](produccion.md#busqueda-de-direcciones-geocodificacion) | Nada visible: más margen de uso |
 | **Horarios** | No hay un campo propio: van en la descripción del lugar | Issue nuevo | Con un campo, se podrían mostrar aparte o filtrar |
+| **Duración de los códigos por correo** | 15 minutos para confirmar el correo y 3 para cambiar la contraseña | Issue nuevo (`ACCOUNT_*_BY_CODE_TIMEOUT` en `settings.py`, y los textos que dicen los minutos) | Con más tiempo, menos gente tendría que pedir otro código |
 | **Doble factor en el admin** | Obligatorio para todo el personal | No tiene interruptor, a propósito | — |
 
 !!! note "Variables en producción"
@@ -64,7 +65,7 @@ Solo los puede cambiar quien administra el repositorio, en *Settings*:
 
 ### 5. Piloto
 
-1. **Pruebas generales** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): en el móvil y en el ordenador. Buscar y filtrar, mapa y «Cómo llegar», ficha, alta con cuenta, «Mi espacio», contacto, artículos y ranking. Cada fallo, en un issue con la etiqueta `bug`. El diseño móvil se ha revisado con un navegador simulado, así que conviene probarlo en teléfonos reales, sobre todo en un iPhone. Falta también [instalar la app](produccion.md#comprobar-que-funciona) en un Android y en un iPhone; si funciona, cierra [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
+1. **Pruebas generales** ([#66](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/66)): en el móvil y en el ordenador. Buscar y filtrar, mapa y «Cómo llegar», ficha, alta con cuenta, «Mi espacio», contacto, artículos y ranking. En la administración, aprobar un lugar siguiendo el [manual](manual-administracion.md#aprobar-un-lugar). Lee también las páginas `/como-funciona` y `/ayuda`: si algo no se entiende, también es un fallo. Cada fallo, en un issue con la etiqueta `bug`. El diseño móvil se ha revisado con un navegador simulado, así que conviene probarlo en teléfonos reales, sobre todo en un iPhone. Falta también [instalar la app](produccion.md#comprobar-que-funciona) en un Android y en un iPhone; si funciona, cierra [#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54).
 2. **Usuarios de prueba** ([#67](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/67)): lista de deportistas y entidades, forma de recoger su opinión y mensaje de invitación.
 
 ## Datos para los textos legales

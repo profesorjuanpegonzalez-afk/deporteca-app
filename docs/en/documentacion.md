@@ -56,6 +56,8 @@ GitHub Pages has to be enabled once for this to work. Only the repository admini
 
 Until it is enabled, those addresses don't exist: the workflow builds, leaves a notice and publishes nothing.
 
+Once both addresses open, change the link to the manual on the admin's start page (`deporteca_project/templates/admin/index.html`): it now leads to GitHub, and the manual reads better on the published site.
+
 If the address changes (another repository name or a custom domain), update `site_url` in `docs/zensical.toml` and `docs/zensical.en.toml`.
 
 ## Adding a page
