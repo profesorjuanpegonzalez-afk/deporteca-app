@@ -12,3 +12,5 @@ whitenoise==6.12.0
 # Cuentas de gestores (#71): registro, confirmación de correo y contraseña, en modo API.
 # mfa: doble factor del personal en /admin/ (#68), con el código QR
 django-allauth[headless,mfa]==65.23.1
+# Cargar lugares desde una hoja de cálculo (#64)
+openpyxl==3.1.5

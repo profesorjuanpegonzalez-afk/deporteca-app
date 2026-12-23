@@ -6,6 +6,7 @@ servicio compatible con la API de Nominatim, sin cambiar código.
 """
 
 import logging
+import re
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
@@ -77,3 +78,22 @@ def _buscar_punto(direccion):
         logger.warning("Dirección no encontrada.")
         return None
     return Point(resultado.latitude, resultado.longitude)
+
+
+def buscar_en_provincia(direccion, provincia=''):
+    """Coordenadas de una dirección de España, o None si no se encuentra.
+
+    A diferencia de `_buscar_punto`, deja pasar los errores del proveedor: quien busca muchas
+    seguidas tiene que parar si no responde.
+    """
+    # Nominatim no entiende estas abreviaturas.
+    texto = re.sub(r'\bs\s*/\s*n\b\.?', '', direccion, flags=re.IGNORECASE)
+    texto = re.sub(r'^\s*c(/|\.)\s*', 'Calle ', texto, flags=re.IGNORECASE)
+    texto = re.sub(r'^\s*av(da|d)?\.\s*', 'Avenida ', texto, flags=re.IGNORECASE)
+    partes = [' '.join(parte.split()) for parte in texto.split(',')]
+    provincia = provincia.split('/')[0]  # «Valencia/València»
+    if provincia and provincia.lower() not in texto.lower():
+        partes.append(provincia)
+    resultado = crear_geocodificador().geocode(
+        ', '.join(parte for parte in partes if parte), timeout=5, country_codes='es')
+    return Point(resultado.latitude, resultado.longitude) if resultado else None

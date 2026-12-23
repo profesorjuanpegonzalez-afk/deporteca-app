@@ -1,0 +1,36 @@
+{% extends "admin/lugares/lugar/carga_base.html" %}
+
+{% block content %}
+<div id="content-main" class="carga">
+  <div class="texto">
+    <p><a href="{% url "admin:lugares_lugar_cargar_plantilla" %}">Descarga la plantilla</a> y rellena un lugar en cada fila. Las columnas con asterisco son obligatorias. En la hoja «Valores» están los tipos de lugar, las provincias y los deportes que se pueden escribir. Si un lugar tiene varios deportes, sepáralos con comas.</p>
+    <p>También vale una lista tuya, si tiene esas mismas columnas. Antes de cargar nada verás qué pasará con cada fila.</p>
+  </div>
+  <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="campo">
+      {{ form.archivo.errors }}
+      <label for="{{ form.archivo.id_for_label }}">{{ form.archivo.label }}</label>
+      {{ form.archivo }}
+      <p class="help" id="{{ form.archivo.id_for_label }}_helptext">{{ form.archivo.help_text }}</p>
+    </div>
+    <div class="campo">
+      {{ form.estado.errors }}
+      <fieldset>
+        <legend>{{ form.estado.label }}</legend>
+        {{ form.estado }}
+      </fieldset>
+    </div>
+    <div class="campo">
+      {{ form.suscripcion_hasta.errors }}
+      <label for="{{ form.suscripcion_hasta.id_for_label }}">{{ form.suscripcion_hasta.label }}</label>
+      {{ form.suscripcion_hasta }}
+      <p class="help" id="{{ form.suscripcion_hasta.id_for_label }}_helptext">{{ form.suscripcion_hasta.help_text }}</p>
+    </div>
+    <div class="botones">
+      <input type="submit" class="default" value="Revisar la lista">
+      <a href="{% url "admin:lugares_lugar_changelist" %}" class="button">Volver sin cambiar nada</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

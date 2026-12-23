@@ -545,12 +545,13 @@ class Lugar(models.Model):
         self.requiere_documentacion = bool(motivos)
         self.motivo_documentacion = " | ".join(motivos)
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, geocodificar=True, **kwargs):
+        # geocodificar=False: la carga de una lista busca las direcciones después, por tandas (#64).
         update_fields = kwargs.get('update_fields')
         if update_fields is not None and not update_fields:
             return super().save(*args, **kwargs)  # lista vacía: Django no guarda nada
 
-        if self.direccion and (self.latitud is None or self.longitud is None):
+        if geocodificar and self.direccion and (self.latitud is None or self.longitud is None):
             geolocator = crear_geocodificador()
             try:
                 location = geolocator.geocode(self.direccion, timeout=5)

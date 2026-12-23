@@ -15,6 +15,7 @@ Each section is one task. Go straight to the one you need:
 - [Two venues with the same name or CIF](#two-venues-with-the-same-name-or-cif)
 - [Changing a venue's details](#changing-a-venues-details)
 - [Creating a venue by hand](#creating-a-venue-by-hand)
+- [Loading many venues at once](#loading-many-venues-at-once)
 - [Changing a venue's manager](#changing-a-venues-manager)
 - [Articles: writing and publishing](#articles-writing-and-publishing)
 - [Reading and answering messages](#reading-and-answering-messages)
@@ -165,6 +166,28 @@ It's best for each organisation to register itself on the website, with **Regist
 3. Leave the latitude and longitude empty: they are looked up automatically.
 4. Press **Guardar y continuar editando**.
 5. The box with the buttons to [approve it](#approving-a-venue) appears at the top.
+
+## Loading many venues at once
+
+If you have a list of venues, you can load it from a spreadsheet (.xlsx or .csv), with one venue per row and 300 at most.
+
+1. On the start page, press **Lugares deportivos** and, at the top, **Cargar desde una hoja de cálculo** (load from a spreadsheet).
+2. Press **Descarga la plantilla** (download the template) and fill it in. Your own list works too, if it has the same columns.
+    - The name, type of venue, address and province are required.
+    - If a venue has several sports, separate them with commas. They must be written as in the «Valores» sheet.
+    - Fill in the CIF / NIF if you have it: without it, the venue isn't shown on the site.
+3. Choose the file and **how they are loaded** («Cómo se cargan»): to be approved, approved, or approved with the fee paid. Only choose approved if you have already checked the details.
+4. Press **Revisar la lista** (review the list). Nothing is loaded yet: you will see what will happen to each row and any errors.
+5. Press **Cargar** (load). Only the rows without errors go in.
+6. Deporteca looks up the addresses on the map. It takes a little over a second per venue: keep the page open until it says **Búsqueda terminada** (search finished).
+
+**If a row has errors,** correct it in your file and upload the whole file again. Venues that already exist, with the same name in the same province, are neither repeated nor changed.
+
+**If an address isn't found,** a list appears at the end. Open each venue and correct the address, or type the latitude and longitude yourself. Until then, the venue isn't on the map. To search again, press **Buscar direcciones en el mapa** in the list of venues.
+
+**Check the points on the map on the site:** sometimes an address leads to a similar street.
+
+Venues loaded this way have no manager, and no emails are sent to anyone.
 
 ## Changing a venue's manager
 

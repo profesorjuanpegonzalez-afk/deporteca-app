@@ -102,6 +102,7 @@ El [manual de administración](manual-administracion.md) explica cada tarea paso
 - [Aprobar](manual-administracion.md#aprobar-un-lugar), rechazar o quitar lugares de la web. La ficha de cada lugar dice qué le falta y cuál es el siguiente paso.
 - [Marcar y renovar cuotas](manual-administracion.md#marcar-y-renovar-cuotas), con la fecha en la que terminan.
 - Revisar los lugares que tienen el mismo nombre o CIF que otro.
+- [Cargar muchos lugares a la vez](manual-administracion.md#cargar-muchos-lugares-a-la-vez) desde una hoja de cálculo, viendo antes qué pasará con cada fila.
 - Crear lugares a mano, cambiar cualquier dato y elegir quién los gestiona.
 - Añadir **eventos** a un lugar, con sus fechas y su precio. Cuando terminan, dejan de salir en la web.
 - Escribir artículos, publicarlos o dejarlos en borrador.

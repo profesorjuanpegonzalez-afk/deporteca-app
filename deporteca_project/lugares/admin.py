@@ -15,6 +15,7 @@ from .models import (
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
     Servicio, Articulo, InteraccionLugar
 )
+from .carga_admin import CargaDeLugares
 from .situacion_admin import CuotaForm, aplicar_aprobacion, que_pasara, situacion
 from .tareas_admin import tareas_de_hoy
 
@@ -113,7 +114,7 @@ class SituacionFilter(admin.SimpleListFilter):
 
 
 @admin.register(Lugar)
-class LugarAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
+class LugarAdmin(CargaDeLugares, SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     form = LugarAdminForm
     change_form_template = 'admin/lugares/lugar/change_form.html'  # la misma en las secciones por tipo
     list_display = (
@@ -251,6 +252,7 @@ class LugarAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     def get_urls(self):
         nombre = f'{self.opts.app_label}_{self.opts.model_name}'
         return [
+            *self.urls_de_carga(),
             path('<path:object_id>/aprobar/', self.admin_site.admin_view(self.aprobar_view),
                  name=f'{nombre}_aprobar'),
             path('<path:object_id>/aprobar-con-cuota/', self.admin_site.admin_view(self.aprobar_view),
