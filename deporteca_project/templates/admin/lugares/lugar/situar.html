@@ -1,0 +1,35 @@
+{% extends "admin/lugares/lugar/carga_base.html" %}
+
+{% block content %}
+<div id="content-main" class="carga">
+  <div class="texto">
+    {% if fallo %}
+      <p class="mal" role="alert">El servicio de mapas no responde. Lo que ya se ha encontrado está guardado. Prueba otra vez dentro de un rato.</p>
+    {% elif seguir %}
+      <p role="status">Buscando direcciones. Quedan: {{ quedan }}. Tarda algo más de un segundo por lugar: deja esta página abierta.</p>
+    {% elif terminado %}
+      <p role="status"><strong>Búsqueda terminada.</strong> Comprueba en la web que los puntos del mapa están bien: a veces una dirección lleva a otra calle parecida.</p>
+    {% elif quedan %}
+      <p>Hay lugares con dirección que todavía no tienen su punto en el mapa: {{ quedan }}. Aparecen en la lista de resultados, pero no en el mapa.</p>
+    {% else %}
+      <p>Todos los lugares con dirección tienen ya su punto en el mapa.</p>
+    {% endif %}
+  </div>
+  <form method="post" id="situar">{% csrf_token %}
+    <input type="hidden" name="desde" value="{{ desde }}">
+    <div class="botones">
+      {% if quedan %}<input type="submit" class="default" value="{% if desde or fallo %}Seguir buscando{% else %}Buscar direcciones{% endif %}">{% endif %}
+      <a href="{% url "admin:lugares_lugar_changelist" %}" class="button">Ir a la lista de lugares</a>
+    </div>
+  </form>
+  {% if cuantos_no_encontrados %}
+    <div class="texto">
+      <p>No se han encontrado: {{ cuantos_no_encontrados }}. Abre cada uno y corrige la dirección, o escribe tú la latitud y la longitud.</p>
+      <ul>
+        {% for lugar in no_encontrados %}<li><a href="{% url "admin:lugares_lugar_change" lugar.pk %}">{{ lugar.nombre }}</a>: {{ lugar.direccion }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if seguir %}<script>document.getElementById('situar').submit();</script>{% endif %}
+</div>
+{% endblock %}

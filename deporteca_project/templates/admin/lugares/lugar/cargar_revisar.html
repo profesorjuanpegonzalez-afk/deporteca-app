@@ -1,0 +1,53 @@
+{% extends "admin/lugares/lugar/carga_base.html" %}
+
+{% block content %}
+<div id="content-main" class="carga">
+  <p>Todavía no se ha cargado nada. Esto es lo que pasará:</p>
+  <ul>
+    <li><strong>Se cargarán: {{ buenas }}.</strong>{% if buenas %} De ellos, saldrán en la web al momento: {{ saldran }}.{% endif %}</li>
+    {% if con_errores %}<li><strong>Con errores: {{ con_errores }}.</strong> No se cargarán. Corrígelos en tu archivo y súbelo otra vez entero: los que ya estén cargados no se repiten.</li>{% endif %}
+    {% if repetidas %}<li><strong>Repetidos: {{ repetidas }}.</strong> Ya hay un lugar con el mismo nombre en esa provincia. No se cargarán ni cambiarán el que ya existe.</li>{% endif %}
+    <li>Cómo se cargan: {{ estado }}{% if hasta %} (hasta el {{ hasta|date:"d/m/Y" }}){% endif %}.</li>
+    {% if sin_usar %}<li>Columnas que no se usan: {% for columna in sin_usar %}«{{ columna }}»{% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}
+  </ul>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="clave" value="{{ clave }}">
+    <div class="botones">
+      {% if buenas %}<input type="submit" class="default" value="{{ boton }}">{% endif %}
+      <a href="{% url "admin:lugares_lugar_cargar" %}" class="button">Subir otro archivo</a>
+      <input type="submit" name="cancelar" value="Cancelar">
+    </div>
+  </form>
+  <div class="tabla" tabindex="0" role="region" aria-label="Lugares de la lista">
+    <table>
+      <thead><tr><th scope="col">Fila</th><th scope="col">Nombre</th><th scope="col">Qué pasará</th><th scope="col">Tipo</th><th scope="col">Provincia</th><th scope="col">Dirección</th><th scope="col">CIF / NIF</th><th scope="col">Deportes</th></tr></thead>
+      <tbody>
+        {% for fila in filas %}
+          <tr>
+            <td class="numero">{{ fila.numero }}</td>
+            <td>{{ fila.nombre|default:"-" }}</td>
+            <td class="que-pasara">
+              {% if fila.errores %}
+                <p class="mal">No se carga:</p>
+                <ul>{% for error in fila.errores %}<li>{{ error }}</li>{% endfor %}</ul>
+              {% elif fila.repetido %}
+                <p>No se carga: ya existe.</p>
+              {% elif fila.que_falta %}
+                <p>Se carga, pero no saldrá en la web: {{ fila.que_falta }}.</p>
+              {% else %}
+                <p>Se carga y sale en la web.</p>
+              {% endif %}
+              {% for aviso in fila.avisos %}<p>{{ aviso }}</p>{% endfor %}
+            </td>
+            <td>{% if fila.errores %}-{% else %}{{ fila.lugar.get_tipo_display }}{% endif %}</td>
+            <td>{{ fila.lugar.provincia|default:"-" }}</td>
+            <td>{{ fila.lugar.direccion|default:"-" }}</td>
+            <td>{{ fila.lugar.cif|default:"-" }}</td>
+            <td>{{ fila.deportes|join:", "|default:"-" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

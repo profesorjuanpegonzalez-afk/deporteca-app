@@ -1,4 +1,5 @@
 import datetime
+import io
 import json
 import os
 import subprocess
@@ -13,15 +14,18 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from rest_framework import status
 from geopy.adapters import AdapterHTTPError
 from geopy.exc import GeocoderServiceError, GeocoderUnavailable
+from geopy.point import Point
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from .filters import LugarFilter
+from .geocodificacion import buscar_en_provincia
 from .models import (
     Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, InteraccionLugar, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
     TipoCompeticion, TipoEvento, TipoServicioOferta,
@@ -3269,3 +3273,227 @@ class RankingTests(APITestCase):
 
     def test_solo_lectura(self):
         self.assertEqual(self.client.post(self.URL, {}).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+def hoja_xlsx(*filas, titulos=('Nombre *', 'Tipo de lugar *', 'Dirección *', 'Provincia *', 'CIF / NIF', 'Deportes', 'Teléfono')):
+    from openpyxl import Workbook
+    libro = Workbook()
+    for fila in (titulos, *filas):
+        libro.active.append(list(fila))
+    salida = io.BytesIO()
+    libro.save(salida)
+    return SimpleUploadedFile('lugares.xlsx', salida.getvalue())
+
+
+class CargarLugaresTests(TestCase):
+    """Cargar lugares desde una hoja de cálculo, en el admin (#64)."""
+
+    CARGAR = '/admin/lugares/lugar/cargar/'
+    REVISAR = '/admin/lugares/lugar/cargar/revisar/'
+    SITUAR = '/admin/lugares/lugar/situar/'
+    BUENA = ('Club Norte', 'Club / asociación', 'Calle Mayor, 1, Burgos', 'Burgos', 'g-12345678', 'Tenis, pádel', 947000000.0)
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.jefa = get_user_model().objects.create_superuser('jefa', 'jefa@example.org', 'x')
+        comunidad = ComunidadAutonoma.objects.create(nombre='Castilla y León de prueba')
+        otra = ComunidadAutonoma.objects.create(nombre='Otra de prueba')
+        cls.burgos = Provincia.objects.get_or_create(nombre='Burgos', defaults={'comunidad_autonoma': comunidad})[0]
+        cls.valencia = Provincia.objects.get_or_create(
+            nombre='Valencia/València', defaults={'comunidad_autonoma': otra})[0]
+        cls.bizkaia = Provincia.objects.get_or_create(nombre='Bizkaia', defaults={'comunidad_autonoma': otra})[0]
+        for nombre in ('Tenis', 'Pádel', 'Fútbol 7', 'Fútbol Sala'):
+            Deporte.objects.get_or_create(nombre=nombre)
+
+    def setUp(self):
+        entrar_como_personal(self.client, self.jefa)
+        # Ninguna prueba sale a internet ni espera entre búsquedas.
+        self.buscar = mock.patch('lugares.carga_admin.buscar_en_provincia', return_value=None).start()
+        self.geocodificador = mock.patch('lugares.models.crear_geocodificador').start()
+        mock.patch('lugares.carga_admin.PAUSA_ENTRE_BUSQUEDAS', 0).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def _subir(self, archivo, estado='pending', **datos):
+        return self.client.post(self.CARGAR, {'archivo': archivo, 'estado': estado, **datos})
+
+    def _revisar(self, *filas, **opciones):
+        archivo = hoja_xlsx(*filas, **({'titulos': opciones.pop('titulos')} if 'titulos' in opciones else {}))
+        self.assertRedirects(self._subir(archivo, **opciones), self.REVISAR, fetch_redirect_response=False)
+        return self.client.get(self.REVISAR)
+
+    def _confirmar(self, pagina):
+        return self.client.post(self.REVISAR, {'clave': pagina.context['clave']})
+
+    def _errores(self, *fila, **opciones):
+        return ' '.join(self._revisar(fila, **opciones).context['filas'][0].errores)
+
+    def test_de_principio_a_fin(self):
+        pagina = self._revisar(self.BUENA)
+        self.assertContains(pagina, 'Cargar 1 lugar')
+        self.assertEqual(Lugar.objects.count(), 0)  # revisar no guarda nada
+
+        respuesta = self._confirmar(pagina)
+        self.assertRedirects(respuesta, self.SITUAR + '?empezar=1', fetch_redirect_response=False)
+        lugar = Lugar.objects.get()
+        self.assertEqual(
+            (lugar.nombre, lugar.tipo, lugar.cif, lugar.telefono, lugar.provincia, lugar.comunidad_autonoma, lugar.estado_aprobacion),
+            ('Club Norte', 'club_asociacion', 'G12345678', '947000000', self.burgos, self.burgos.comunidad_autonoma, 'pending'))
+        self.assertEqual({o.deporte.nombre for o in lugar.ofertas_deportivas.all()}, {'Tenis', 'Pádel'})
+        self.geocodificador.assert_not_called()  # las direcciones se buscan después, por tandas
+        from django.contrib.admin.models import LogEntry
+        self.assertIn('hoja de cálculo', LogEntry.objects.get().change_message)
+
+        # Doble clic: la segunda vez no carga nada.
+        self.assertRedirects(self._confirmar(pagina), self.CARGAR, fetch_redirect_response=False)
+        self.assertEqual(Lugar.objects.count(), 1)
+
+    def test_las_filas_malas_no_frenan_a_las_buenas(self):
+        pagina = self._revisar(self.BUENA, ('Sin provincia', 'Gimnasio', 'Calle 2'), ('', '', '', ''))
+        self.assertEqual((pagina.context['buenas'], pagina.context['con_errores']), (1, 1))
+        self.assertContains(pagina, 'Falta «Provincia»')
+        self._confirmar(pagina)
+        self.assertEqual(list(Lugar.objects.values_list('nombre', flat=True)), ['Club Norte'])
+
+        # Se corrige y se sube la lista entera: solo entra el que faltaba.
+        pagina = self._revisar(self.BUENA, ('Sin provincia', 'Gimnasio', 'Calle 2', 'Burgos'))
+        self.assertEqual((pagina.context['buenas'], pagina.context['repetidas']), (1, 1))
+        self._confirmar(pagina)
+        self.assertEqual(Lugar.objects.count(), 2)
+
+    def test_errores_que_se_explican(self):
+        self.assertIn('¿Querías decir', self._errores('A', 'Gimnasio', 'Calle 1', 'Burgo'))
+        self.assertIn('«Fútbol 7» o «Fútbol Sala»', self._errores('A', 'Gimnasio', 'Calle 1', 'Burgos', '', 'futbol'))
+        self.assertIn('letras dañadas', self._errores('Alcorc\ufffdn', 'Gimnasio', 'Calle 1', 'Burgos'))
+        self.assertIn('no es un tipo de lugar', self._errores('A', 'Bar', 'Calle 1', 'Burgos'))
+        base = ('Nombre', 'Tipo', 'Dirección', 'Provincia')
+        for titulo, valor in (('Correo', 'no-es-un-correo'), ('Web', 'dos palabras'), ('Accesible', 'quizá'),
+                              ('Latitud', '40,4'), ('Instagram', 'javascript://alert(1)')):
+            with self.subTest(titulo):
+                self.assertTrue(self._errores('A', 'Gimnasio', 'Calle 1', 'Burgos', valor, titulos=(*base, titulo)))
+
+    def test_valores_escritos_de_otra_forma(self):
+        titulos = ('NOMBRE', 'tipo', 'direccion', 'provincia', 'Web', 'Instagram', 'Latitud', 'Longitud', 'Accesible', 'Notas')
+        pagina = self._revisar(
+            ('Uno', 'CLUB', 'Calle 1', 'valencia', 'club.example', '@club.uno', '39,4699', -0.3763, 'Sí', 'x'),
+            ('Dos', 'polideportivo', 'Calle 2', 'Vizcaya'), titulos=titulos)
+        uno, dos = pagina.context['filas']
+        self.assertEqual((uno.errores, dos.errores), ([], []))
+        self.assertEqual((uno.lugar.provincia, dos.lugar.provincia), (self.valencia, self.bizkaia))
+        self.assertEqual(uno.lugar.web, 'https://club.example')
+        self.assertEqual(uno.lugar.instagram_link, 'https://www.instagram.com/club.uno')
+        self.assertEqual((str(uno.lugar.latitud), str(uno.lugar.longitud)), ('39.469900', '-0.376300'))
+        self.assertTrue(uno.lugar.accesible)
+        self.assertEqual(pagina.context['sin_usar'], ['Notas'])
+
+    def test_repetidos_y_mismo_cif(self):
+        Lugar.objects.create(nombre='Club Sur', provincia=self.burgos, cif='B1')
+        pagina = self._revisar(
+            ('club  sur', 'Gimnasio', 'Calle 1', 'Burgos'),      # ya existe
+            ('Club Este', 'Gimnasio', 'Calle 2', 'Burgos', 'b1'),  # otro con el mismo CIF
+            ('Club Este', 'Gimnasio', 'Calle 3', 'Burgos'),      # repetido dentro del archivo
+            ('Club Este', 'Gimnasio', 'Calle 4', 'Bizkaia'))     # mismo nombre en otra provincia
+        filas = pagina.context['filas']
+        self.assertEqual([fila.repetido for fila in filas], [True, False, True, False])
+        self.assertIn('mismo CIF', filas[1].avisos[0])
+        self.assertIn('mismo nombre', filas[3].avisos[0])
+        self._confirmar(pagina)
+        self.assertEqual(Lugar.objects.filter(nombre='Club Este', requiere_documentacion=True).count(), 2)
+
+    def test_aprobados_con_cuota(self):
+        hasta = timezone.localdate() + datetime.timedelta(days=365)
+        sin_cif = ('Sin CIF', 'Gimnasio', 'Calle 2', 'Burgos')
+        with override_settings(DEPORTECA_MOSTRAR_NO_VERIFICADOS=False):
+            pagina = self._revisar(self.BUENA, sin_cif, estado='approved_paid', suscripcion_hasta=hasta.isoformat())
+            self.assertEqual(pagina.context['saldran'], 1)
+            self.assertIn('CIF', pagina.context['filas'][1].que_falta)
+            self._confirmar(pagina)
+            self.assertEqual([lugar.nombre for lugar in Lugar.objects.publicables()], ['Club Norte'])
+        self.assertEqual(Lugar.objects.get(nombre='Club Norte').suscripcion_hasta, hasta)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_aprobados_sin_cuota(self):
+        self._confirmar(self._revisar(self.BUENA, estado='approved'))
+        lugar = Lugar.objects.get()
+        self.assertEqual((lugar.estado_aprobacion, lugar.suscripcion_activa), ('approved', False))
+
+    def test_csv_de_excel_en_espanol(self):
+        texto = 'Nombre;Tipo;Dirección;Provincia\r\nPeña Ciclista;Otro;"Calle 1; bajo";Burgos\r\n'
+        self._subir(SimpleUploadedFile('lista.csv', texto.encode('cp1252')))
+        fila, = self.client.get(self.REVISAR).context['filas']
+        self.assertEqual((fila.errores, fila.lugar.nombre, fila.lugar.direccion), ([], 'Peña Ciclista', 'Calle 1; bajo'))
+
+    def test_archivos_que_no_valen(self):
+        casos = {
+            'tiene que ser .xlsx o .csv': SimpleUploadedFile('lista.pdf', b'x'),
+            'No se ha podido leer': SimpleUploadedFile('lista.xlsx', b'no es un excel'),
+            'Faltan columnas obligatorias': SimpleUploadedFile('lista.csv', b'Nombre,Tipo\nA,Otro\n'),
+            'No se encuentra la fila con los': SimpleUploadedFile('lista.csv', b'a,b\n1,2\n'),
+            'La lista está vacía': hoja_xlsx(),
+            'Hay más de una columna': SimpleUploadedFile('lista.csv', b'Nombre,Club,Tipo\nA,B,Otro\n'),
+            'Hay más de 300 lugares': hoja_xlsx(*[(f'Club {n}', 'Otro', 'Calle', 'Burgos') for n in range(301)]),
+        }
+        for mensaje, archivo in casos.items():
+            with self.subTest(mensaje):
+                self.assertContains(self._subir(archivo), mensaje)
+
+    def test_la_plantilla_se_puede_subir(self):
+        from openpyxl import load_workbook
+        libro = load_workbook(io.BytesIO(self.client.get(self.CARGAR + 'plantilla/').content))
+        libro['Lugares'].cell(row=2, column=1, value='Desde la plantilla')
+        for columna, valor in enumerate(('Gimnasio', 'Calle 1', 'Burgos'), start=2):
+            libro['Lugares'].cell(row=2, column=columna, value=valor)
+        salida = io.BytesIO()
+        libro.save(salida)
+        self._subir(SimpleUploadedFile('p.xlsx', salida.getvalue()))
+        pagina = self.client.get(self.REVISAR)
+        self.assertEqual((pagina.context['buenas'], pagina.context['sin_usar']), (1, []))
+
+    def test_buscar_direcciones_por_tandas(self):
+        lugares = [Lugar(nombre=f'Club {n}', direccion=f'Calle {n}', provincia=self.burgos) for n in range(12)]
+        for lugar in lugares:
+            lugar.save(geocodificar=False)
+        self.buscar.side_effect = lambda direccion, provincia: None if direccion == 'Calle 3' else Point(42.34, -3.69)
+
+        pagina = self.client.post(self.SITUAR, {'desde': 0})
+        self.assertEqual((pagina.context['quedan'], pagina.context['seguir']), (2, True))
+        pagina = self.client.post(self.SITUAR, {'desde': pagina.context['desde']})
+        self.assertTrue(pagina.context['terminado'])
+        self.assertEqual([lugar.nombre for lugar in pagina.context['no_encontrados']], ['Club 3'])
+        self.assertEqual(self.buscar.call_count, 12)  # el que no se encuentra no se repite sin fin
+        self.assertEqual(Lugar.objects.filter(latitud__isnull=False).count(), 11)
+
+    def test_si_el_servicio_de_mapas_falla_se_para(self):
+        Lugar(nombre='Club', direccion='Calle 1').save(geocodificar=False)
+        self.buscar.side_effect = GeocoderUnavailable('caído')
+        pagina = self.client.post(self.SITUAR, {'desde': 0})
+        self.assertEqual((pagina.context['fallo'], pagina.context['seguir'], pagina.context['quedan']), (True, False, 1))
+        self.assertContains(pagina, 'no responde')
+
+    def test_abreviaturas_de_las_direcciones(self):
+        with mock.patch('lugares.geocodificacion.crear_geocodificador') as crear:
+            crear.return_value.geocode.return_value = None
+            buscar_en_provincia('C/ Asturias, s/n, 28320 Pinto', 'Madrid')
+            buscar_en_provincia('Av. del Puerto, 3, Valencia', 'Valencia/València')
+        self.assertEqual([llamada.args[0] for llamada in crear.return_value.geocode.call_args_list],
+                         ['Calle Asturias, 28320 Pinto, Madrid', 'Avenida del Puerto, 3, Valencia'])
+
+    def test_permisos(self):
+        from django.contrib.auth.models import Permission
+        persona = get_user_model().objects.create_user('persona', password='x', is_staff=True)
+        persona.user_permissions.add(Permission.objects.get(codename='view_lugar'))
+        entrar_como_personal(self.client, persona)
+        for url in (self.CARGAR, self.REVISAR, self.CARGAR + 'plantilla/', self.SITUAR):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        self.assertNotContains(self.client.get('/admin/lugares/lugar/'), 'Cargar desde una hoja')
+
+    def test_el_boton_solo_esta_en_la_lista_general(self):
+        lista = self.client.get('/admin/lugares/lugar/')
+        self.assertContains(lista, 'Cargar desde una hoja')
+        self.assertContains(lista, 'Buscar direcciones en el mapa')
+        self.assertNotContains(self.client.get('/admin/lugares/lugargimnasio/'), 'Cargar desde una hoja')
+
+    def test_cancelar(self):
+        self._revisar(self.BUENA)
+        self.client.post(self.REVISAR, {'cancelar': 'Cancelar'})
+        self.assertRedirects(self.client.get(self.REVISAR), self.CARGAR, fetch_redirect_response=False)
+        self.assertEqual(Lugar.objects.count(), 0)

@@ -12,6 +12,7 @@ Cada apartado es una tarea. Ve directamente al que necesites:
 - [Dos lugares con el mismo nombre o CIF](#dos-lugares-con-el-mismo-nombre-o-cif)
 - [Cambiar los datos de un lugar](#cambiar-los-datos-de-un-lugar)
 - [Crear un lugar a mano](#crear-un-lugar-a-mano)
+- [Cargar muchos lugares a la vez](#cargar-muchos-lugares-a-la-vez)
 - [Cambiar el gestor de un lugar](#cambiar-el-gestor-de-un-lugar)
 - [Artículos: escribir y publicar](#articulos)
 - [Leer y contestar mensajes](#leer-y-contestar-mensajes)
@@ -162,6 +163,28 @@ Lo mejor es que cada entidad se registre sola, en la web, con **Registrar entida
 3. Deja vacías la latitud y la longitud: se buscan solas.
 4. Pulsa **Guardar y continuar editando**.
 5. Arriba sale el recuadro con los botones para [aprobarlo](#aprobar-un-lugar).
+
+## Cargar muchos lugares a la vez
+
+Si tienes una lista de lugares, puedes cargarla desde una hoja de cálculo (.xlsx o .csv), con un lugar en cada fila y 300 como máximo.
+
+1. En el inicio, pulsa **Lugares deportivos** y, arriba, **Cargar desde una hoja de cálculo**.
+2. Pulsa **Descarga la plantilla** y rellénala. También vale una lista tuya, si tiene las mismas columnas.
+    - Son obligatorios el nombre, el tipo de lugar, la dirección y la provincia.
+    - Si un lugar tiene varios deportes, sepáralos con comas. Tienen que estar escritos como en la hoja «Valores».
+    - Escribe el CIF / NIF si lo tienes: sin él, el lugar no sale en la web.
+3. Elige el archivo y **cómo se cargan**: por aprobar, aprobados, o aprobados y con la cuota pagada. Elige aprobados solo si ya has comprobado los datos.
+4. Pulsa **Revisar la lista**. Todavía no se carga nada: verás qué pasará con cada fila y qué errores hay.
+5. Pulsa **Cargar**. Entran solo las filas sin errores.
+6. Deporteca busca las direcciones en el mapa. Tarda algo más de un segundo por lugar: deja la página abierta hasta que diga **Búsqueda terminada**.
+
+**Si alguna fila tiene errores,** corrígela en tu archivo y súbelo otra vez entero. Los lugares que ya existen, con el mismo nombre y en la misma provincia, no se repiten ni se cambian.
+
+**Si alguna dirección no se encuentra,** al terminar sale una lista. Abre cada lugar y corrige la dirección, o escribe tú la latitud y la longitud. Mientras tanto, el lugar no sale en el mapa. Para repetir la búsqueda, pulsa **Buscar direcciones en el mapa**, en la lista de lugares.
+
+**Comprueba en la web los puntos del mapa:** a veces una dirección lleva a otra calle parecida.
+
+Los lugares cargados así no tienen gestor, y no se envía ningún correo a nadie.
 
 ## Cambiar el gestor de un lugar
 

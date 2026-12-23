@@ -1,0 +1,8 @@
+{% extends "admin/change_list.html" %}
+{# Solo en la lista general: las secciones por tipo usan la plantilla de Django. #}
+
+{% block object-tools-items %}
+{% if has_add_permission %}<li><a href="{% url "admin:lugares_lugar_cargar" %}">Cargar desde una hoja de cálculo</a></li>{% endif %}
+{% if puede_situar %}<li><a href="{% url "admin:lugares_lugar_situar" %}">Buscar direcciones en el mapa</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}

@@ -103,6 +103,7 @@ The [staff manual](manual-administracion.md) explains each task step by step, wi
 - [Approve](manual-administracion.md#approving-a-venue), reject or take venues off the site. Each venue's page says what is missing and what the next step is.
 - [Mark and renew fees](manual-administracion.md#marking-and-renewing-fees), with the date they end.
 - Review venues with the same name or CIF as another one.
+- [Load many venues at once](manual-administracion.md#loading-many-venues-at-once) from a spreadsheet, seeing first what will happen to each row.
 - Create venues by hand, change any detail and choose who manages them.
 - Add **events** to a venue, with their dates and price. Once they are over, they disappear from the site.
 - Write articles, publish them or leave them as drafts.
