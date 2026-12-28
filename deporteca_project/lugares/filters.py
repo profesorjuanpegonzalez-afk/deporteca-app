@@ -6,9 +6,39 @@ from geopy.distance import geodesic
 from geopy.point import Point
 
 from .geocodificacion import punto_de_la_peticion
-from .models import Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provincia, ComunidadAutonoma, TipoEvento, Evento # Importar Evento y TipoEvento
+from .models import Articulo, EtiquetaArticulo, Lugar, OfertaDeportiva, Deporte, Sexo, CategoriaEdad, Provincia, ComunidadAutonoma, TipoEvento, Evento # Importar Evento y TipoEvento
 
 logger = logging.getLogger(__name__)
+
+
+class ArticuloFilter(django_filters.FilterSet):
+    """Filtros del listado de artículos; se pueden combinar."""
+    categoria = django_filters.CharFilter(field_name='categoria__slug')
+    etiqueta = django_filters.CharFilter(field_name='etiquetas__slug')
+    tipo = django_filters.ChoiceFilter(choices=[('propio', 'Propio'), ('externo', 'Externo')], method='filtrar_tipo')
+    q = django_filters.CharFilter(method='buscar')
+    orden = django_filters.ChoiceFilter(
+        choices=[('recientes', 'Más recientes'), ('antiguos', 'Más antiguos')], method='ordenar')
+
+    class Meta:
+        model = Articulo
+        fields = ['categoria', 'etiqueta', 'tipo', 'q', 'orden']
+
+    def filtrar_tipo(self, queryset, name, value):
+        return queryset.filter(url_externa='') if value == 'propio' else queryset.exclude(url_externa='')
+
+    def buscar(self, queryset, name, value):
+        """En el título, el resumen, el texto, la fuente y las etiquetas, sin distinguir tildes."""
+        con_etiqueta = EtiquetaArticulo.objects.filter(articulos=OuterRef('pk'), nombre__unaccent__icontains=value)
+        return queryset.filter(
+            Q(titulo__unaccent__icontains=value) | Q(resumen__unaccent__icontains=value)
+            | Q(contenido__unaccent__icontains=value) | Q(fuente__unaccent__icontains=value)
+            | Exists(con_etiqueta)
+        )
+
+    def ordenar(self, queryset, name, value):
+        return queryset.order_by('fecha', 'creado') if value == 'antiguos' else queryset
+
 
 class LugarFilter(django_filters.FilterSet):
     # Filtros de búsqueda directa, sin distinguir tildes (#155)

@@ -4,12 +4,14 @@ import logging
 from rest_framework import mixins, viewsets, status # pyright: ignore[reportMissingImports]
 from rest_framework.response import Response # pyright: ignore[reportMissingImports]
 from rest_framework.decorators import action # pyright: ignore[reportMissingImports]
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView # pyright: ignore[reportMissingImports]
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
 from django.db.models import Case, When, Value, IntegerField, Count, Exists, OuterRef
+from django_filters.rest_framework import DjangoFilterBackend
 from geopy.distance import geodesic # pyright: ignore[reportMissingImports]
 from geopy.exc import GeopyError # pyright: ignore[reportMissingImports]
 
@@ -20,7 +22,7 @@ from .models import (
     TipoEvento, Evento,
     Servicio, Contacto, Sugerencia,
     TipoCompeticion, TipoServicioOferta, SearchLog, SearchLogQuerySet, OfertaDeportiva,
-    Articulo, InteraccionLugar, TIPO_INTERACCION_CHOICES,
+    Articulo, CategoriaArticulo, EtiquetaArticulo, InteraccionLugar, TIPO_INTERACCION_CHOICES,
 )
 from .serializers import (
     LugarSerializer, LugarPublicoSerializer, DeporteSerializer, SexoSerializer, CategoriaEdadSerializer,
@@ -29,9 +31,9 @@ from .serializers import (
     ServicioSerializer, ContactoSerializer, SugerenciaSerializer,
     TipoCompeticionSerializer, TipoServicioOfertaSerializer,
     MiLugarSerializer, MiOfertaSerializer, AltaLugarSerializer,
-    ArticuloListaSerializer, ArticuloSerializer,
+    ArticuloListaSerializer, ArticuloSerializer, CategoriaArticuloSerializer, EtiquetaArticuloSerializer,
 )
-from .filters import LugarFilter
+from .filters import ArticuloFilter, LugarFilter
 
 logger = logging.getLogger(__name__)
 
@@ -416,19 +418,40 @@ class LugarViewSet(viewsets.ReadOnlyModelViewSet):
         tipos = [{'id': value, 'nombre': label} for value, label in Lugar.TIPO_CHOICES]
         return Response(tipos)
 
+class PaginasDeArticulos(PageNumberPagination):
+    page_size = 12
+    page_query_param = 'pagina'
+
+
 class ArticuloViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Artículos (#27): solo lectura y solo los publicados, para todos (también el personal:
     los borradores se revisan en el admin). Se buscan por `slug`: /api/articulos/<slug>/.
     """
-    queryset = Articulo.objects.publicados()
+    queryset = Articulo.objects.publicados().select_related('categoria').prefetch_related('etiquetas')
     permission_classes = [AllowAny]
     lookup_field = 'slug'
+    pagination_class = PaginasDeArticulos
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ArticuloFilter
 
     def get_serializer_class(self):
         if self.action == 'list':
             return ArticuloListaSerializer
         return ArticuloSerializer
+
+
+class FiltrosArticulosView(APIView):
+    """Categorías y etiquetas con algún artículo publicado, para los filtros del listado."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        def con_articulos(modelo):
+            return modelo.objects.filter(articulos__estado='publicado').distinct()
+        return Response({
+            'categorias': CategoriaArticuloSerializer(con_articulos(CategoriaArticulo), many=True).data,
+            'etiquetas': EtiquetaArticuloSerializer(con_articulos(EtiquetaArticulo), many=True).data,
+        })
 
 
 class DeporteViewSet(viewsets.ReadOnlyModelViewSet):

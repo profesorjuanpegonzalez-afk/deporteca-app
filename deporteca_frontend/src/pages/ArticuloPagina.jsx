@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { backendApiBase } from '../config';
-import { fechaArticulo } from './Articulos.jsx';
+import { DatosArticulo } from './Articulos.jsx';
 
 // El contenido es texto plano: una línea en blanco separa párrafos y los saltos de línea se respetan.
 function parrafos(texto) {
@@ -99,10 +99,12 @@ function ArticuloPagina() {
                     )}
                     <div className="p-5 sm:p-8 flex flex-col gap-4">
                         <header className="flex flex-col gap-2">
-                            <p className="text-sm text-gray-500">
-                                <time dateTime={articulo.fecha}>{fechaArticulo(articulo.fecha)}</time>
-                                {externo && <span> · Enlace externo</span>}
-                            </p>
+                            {articulo.categoria && (
+                                <Link to={`/articulos?categoria=${articulo.categoria.slug}`} className="self-start text-sm font-semibold text-emerald-800 hover:underline">
+                                    {articulo.categoria.nombre}
+                                </Link>
+                            )}
+                            <DatosArticulo articulo={articulo} />
                             <h1 className="text-2xl sm:text-3xl font-bold text-blue-900 break-words">{articulo.titulo}</h1>
                             {articulo.resumen && <p className="text-lg text-gray-700 break-words">{articulo.resumen}</p>}
                         </header>
@@ -110,7 +112,7 @@ function ArticuloPagina() {
                             <a
                                 href={articulo.url_externa}
                                 target="_blank"
-                                rel="noopener noreferrer"
+                                rel="noopener noreferrer nofollow"
                                 className="self-start bg-blue-600 text-white font-bold py-2 px-4 rounded-xl hover:bg-blue-700 transition-colors"
                             >
                                 Leer en la web original {'\u2197\uFE0E'}
@@ -121,6 +123,15 @@ function ArticuloPagina() {
                                     <p key={i} className="whitespace-pre-line">{parrafo}</p>
                                 ))}
                             </div>
+                        )}
+                        {articulo.etiquetas.length > 0 && (
+                            <ul aria-label="Etiquetas" className="flex flex-wrap gap-2 text-sm">
+                                {articulo.etiquetas.map((e) => (
+                                    <li key={e.slug}>
+                                        <Link to={`/articulos?etiqueta=${e.slug}`} className="inline-block rounded-full bg-blue-50 text-blue-900 px-3 py-2 hover:underline">#{e.nombre}</Link>
+                                    </li>
+                                ))}
+                            </ul>
                         )}
                     </div>
                 </article>

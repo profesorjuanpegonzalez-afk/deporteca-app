@@ -12,17 +12,34 @@ from .models import (
     TipoEvento, Evento, # Modelos de eventos
     Servicio, Contacto, Sugerencia,
     TipoCompeticion, TipoServicioOferta, TIPO_LUGAR_CHOICES,
-    Articulo,
+    Articulo, CategoriaArticulo, EtiquetaArticulo,
 )
+
+
+class CategoriaArticuloSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CategoriaArticulo
+        fields = ['slug', 'nombre']
+
+
+class EtiquetaArticuloSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EtiquetaArticulo
+        fields = ['slug', 'nombre']
 
 
 class ArticuloListaSerializer(serializers.ModelSerializer):
     """Artículo en el listado público (#27): sin el texto completo."""
     tipo = serializers.SerializerMethodField()
+    categoria = CategoriaArticuloSerializer(read_only=True)
+    etiquetas = EtiquetaArticuloSerializer(many=True, read_only=True)
 
     class Meta:
         model = Articulo
-        fields = ['id', 'slug', 'titulo', 'resumen', 'imagen', 'fecha', 'tipo', 'url_externa']
+        fields = [
+            'id', 'slug', 'titulo', 'resumen', 'imagen', 'fecha', 'tipo', 'url_externa', 'fuente', 'autor',
+            'categoria', 'etiquetas',
+        ]
         read_only_fields = fields
 
     def get_tipo(self, obj):

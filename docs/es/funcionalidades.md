@@ -56,7 +56,7 @@ Cada lugar tiene su propia página, que se puede compartir con un enlace. Enseñ
 | Página | Qué tiene |
 |---|---|
 | **Ranking** (`/ranking`) | Los lugares más vistos, y los deportes y tipos de lugar más buscados. Se filtra por provincia, deporte, tipo de lugar, tipo de servicio, público y período |
-| **Artículos** (`/articulos`) | Textos propios de Deporteca y enlaces a otras webs |
+| **Artículos** (`/articulos`) | Textos propios de Deporteca y enlaces a otras webs, con el nombre de la fuente. Se buscan y se filtran por categoría, etiqueta y origen |
 | **Contacto** (`/contacto`) | Un formulario para escribir al equipo de Deporteca |
 | **Cómo funciona** (`/como-funciona`) | Cómo buscar, qué significa «Verificado» y cómo contactar con un lugar |
 | **Textos legales** (`/aviso-legal`, `/privacidad`, `/cookies`, `/terminos`) | Aviso legal, privacidad, cookies y términos de uso. Se abren desde el pie de todas las páginas |
@@ -106,7 +106,7 @@ El [manual de administración](manual-administracion.md) explica cada tarea paso
 - [Cargar muchos lugares a la vez](manual-administracion.md#cargar-muchos-lugares-a-la-vez) desde una hoja de cálculo, viendo antes qué pasará con cada fila.
 - Crear lugares a mano, cambiar cualquier dato y elegir quién los gestiona.
 - Añadir **eventos** a un lugar, con sus fechas y su precio. Cuando terminan, dejan de salir en la web.
-- Escribir artículos, publicarlos o dejarlos en borrador.
+- Escribir artículos o enlazar los de otras webs, clasificarlos con una categoría y etiquetas, y publicarlos o dejarlos en borrador.
 - Leer los mensajes de contacto. Se contestan desde el correo, no desde aquí.
 - Cambiar las listas de deportes, edades, provincias, servicios y demás.
 - Consultar las búsquedas, las visitas y los clics, y quién guardó cada cambio en la administración.
@@ -156,6 +156,7 @@ La lista completa de datos que se guardan está en [Traspaso](traspaso.md#datos-
 - **Eventos creados por los gestores.** Solo los añade el personal.
 - **Horarios en su propia casilla.** Se escriben en la descripción.
 - **Avisar por correo de que termina la cuota**, o de que un lugar se ha rechazado.
+- **Artículos con formato** (negritas, imágenes dentro del texto), publicación programada o vista previa.
 - **Estar en las tiendas de apps.** Se instala desde el navegador.
 
 Lo que queda para abrir el piloto está en [Traspaso](traspaso.md). Los fallos conocidos, en [Problemas conocidos](problemas-conocidos.md).

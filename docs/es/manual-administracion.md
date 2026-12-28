@@ -212,15 +212,17 @@ Hay dos clases: los que se leen en Deporteca y los que son un enlace a otra web.
 
 1. En el inicio, en **Contenido de la web**, pulsa **Añadir** al lado de **Artículos**.
 2. Escribe el título y un resumen corto. El resumen es lo que se ve en la lista de artículos.
-3. Rellena **solo una** de estas dos cosas:
+3. Elige una **Categoría** y, si quieres, varias **Etiquetas**. Con el **+** de al lado creas una nueva. Mira antes si ya existe una parecida.
+4. Rellena **solo una** de estas dos cosas:
     - **Contenido**, si el artículo se lee en Deporteca. Es texto sencillo: deja una línea vacía entre párrafos.
-    - **Enlace externo**, si el artículo está en otra web.
-4. Si quieres, añade una imagen. Usa solo imágenes que tengas permiso para publicar.
+    - **Enlace externo**, si el artículo está en otra web. Pon también el **Nombre de la fuente**, por ejemplo «Marca». Escribe el resumen con tus palabras: no copies el texto original.
+5. Si quieres, añade una imagen. Usa solo imágenes que tengas permiso para publicar.
 
     ![Ficha de un artículo en borrador, con el título, el resumen, la fecha, el estado y el contenido](images/manual/articulo.png)
 
-5. En **Estado**, deja **Borrador** si no está terminado: nadie lo verá. Elige **Publicado** para que salga en la web.
-6. Pulsa **Guardar**.
+6. En **Autor** sale tu nombre, si está en tu cuenta. Cámbialo o bórralo si hace falta: se ve en la web.
+7. En **Estado**, deja **Borrador** si no está terminado: nadie lo verá. Elige **Publicado** para que salga en la web.
+8. Pulsa **Guardar**.
 
 Para ver cómo queda un artículo publicado, ábrelo y pulsa **Ver en el sitio**. Para retirarlo, cambia el estado a **Borrador** y guarda.
 

@@ -98,20 +98,24 @@ Hay que rellenar **exactamente uno** de los dos: el modelo lo valida al guardar 
 | `titulo`, `resumen`, `imagen`, `fecha` | Lo que se ve en el listado. `resumen`: máx. 300 caracteres; `imagen` opcional; `fecha` por defecto hoy |
 | `slug` | Parte final de la dirección (`/api/articulos/{slug}/`). Si se deja vacío se genera del título y no se repite (`-2`, `-3`…) |
 | `contenido` / `url_externa` | Artículo propio o enlace externo (uno de los dos) |
+| `fuente` | Medio de un artículo externo. Vacía = el dominio del enlace |
+| `autor` | Texto libre, opcional. En el admin sale el nombre y los apellidos de quien lo crea |
+| `categoria` | Una (`CategoriaArticulo`). Obligatoria en el admin; vacía solo en artículos anteriores. Una categoría con artículos no se puede borrar |
+| `etiquetas` | Varias o ninguna (`EtiquetaArticulo`). Propios y externos comparten categorías y etiquetas |
 | `estado` | `borrador` (por defecto) o `publicado`. El público solo ve los publicados (`Articulo.objects.publicados()`) |
 | `creado`, `actualizado` | Fechas automáticas |
 
 El listado va del más reciente al más antiguo (`fecha`, luego `creado`).
 
-**En el admin** (*Contenido de la web → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado y fecha y se busca por título, resumen o contenido.
+**En el admin** (*Contenido de la web → Artículos*, #28) se crean, editan y borran. El formulario separa «Artículo propio» y «Enlace externo» y avisa si se rellenan los dos o ninguno. Un artículo nuevo empieza como borrador: para que se vea en la web, cambia el estado a «Publicado» o usa la acción «Publicar los artículos seleccionados» en el listado («Pasar a borrador» lo retira). El listado se filtra por estado, tipo, categoría y fecha, y se busca por título, resumen, contenido o fuente. Las categorías y las etiquetas tienen su propia sección; su `slug` sale del nombre al crearlas y no cambia.
 
-**En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, fecha, título y resumen. Un artículo propio se lee en su propia página, `/articulos/{slug}` (#30): imagen, fecha, título, resumen y contenido, con un botón «Compartir». El contenido es texto sin formato: una línea en blanco empieza un párrafo nuevo. El botón «Ver en el sitio» del admin abre esa página (o la otra web, si el artículo es externo); un borrador ahí sale como «Artículo no encontrado» hasta que se publica.
+**En la web** (#29), los publicados salen en «Artículos» del menú (`/articulos`), cada uno en una tarjeta con imagen, categoría, fecha, autor, título, resumen, etiquetas y, si es externo, la fuente. Se filtran y se buscan, en páginas de 12, y los filtros van en la dirección (`/articulos?categoria=noticias`). Un artículo propio se lee en su propia página, `/articulos/{slug}` (#30): imagen, fecha, título, resumen y contenido, con un botón «Compartir». El contenido es texto sin formato: una línea en blanco empieza un párrafo nuevo. El botón «Ver en el sitio» del admin abre esa página (o la otra web, si el artículo es externo); un borrador ahí sale como «Artículo no encontrado» hasta que se publica.
 
 ## Catálogos
 
 Tablas pequeñas con los valores de los filtros. Se gestionan en el Django admin y se cargan con `python manage.py seed_catalogos`:
 
-`Deporte` (con icono: `icon_image` o `icon_url`) · `Sexo` · `CategoriaEdad` · `TipoCompeticion` · `TipoServicioOferta` · `TipoEvento` · `Servicio` · `ComunidadAutonoma` · `Provincia`
+`CategoriaArticulo` · `Deporte` (con icono: `icon_image` o `icon_url`) · `Sexo` · `CategoriaEdad` · `TipoCompeticion` · `TipoServicioOferta` · `TipoEvento` · `Servicio` · `ComunidadAutonoma` · `Provincia`
 
 ## Analítica: `SearchLog`
 

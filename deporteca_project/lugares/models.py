@@ -1,4 +1,5 @@
 import datetime
+from urllib.parse import urlsplit
 
 from django.db import IntegrityError, models, transaction # pyright: ignore[reportMissingModuleSource]
 from django.conf import settings
@@ -772,6 +773,55 @@ class InteraccionLugar(models.Model):
             filtro.update(total=F('total') + 1)
 
 
+class ClasificacionArticulo(models.Model):
+    """Lo común de categorías y etiquetas: un nombre y su versión para las direcciones web.
+
+    El slug sale del nombre al crearla y no cambia después, para no romper enlaces compartidos.
+    """
+    nombre = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(max_length=70, unique=True, editable=False)
+
+    class Meta:
+        abstract = True
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+    def clean(self):
+        super().clean()
+        self.nombre = ' '.join((self.nombre or '').split())
+        if self.slug or not self.nombre:
+            return
+        slug = slugify(self.nombre)
+        if not slug:
+            raise ValidationError({'nombre': "Escribe un nombre con letras o números."})
+        # «Fútbol» y «futbol» dan el mismo slug: es la misma etiqueta escrita de dos formas.
+        if type(self).objects.filter(slug=slug).exists():
+            raise ValidationError({'nombre': "Ya existe una con ese nombre, o casi igual."})
+        self.slug = slug
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+
+class CategoriaArticulo(ClasificacionArticulo):
+    """Pocas y fijas: una por artículo. Son los botones de arriba del listado."""
+
+    class Meta(ClasificacionArticulo.Meta):
+        verbose_name = "Categoría de artículos"
+        verbose_name_plural = "Categorías de artículos"
+
+
+class EtiquetaArticulo(ClasificacionArticulo):
+    """Muchas y libres: varias por artículo."""
+
+    class Meta(ClasificacionArticulo.Meta):
+        verbose_name = "Etiqueta de artículos"
+        verbose_name_plural = "Etiquetas de artículos"
+
+
 class ArticuloQuerySet(models.QuerySet):
     def publicados(self):
         """Lo que ve el público: solo los artículos publicados (#26)."""
@@ -816,6 +866,28 @@ class Articulo(models.Model):
         verbose_name="Enlace externo",
         help_text="Dirección del artículo en la otra web. Déjalo vacío si el artículo es propio.",
     )
+    fuente = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        verbose_name="Nombre de la fuente",
+        help_text="Medio o web donde está el artículo externo, por ejemplo «Marca». Vacío = el dominio del enlace.",
+    )
+    autor = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        help_text="Se ve en la web. En un artículo externo, su autor original, si se sabe.",
+    )
+    categoria = models.ForeignKey(
+        CategoriaArticulo,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='articulos',
+        verbose_name="Categoría",
+    )
+    etiquetas = models.ManyToManyField(EtiquetaArticulo, blank=True, related_name='articulos')
     estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='borrador')
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True, verbose_name="Último cambio")
@@ -838,6 +910,12 @@ class Articulo(models.Model):
             )
         if not tiene_contenido and not tiene_url:
             raise ValidationError("Escribe el contenido del artículo o pon el enlace externo.")
+        # La fuente se enseña siempre en los externos; en los propios no tiene sentido.
+        self.fuente = (self.fuente or '').strip()
+        if not tiene_url:
+            self.fuente = ''
+        elif not self.fuente:
+            self.fuente = (urlsplit(self.url_externa).hostname or '').removeprefix('www.')[:100]
 
     def _slug_libre(self):
         base = slugify(self.titulo)[:200] or 'articulo'

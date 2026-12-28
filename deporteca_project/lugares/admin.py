@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Count
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -13,7 +14,7 @@ from .models import (
     ComunidadAutonoma, Provincia, Deporte, Sexo, CategoriaEdad, Lugar, OfertaDeportiva,
     TipoEvento, Evento, TipoCompeticion, TipoServicioOferta, SearchLog, Contacto, Sugerencia,
     LugarClubAsociacion, LugarGimnasio, LugarPiscina, LugarCentroDeportivo, LugarOtro, ContactoPendiente,
-    Servicio, Articulo, InteraccionLugar
+    Servicio, Articulo, CategoriaArticulo, EtiquetaArticulo, InteraccionLugar
 )
 from .carga_admin import CargaDeLugares
 from .situacion_admin import CuotaForm, aplicar_aprobacion, que_pasara, situacion
@@ -496,22 +497,61 @@ class DobleFactorAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(CategoriaArticulo, EtiquetaArticulo)
+class ClasificacionArticuloAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'articulos')
+    search_fields = sin_tildes('nombre')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(total=Count('articulos'))
+
+    @admin.display(description="Artículos", ordering='total')
+    def articulos(self, obj):
+        return obj.total
+
+
+class ArticuloForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Obligatoria aquí y no en el modelo: los artículos anteriores a las categorías no la tienen.
+        if 'categoria' in self.fields:
+            self.fields['categoria'].required = True
+
+
+class TipoDeArticuloFilter(admin.SimpleListFilter):
+    title = "tipo"
+    parameter_name = 'tipo'
+
+    def lookups(self, request, model_admin):
+        return [('propio', "Propio"), ('externo', "Enlace externo")]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'propio':
+            return queryset.filter(url_externa='')
+        if self.value() == 'externo':
+            return queryset.exclude(url_externa='')
+        return queryset
+
+
 @admin.register(Articulo)
-class ArticuloAdmin(admin.ModelAdmin):
+class ArticuloAdmin(SinBorrarDesdeLaCasilla, admin.ModelAdmin):
     """Artículos de la sección de noticias (#28): crear, editar, borrar y publicar.
 
     El público solo ve los publicados (la API usa `Articulo.objects.publicados()`).
     """
-    list_display = ('titulo', 'estado', 'tipo', 'fecha', 'actualizado')
-    list_filter = ('estado', 'fecha')
-    search_fields = sin_tildes('titulo', 'resumen', 'contenido')
+    form = ArticuloForm
+    list_display = ('titulo', 'estado', 'tipo', 'categoria', 'fecha', 'actualizado')
+    list_filter = ('estado', TipoDeArticuloFilter, 'categoria', 'fecha')
+    list_select_related = ('categoria',)
+    filter_horizontal = ('etiquetas',)
+    search_fields = sin_tildes('titulo', 'resumen', 'contenido', 'fuente')
     date_hierarchy = 'fecha'
     ordering = ('-fecha', '-creado')
     readonly_fields = ('creado', 'actualizado')
     actions = ('publicar', 'pasar_a_borrador')
     fieldsets = (
         (None, {
-            'fields': ('titulo', 'slug', 'resumen', 'imagen', 'fecha', 'estado'),
+            'fields': ('titulo', 'slug', 'resumen', 'categoria', 'etiquetas', 'imagen', 'autor', 'fecha', 'estado'),
             'description': "Solo los artículos en estado «Publicado» se ven en la web.",
         }),
         ("Artículo propio", {
@@ -519,14 +559,19 @@ class ArticuloAdmin(admin.ModelAdmin):
             'description': "Rellena esto si el artículo se lee dentro de Deporteca.",
         }),
         ("Enlace externo", {
-            'fields': ('url_externa',),
-            'description': "O esto, si el artículo está en otra web. Solo uno de los dos.",
+            'fields': ('url_externa', 'fuente'),
+            'description': "O esto, si el artículo está en otra web. Solo uno de los dos. "
+                           "El resumen, con tus palabras: no copies el texto original.",
         }),
         ("Fechas", {
             'fields': ('creado', 'actualizado'),
             'classes': ('collapse',),
         }),
     )
+
+    def get_changeform_initial_data(self, request):
+        # Solo el nombre y los apellidos: el nombre de usuario no debe salir en la web.
+        return {'autor': request.user.get_full_name(), **super().get_changeform_initial_data(request)}
 
     @admin.display(description="Tipo")
     def tipo(self, obj):
@@ -791,7 +836,9 @@ GRUPOS_DEL_MENU = [
         'lugares.LugarClubAsociacion', 'lugares.LugarGimnasio', 'lugares.LugarPiscina',
         'lugares.LugarCentroDeportivo', 'lugares.LugarOtro',
     ]),
-    ("Contenido de la web", ['lugares.Articulo', 'lugares.Evento']),
+    ("Contenido de la web", [
+        'lugares.Articulo', 'lugares.CategoriaArticulo', 'lugares.EtiquetaArticulo', 'lugares.Evento',
+    ]),
     ("Cuentas y acceso", ['auth.User', 'account.EmailAddress', 'mfa.Authenticator', 'auth.Group']),
     ("Catálogos", [
         'lugares.Deporte', 'lugares.Sexo', 'lugares.CategoriaEdad', 'lugares.TipoCompeticion',
