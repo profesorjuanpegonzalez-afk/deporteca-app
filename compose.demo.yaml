@@ -83,6 +83,10 @@ services:
         # REACT_APP_*: nombres anteriores a Vite (#80), para que un .env.demo antiguo siga valiendo.
         VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-${REACT_APP_MAP_TILE_URL:-}}
         VITE_MAP_TILE_ATTRIBUTION: ${VITE_MAP_TILE_ATTRIBUTION:-${REACT_APP_MAP_TILE_ATTRIBUTION:-}}
+        VITE_LEGAL_TITULAR: ${VITE_LEGAL_TITULAR:-}
+        VITE_LEGAL_NIF: ${VITE_LEGAL_NIF:-}
+        VITE_LEGAL_DOMICILIO: ${VITE_LEGAL_DOMICILIO:-}
+        VITE_LEGAL_CORREO: ${VITE_LEGAL_CORREO:-}
     volumes:
       - media:/srv/media:ro
     networks: [interno, frontal]

@@ -3,12 +3,14 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
 import MainContent from './MainContent.jsx';
 import Header from './Header.jsx';
+import Pie from './Pie.jsx';
 import Portada from './pages/Portada.jsx';
 import Ranking from './pages/Ranking.jsx';
 import FichaLugar from './pages/FichaLugar.jsx';
 import Contacto from './pages/Contacto.jsx';
 import Ayuda from './pages/Ayuda.jsx';
 import ComoFunciona from './pages/ComoFunciona.jsx';
+import { AvisoLegal, Cookies, Privacidad, Terminos } from './pages/Legal.jsx';
 import Articulos from './pages/Articulos.jsx';
 import ArticuloPagina from './pages/ArticuloPagina.jsx';
 import useCatalogos from './hooks/useCatalogos';
@@ -28,6 +30,7 @@ import AsistenteAlta from './pages/cuenta/AsistenteAlta.jsx';
  * - Ficha de un lugar: pages/FichaLugar.jsx
  * - Listado de artículos: pages/Articulos.jsx · Página de un artículo: pages/ArticuloPagina.jsx
  * - Ayuda para quien gestiona un lugar: pages/Ayuda.jsx · Para visitantes: pages/ComoFunciona.jsx
+ * - Textos legales: pages/Legal.jsx · Enlaces a ellos, en el pie: Pie.jsx
  * - Ranking (lo más buscado y los lugares más vistos): pages/Ranking.jsx
  */
 function App() {
@@ -88,6 +91,10 @@ function App() {
                 <Route path="/contacto" element={<Contacto />} />
                 <Route path="/ayuda" element={<Ayuda />} />
                 <Route path="/como-funciona" element={<ComoFunciona />} />
+                <Route path="/aviso-legal" element={<AvisoLegal />} />
+                <Route path="/privacidad" element={<Privacidad />} />
+                <Route path="/cookies" element={<Cookies />} />
+                <Route path="/terminos" element={<Terminos />} />
                 {/* «Mi espacio» de los gestores (#73). Las rutas de acceso coinciden con
                     HEADLESS_FRONTEND_URLS en settings.py (enlaces de los correos de allauth). */}
                 <Route path="/cuenta" element={<RequiereSesion><MisLugares /></RequiereSesion>} />
@@ -102,6 +109,7 @@ function App() {
                 <Route path="/cuenta/recuperar/:key" element={<Recuperar />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <Pie />
         </SesionProvider>
     );
 }

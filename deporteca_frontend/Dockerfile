@@ -22,6 +22,10 @@ ARG VITE_MAP_TILE_URL=""
 ARG VITE_MAP_TILE_ATTRIBUTION=""
 ARG VITE_DEMO="false"
 ARG VITE_GOOGLE_MAPS_API_KEY=""
+ARG VITE_LEGAL_TITULAR=""
+ARG VITE_LEGAL_NIF=""
+ARG VITE_LEGAL_DOMICILIO=""
+ARG VITE_LEGAL_CORREO=""
 # Sin .env: en la imagen de producción solo cuentan los --build-arg.
 RUN rm -f .env && npm run build
 

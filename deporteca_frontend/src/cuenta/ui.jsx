@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 // Piezas comunes de las pantallas de «Mi espacio» (#73), con el estilo del resto de la web.
 
@@ -36,6 +37,23 @@ export function Asterisco() {
 
 export function NotaObligatorios() {
     return <p className="text-sm text-gray-600">Los campos con <span className="text-red-700">*</span> son obligatorios.</p>;
+}
+
+/** Enlace a un texto legal desde un formulario: en otra pestaña, para no perder lo escrito. */
+function EnlaceLegal({ to, children }) {
+    return <Link to={to} target="_blank" rel="noopener" className={`${claseEnlace} underline`}>{children}</Link>;
+}
+
+/** Aviso junto al botón de los formularios que recogen datos personales (#63). */
+export function NotaPrivacidad({ cuenta = false }) {
+    return (
+        <p className="text-sm text-gray-600">
+            {cuenta
+                ? <>Al crear la cuenta aceptas los <EnlaceLegal to="/terminos">términos de uso</EnlaceLegal>. Usamos tus datos para gestionarla, </>
+                : 'Usamos tus datos solo para responderte, '}
+            como explica la <EnlaceLegal to="/privacidad">política de privacidad</EnlaceLegal>.
+        </p>
+    );
 }
 
 /** Qué le falta a un campo que el navegador no da por bueno. */

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Campo, Mensaje, NotaObligatorios, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
+import { Campo, Mensaje, NotaObligatorios, NotaPrivacidad, TarjetaCuenta, claseBoton, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Pantallas de acceso de los gestores (#73), sobre la API de allauth (/api/auth/browser/v1):
@@ -138,6 +138,7 @@ export function Registro() {
                 <Campo etiqueta="Repite la contraseña" requerido>
                     <input type="password" value={repetida} onChange={(e) => setRepetida(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
                 </Campo>
+                <NotaPrivacidad cuenta />
                 <Mensaje mensaje={mensaje} />
                 <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Creando…' : 'Crear cuenta'}</button>
             </form>

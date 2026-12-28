@@ -35,6 +35,8 @@ The site is then at `http://127.0.0.1:8080` (on that machine only). Something in
 !!! warning "The site is built with its configuration"
     `VITE_*` variables end up inside the JavaScript at build time. If you change `.env.demo`, run `up -d --build` again. A `.env.demo` from before the move to Vite (#80) still works: `REACT_APP_MAP_TILE_URL` and `REACT_APP_MAP_TILE_ATTRIBUTION` are used when the new `VITE_…` ones are missing or empty.
 
+**Legal texts:** before opening the site to the public, fill in the owner's details in `.env.demo` (`VITE_LEGAL_TITULAR`, `VITE_LEGAL_NIF`, `VITE_LEGAL_DOMICILIO`, `VITE_LEGAL_CORREO`). They show on `/aviso-legal` and `/privacidad`; don't write them in the code or in an issue, because the repository is public.
+
 ### With real venues, without the demo
 
 `seed_demo_lugares` creates 14 made-up venues. For a site with real venues, run these two commands instead, **once only**, on a newly created database:

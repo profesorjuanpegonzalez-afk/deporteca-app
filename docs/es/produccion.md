@@ -35,6 +35,8 @@ La web queda en `http://127.0.0.1:8080` (solo en la propia máquina). Delante ha
 !!! warning "La web se compila con su configuración"
     Las variables `VITE_*` quedan dentro del JavaScript al compilar. Si cambias `.env.demo`, vuelve a ejecutar `up -d --build`. Un `.env.demo` anterior al cambio a Vite (#80) sigue sirviendo: `REACT_APP_MAP_TILE_URL` y `REACT_APP_MAP_TILE_ATTRIBUTION` se usan si las nuevas `VITE_…` no están o están vacías.
 
+**Textos legales:** antes de abrir la web al público, rellena en `.env.demo` los datos del titular (`VITE_LEGAL_TITULAR`, `VITE_LEGAL_NIF`, `VITE_LEGAL_DOMICILIO`, `VITE_LEGAL_CORREO`). Salen en `/aviso-legal` y `/privacidad`; no los escribas en el código ni en un issue, porque el repositorio es público.
+
 ### Con lugares reales, sin la demo
 
 `seed_demo_lugares` crea 14 lugares inventados. Para una web con lugares reales, ejecuta en su lugar estos dos comandos, **una sola vez**, con la base de datos recién creada:

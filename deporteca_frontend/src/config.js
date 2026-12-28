@@ -7,3 +7,12 @@ export const backendApiBase = import.meta.env.VITE_BACKEND_API_BASE ?? 'http://1
 
 // La URL del backend para mostrarla en mensajes de error.
 export const backendApiBaseVisible = backendApiBase || window.location.origin;
+
+// Datos del titular para los textos legales (#63). Son públicos (la ley pide enseñarlos), pero son
+// personales y dependen de cada instalación: se ponen en la configuración, nunca en el código.
+export const titularLegal = {
+    nombre: import.meta.env.VITE_LEGAL_TITULAR || '',
+    nif: import.meta.env.VITE_LEGAL_NIF || '',
+    domicilio: import.meta.env.VITE_LEGAL_DOMICILIO || '',
+    correo: import.meta.env.VITE_LEGAL_CORREO || '',
+};

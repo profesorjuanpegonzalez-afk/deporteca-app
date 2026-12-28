@@ -58,7 +58,7 @@ Solo los puede cambiar quien administra el repositorio, en *Settings*:
 
 ### 4. Contenido
 
-1. **Textos legales** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): aviso legal, privacidad y cookies. Con los textos, el mantenedor crea las páginas y los enlaces. En [Datos para los textos legales](#datos-para-los-textos-legales) está lo que guarda la app.
+1. **Textos legales** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): aviso legal, privacidad y cookies. Las páginas ya están, con enlaces en el pie. Falta poner los [datos del titular](produccion.md#con-lugares-reales-sin-la-demo) en el servidor y que el titular dé el visto bueno a los textos. En [Datos para los textos legales](#datos-para-los-textos-legales) está lo que guarda la app.
 2. **Lugares reales** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, mejor en una o dos provincias. Se dan de alta con «Registrar entidad», en el admin uno a uno, o [todos a la vez desde una hoja de cálculo](manual-administracion.md#cargar-muchos-lugares-a-la-vez). Con los ajustes actuales, cada uno necesita aprobación, CIF y cuota marcada para salir en el mapa; la ficha de cada lugar en el admin dice qué le falta y tiene el botón para aprobarlo.
 3. **Artículos** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): de 3 a 5, propios o enlaces. Se escriben en el admin, en *Contenido de la web → Artículos*; empiezan como borrador y se ven al [publicarlos](modelo-de-datos.md#articulo).
 4. **Logo en grande, si existe** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): el icono de la app instalada sale de un logo de 344×285 píxeles, ampliado. Con el original en 1024×1024 o más (o en SVG) se vería más nítido.
@@ -70,7 +70,7 @@ Solo los puede cambiar quien administra el repositorio, en *Settings*:
 
 ## Datos para los textos legales
 
-Esto describe lo que hace la app, para quien escriba los textos. No es asesoramiento legal.
+Esto describe lo que hace la app, para quien escriba los textos. Si algo de aquí cambia, cambia también `deporteca_frontend/src/pages/Legal.jsx`. No es asesoramiento legal.
 
 **Qué se guarda:**
 
@@ -80,7 +80,7 @@ Esto describe lo que hace la app, para quien escriba los textos. No es asesorami
 | Correo y contraseña (cifrada, no se puede leer) | Al crear una cuenta | Gestores y personal |
 | Persona de contacto, correo, teléfono, CIF, dirección y redes | Alta de un lugar | Gestor y entidad. En un lugar verificado se publican el teléfono, el correo y la web |
 | Filtros y texto de cada búsqueda, número de resultados y fecha | Cada búsqueda | De nadie: no se guarda usuario, IP ni navegador. El texto es libre, así que podría contener lo que alguien escriba |
-| **Recuento de visitas y clics** por lugar y día | Al abrir una ficha o pulsar un contacto | De nadie: solo lugar, tipo, día y total. El texto de privacidad debe mencionarlo |
+| **Recuento de visitas y clics** por lugar y día | Al abrir una ficha o pulsar un contacto | De nadie: solo lugar, tipo, día y total. El texto de privacidad lo menciona |
 
 El correo de la cuenta de un gestor se usa para enviarle los códigos de acceso, para avisarle si cambia su contraseña y para avisarle, una vez, de que su lugar ya sale en la web.
 

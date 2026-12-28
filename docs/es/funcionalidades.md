@@ -59,6 +59,7 @@ Cada lugar tiene su propia página, que se puede compartir con un enlace. Enseñ
 | **Artículos** (`/articulos`) | Textos propios de Deporteca y enlaces a otras webs |
 | **Contacto** (`/contacto`) | Un formulario para escribir al equipo de Deporteca |
 | **Cómo funciona** (`/como-funciona`) | Cómo buscar, qué significa «Verificado» y cómo contactar con un lugar |
+| **Textos legales** (`/aviso-legal`, `/privacidad`, `/cookies`, `/terminos`) | Aviso legal, privacidad, cookies y términos de uso. Se abren desde el pie de todas las páginas |
 
 ### En el móvil
 
@@ -155,7 +156,6 @@ La lista completa de datos que se guardan está en [Traspaso](traspaso.md#datos-
 - **Eventos creados por los gestores.** Solo los añade el personal.
 - **Horarios en su propia casilla.** Se escriben en la descripción.
 - **Avisar por correo de que termina la cuota**, o de que un lugar se ha rechazado.
-- **Textos legales:** faltan el aviso legal, la privacidad y las cookies.
 - **Estar en las tiendas de apps.** Se instala desde el navegador.
 
 Lo que queda para abrir el piloto está en [Traspaso](traspaso.md). Los fallos conocidos, en [Problemas conocidos](problemas-conocidos.md).

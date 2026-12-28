@@ -219,6 +219,7 @@ Cada carpeta tiene un `.env.example` con todas las variables. Los archivos `.env
 | `VITE_BACKEND_API_BASE` | URL del backend **vista desde el navegador**. Por defecto `http://127.0.0.1:8000` |
 | `VITE_GOOGLE_MAPS_API_KEY` | Opcional. Clave de Google Places para el autocompletado. Vacía = campo de texto normal |
 | `VITE_MAP_TILE_URL`, `VITE_MAP_TILE_ATTRIBUTION` | Opcionales. URL de las teselas del mapa y su atribución. Vacías = OpenStreetMap |
+| `VITE_LEGAL_TITULAR`, `VITE_LEGAL_NIF`, `VITE_LEGAL_DOMICILIO`, `VITE_LEGAL_CORREO` | Nombre, NIF, domicilio y correo del titular, para los textos legales. Vacías = «Pendiente de completar» |
 | `DEV_ALLOWED_HOSTS` | Opcional, solo en desarrollo. Otros nombres desde los que abres la app (por ejemplo, detrás de un proxy), separados por comas. `localhost` siempre vale |
 
 !!! warning "Las variables `VITE_*` son públicas"
