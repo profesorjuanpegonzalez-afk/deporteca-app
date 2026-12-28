@@ -90,7 +90,7 @@ El servidor también usa la IP para limitar el número de peticiones, y puede ap
 
 **Almacenamiento del navegador** (`localStorage`): una sola clave, `deporteca-recorrido-visto`. Se crea la primera vez que un gestor ve el recorrido de «Mi espacio» y sirve para no repetirlo. Su valor es siempre `1`, sin datos personales, y no se envía al servidor.
 
-**Servicios externos que recibe el navegador** (ven la IP del visitante): mapas de OpenStreetMap, tipos de letra de Google Fonts y, solo si se configura la clave, Google Places. Las direcciones que se buscan se envían, desde el servidor, al proveedor de direcciones. Al elegir alojamiento, túnel y proveedor de correo, añádelos a esta lista.
+**Servicios externos que recibe el navegador** (ven la IP del visitante): mapas de OpenStreetMap y, solo si se configura la clave, Google Places. Los tipos de letra y los iconos del mapa los sirve la propia web. Las direcciones que se buscan se envían, desde el servidor, al proveedor de direcciones. Al elegir alojamiento, túnel y proveedor de correo, añádelos a esta lista.
 
 ## Manejar la aplicación
 

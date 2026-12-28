@@ -93,7 +93,7 @@ The server also uses the IP to limit the number of requests, and it may appear i
 
 **Browser storage** (`localStorage`): a single key, `deporteca-recorrido-visto`. It's created the first time a manager sees the «Mi espacio» walkthrough, so that it isn't shown again. Its value is always `1`, with no personal data, and it isn't sent to the server.
 
-**External services the browser contacts** (they see the visitor's IP): OpenStreetMap maps, Google Fonts typefaces and, only if the key is configured, Google Places. Addresses that are searched are sent, from the server, to the address provider. When the hosting, tunnel and email provider are chosen, add them to this list.
+**External services the browser contacts** (they see the visitor's IP): OpenStreetMap maps and, only if the key is configured, Google Places. The site itself serves the typefaces and map icons. Addresses that are searched are sent, from the server, to the address provider. When the hosting, tunnel and email provider are chosen, add them to this list.
 
 ## Running the application
 

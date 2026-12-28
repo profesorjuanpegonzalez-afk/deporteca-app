@@ -6,14 +6,6 @@ import { registrarInteraccion } from './interacciones';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Leaflet busca sus iconos por defecto junto a su CSS, y al compilar cambian de sitio.
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
-    iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
-    shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
-});
-
 // Teselas del mapa: OpenStreetMap por defecto. Para usar otro proveedor
 // (por ejemplo, con clave en producción) define las variables en .env.
 const MAP_TILE_URL = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -119,7 +111,7 @@ function MapComponent({
                     className: 'custom-map-marker',
                     html: `
                         <div style="text-align: center; display: flex; flex-direction: column; align-items: center; width: 60px;">
-                            <img src="${escaparHtml(logoSrc)}" style="width: 30px; height: 30px; border-radius: 50%; border: 2px solid #61dafb; object-fit: cover; background-color: white;" onerror="this.onerror=null;this.src='https://placehold.co/30x30/cccccc/000000?text=Logo';" />
+                            <img src="${escaparHtml(logoSrc)}" style="width: 30px; height: 30px; border-radius: 50%; border: 2px solid #61dafb; object-fit: cover; background-color: white;" onerror="this.onerror=null;this.src='${appLogo}';" />
                             <span style="font-size: 0.7em; font-weight: bold; color: #333; margin-top: 2px; text-shadow: 0 0 2px white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px;">${escaparHtml(lugar.nombre)}</span>
                         </div>
                     `,

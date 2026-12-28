@@ -75,6 +75,5 @@ Everything is in Django (PostgreSQL). The web app hasn't used Firebase since #12
 |---|---|---|
 | Nominatim (OpenStreetMap) or a compatible service (`DEPORTECA_GEOCODER_URL`, #47) | Geocoding addresses to coordinates | Backend only (`lugares/geocodificacion.py`): `Lugar.save()`, `/api/address-suggestions/search/` and the `address_query` filter. The site uses it through the API |
 | Google Places (optional, only with a key) | Address autocomplete in «Cerca de» | Frontend (`PlaceAutocomplete.jsx`) |
-| Google Fonts | Typefaces | Frontend (`index.css`) |
 | OpenStreetMap (configurable) | Map tiles | Frontend (`MapComponent.jsx`) |
 | SMTP (`EMAIL_HOST`, #51) | Email notice for new requests and messages, notice to the manager when their venue appears on the site, and the managers' account codes | Backend (`lugares/signals.py` and allauth) |
