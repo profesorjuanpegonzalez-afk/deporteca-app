@@ -153,12 +153,11 @@ const PRIVACIDAD = [
                     <li><strong>Red, seguridad y DNS:</strong> Cloudflare, Inc.</li>
                     <li><strong>Correo electrónico:</strong> IONOS.</li>
                 </ul>
-                <p>Además, al usar la web intervienen estos servicios externos:</p>
+                <p>Además, al usar la web interviene este servicio externo:</p>
                 <ul className={lista}>
                     <li><strong>OpenStreetMap:</strong> tu navegador le pide las imágenes del mapa y, al hacerlo, recibe tu dirección IP. También busca las direcciones que se escriben en la web; esas búsquedas las envía nuestro servidor, sin tu IP.</li>
-                    <li><strong>Google Fonts:</strong> tu navegador le pide los tipos de letra y, al hacerlo, recibe tu dirección IP.</li>
                 </ul>
-                <p>Cloudflare y Google pueden tratar datos fuera de la Unión Europea.</p>
+                <p>Cloudflare puede tratar datos fuera de la Unión Europea.</p>
             </>
         ),
     },
