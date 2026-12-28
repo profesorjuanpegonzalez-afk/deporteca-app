@@ -2920,7 +2920,7 @@ class TildesDeLosCatalogosTests(TestCase):
                 self.assertEqual(apps.get_model('lugares', modelo).objects.get(nombre=nuevo).pk, pk)
         self.assertEqual(
             [Deporte.objects.count(), TipoServicioOferta.objects.count(), CategoriaEdad.objects.count()],
-            [16, 5, 11],
+            [20, 5, 11],
         )
 
     def test_no_toca_nombres_distintos_ni_choca_con_uno_que_ya_existe(self):
