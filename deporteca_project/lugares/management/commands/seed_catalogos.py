@@ -17,6 +17,7 @@ class Command(BaseCommand):
             "Baloncesto 5x5",
             "Baloncesto 3x3",
             "Fútbol 7",
+            "Fútbol 11",
             "Fútbol Sala",
             "Vóley",
             "Waterpolo",
@@ -30,6 +31,9 @@ class Command(BaseCommand):
             "Esgrima",
             "Hockey Hierba",
             "Gimnasia Deportiva",
+            "Piragüismo",
+            "Remo",
+            "Vela",
         ]
 
         tipos_servicio = [
