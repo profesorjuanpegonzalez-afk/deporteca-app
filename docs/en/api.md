@@ -115,10 +115,13 @@ Returns nothing about who searches or visits. Venues that aren't publishable nev
 
 | Method | Path | Permission | What it does |
 |---|---|---|---|
-| GET | `/api/articulos/` | Public | Published articles, newest first. Without `contenido` |
+| GET | `/api/articulos/` | Public | Published articles, in pages of 12 (`count`, `next`, `previous`, `results`). Without `contenido` |
 | GET | `/api/articulos/{slug}/` | Public | One published article, with `contenido` |
+| GET | `/api/articulos-filtros/` | Public | `categorias` and `etiquetas` (`slug` and `nombre`) with at least one published article |
 
-Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `fecha`, `tipo` (`propio` = own or `externo` = external) and `url_externa` (empty for own articles). Drafts never come out of the API, not even for staff (they answer 404); they're reviewed in the admin. See the [`Articulo`](modelo-de-datos.md#articulo-article) model.
+List filters, which can be combined: `categoria` and `etiqueta` (their `slug`), `tipo` (`propio` or `externo`), `q` (text in the title, summary, content, source or tags, ignoring accents), `orden` (`recientes`, the default, or `antiguos`) and `pagina`. A page that doesn't exist answers 404; an unknown `tipo` or `orden`, 400.
+
+Each article has `id`, `slug`, `titulo`, `resumen`, `imagen` (URL or `null`), `fecha`, `tipo` (`propio` = own or `externo` = external) `url_externa` and `fuente` (empty for own articles), `autor`, `categoria` (`slug` and `nombre`, or `null`) and `etiquetas`. Drafts never come out of the API, not even for staff (they answer 404); they're reviewed in the admin. See the [`Articulo`](modelo-de-datos.md#articulo-article) model.
 
 ## Public forms (`POST` only)
 

@@ -16,6 +16,7 @@ from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 from rest_framework import status
 from geopy.adapters import AdapterHTTPError
 from geopy.exc import GeocoderServiceError, GeocoderUnavailable
@@ -27,7 +28,7 @@ from rest_framework.test import APIClient, APITestCase
 from .filters import LugarFilter
 from .geocodificacion import buscar_en_provincia
 from .models import (
-    Articulo, ComunidadAutonoma, Contacto, Deporte, Evento, InteraccionLugar, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
+    Articulo, CategoriaArticulo, ComunidadAutonoma, EtiquetaArticulo, Contacto, Deporte, Evento, InteraccionLugar, Lugar, OfertaDeportiva, Provincia, SearchLog, Servicio, Sexo,
     TipoCompeticion, TipoEvento, TipoServicioOferta,
 )
 
@@ -2545,9 +2546,9 @@ class ArticuloApiTests(APITestCase):
     def test_listado_publico_solo_publicados_y_mas_recientes_primero(self):
         respuesta = self.client.get('/api/articulos/')
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual([a['titulo'] for a in respuesta.data], ['Externo', 'Propio'])
-        self.assertEqual([a['tipo'] for a in respuesta.data], ['externo', 'propio'])
-        self.assertNotIn('contenido', respuesta.data[0])
+        self.assertEqual([a['titulo'] for a in respuesta.data['results']], ['Externo', 'Propio'])
+        self.assertEqual([a['tipo'] for a in respuesta.data['results']], ['externo', 'propio'])
+        self.assertNotIn('contenido', respuesta.data['results'][0])
 
     def test_detalle_por_slug_con_contenido(self):
         respuesta = self.client.get(f'/api/articulos/{self.propio.slug}/')
@@ -2559,7 +2560,7 @@ class ArticuloApiTests(APITestCase):
         for usuario in (None, self.usuario, self.staff):
             self.client.force_authenticate(usuario)
             self.assertEqual(self.client.get(f'/api/articulos/{self.borrador.slug}/').status_code, 404)
-            titulos = [a['titulo'] for a in self.client.get('/api/articulos/').data]
+            titulos = [a['titulo'] for a in self.client.get('/api/articulos/').data['results']]
             self.assertNotIn('Borrador', titulos)
 
     def test_sin_escritura(self):
@@ -2581,11 +2582,13 @@ class ArticuloAdminTests(TestCase):
         User = get_user_model()
         cls.admin = User.objects.create_superuser('admin-art', 'admin-art@example.org', 'x')
         cls.usuario = User.objects.create_user('usuario-admin-art', password='x')
+        cls.noticias = CategoriaArticulo.objects.create(nombre='Noticias')
 
     def _datos(self, **extra):
         datos = {
             'titulo': 'Cómo elegir zapatillas', 'slug': '', 'resumen': 'Consejos básicos',
             'fecha': '2026-02-01', 'estado': 'borrador', 'contenido': 'Texto de prueba', 'url_externa': '',
+            'categoria': self.noticias.pk,
         }
         datos.update(extra)
         return datos
@@ -2630,14 +2633,14 @@ class ArticuloAdminTests(TestCase):
 
     def test_acciones_publicar_y_borrador_cambian_lo_que_ve_el_publico(self):
         articulo = Articulo.objects.create(titulo='Acción', resumen='r', contenido='x')
-        self.assertEqual(self.client.get('/api/articulos/').json(), [])
+        self.assertEqual(self.client.get('/api/articulos/').json()['results'], [])
 
         entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'publicar', '_selected_action': [articulo.pk]})
         articulo.refresh_from_db()
         self.assertEqual(articulo.estado, 'publicado')
         self.client.logout()
-        self.assertEqual([a['titulo'] for a in self.client.get('/api/articulos/').json()], ['Acción'])
+        self.assertEqual([a['titulo'] for a in self.client.get('/api/articulos/').json()['results']], ['Acción'])
 
         entrar_como_personal(self.client, self.admin)
         self.client.post('/admin/lugares/articulo/', {'action': 'pasar_a_borrador', '_selected_action': [articulo.pk]})
@@ -2657,6 +2660,115 @@ class ArticuloAdminTests(TestCase):
         self.assertContains(
             self.client.get(f'/admin/lugares/articulo/{propio.pk}/change/'), 'Ver en el sitio',
         )
+
+
+    def test_la_categoria_es_obligatoria_en_el_formulario(self):
+        entrar_como_personal(self.client, self.admin)
+        respuesta = self.client.post('/admin/lugares/articulo/add/', self._datos(categoria=''))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('categoria', respuesta.context['adminform'].form.errors)
+
+    def test_autor_por_defecto_sin_ensenar_el_nombre_de_usuario(self):
+        entrar_como_personal(self.client, self.admin)
+        url = '/admin/lugares/articulo/add/'
+        self.assertEqual(self.client.get(url).context['adminform'].form.initial['autor'], '')
+        self.admin.first_name, self.admin.last_name = 'Ana', 'García'
+        self.admin.save()
+        self.assertEqual(self.client.get(url).context['adminform'].form.initial['autor'], 'Ana García')
+
+    def test_filtro_por_tipo_y_listas_de_clasificacion(self):
+        Articulo.objects.create(titulo='Dentro', resumen='r', contenido='x', categoria=self.noticias)
+        Articulo.objects.create(titulo='Fuera', resumen='r', url_externa='https://example.org/a')
+        entrar_como_personal(self.client, self.admin)
+        for tipo, titulo in (('propio', 'Dentro'), ('externo', 'Fuera')):
+            lista = self.client.get(f'/admin/lugares/articulo/?tipo={tipo}').context['cl'].result_list
+            self.assertEqual([a.titulo for a in lista], [titulo])
+        self.assertEqual(self.client.get('/admin/lugares/etiquetaarticulo/').status_code, 200)
+        lista = self.client.get('/admin/lugares/categoriaarticulo/').context['cl'].result_list
+        self.assertEqual([(c.nombre, c.total) for c in lista], [('Noticias', 1)])
+
+
+class ArticuloClasificacionTests(APITestCase):
+    """Categorías, etiquetas, fuente, filtros y páginas del listado de artículos."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.noticias = CategoriaArticulo.objects.create(nombre='Noticias')
+        cls.tactica = CategoriaArticulo.objects.create(nombre='Táctica y técnica')
+        cls.futbol = EtiquetaArticulo.objects.create(nombre='Fútbol')
+        cls.salud = EtiquetaArticulo.objects.create(nombre='Salud')
+        cls.sin_usar = EtiquetaArticulo.objects.create(nombre='Sin usar')
+        cls.propio = cls._crear('Calentar bien', 1, cls.tactica, [cls.futbol, cls.salud], contenido='Los músculos')
+        cls.externo = cls._crear('La liga', 2, cls.noticias, [cls.futbol], url_externa='https://www.example.org/a')
+        cls._crear('Oculto', 3, cls.noticias, [cls.sin_usar], contenido='x', estado='borrador')
+
+    @staticmethod
+    def _crear(titulo, dia, categoria, etiquetas, **datos):
+        articulo = Articulo.objects.create(**{
+            'titulo': titulo, 'resumen': 'r', 'fecha': datetime.date(2026, 1, dia), 'categoria': categoria,
+            'estado': 'publicado', **datos})
+        articulo.etiquetas.set(etiquetas)
+        return articulo
+
+    def _titulos(self, **filtros):
+        respuesta = self.client.get('/api/articulos/', filtros)
+        self.assertEqual(respuesta.status_code, 200)
+        return [a['titulo'] for a in respuesta.data['results']]
+
+    def test_filtros_solos_y_combinados(self):
+        self.assertEqual(self._titulos(), ['La liga', 'Calentar bien'])
+        self.assertEqual(self._titulos(orden='antiguos'), ['Calentar bien', 'La liga'])
+        self.assertEqual(self._titulos(categoria='noticias'), ['La liga'])
+        self.assertEqual(self._titulos(etiqueta='futbol'), ['La liga', 'Calentar bien'])
+        self.assertEqual(self._titulos(etiqueta='futbol', tipo='propio'), ['Calentar bien'])
+        self.assertEqual(self._titulos(tipo='externo'), ['La liga'])
+        self.assertEqual(self._titulos(categoria='noticias', tipo='propio'), [])
+        self.assertEqual(self.client.get('/api/articulos/', {'tipo': 'otro'}).status_code, 400)
+
+    def test_buscar_sin_tildes_y_sin_repetir(self):
+        self.assertEqual(self._titulos(q='musculos'), ['Calentar bien'])
+        self.assertEqual(self._titulos(q='example'), ['La liga'])
+        self.assertEqual(self._titulos(q='futbol'), ['La liga', 'Calentar bien'])
+        self.assertEqual(self._titulos(q='oculto'), [])
+
+    def test_datos_de_la_tarjeta(self):
+        externo = self.client.get('/api/articulos/').data['results'][0]
+        self.assertEqual(externo['fuente'], 'example.org')  # sin nombre de la fuente, el dominio
+        self.assertEqual(externo['categoria'], {'slug': 'noticias', 'nombre': 'Noticias'})
+        self.assertEqual([dict(e) for e in externo['etiquetas']], [{'slug': 'futbol', 'nombre': 'Fútbol'}])
+
+    def test_paginas(self):
+        for n in range(12):
+            self._crear(f'Más {n}', 10, self.noticias, [self.futbol], contenido='x')
+        with self.assertNumQueries(3):  # total, artículos con su categoría y etiquetas
+            primera = self.client.get('/api/articulos/').data
+        self.assertEqual((primera['count'], len(primera['results'])), (14, 12))
+        self.assertEqual(self._titulos(pagina=2), ['La liga', 'Calentar bien'])
+        self.assertEqual(self.client.get('/api/articulos/', {'pagina': 3}).status_code, 404)
+
+    def test_filtros_disponibles_solo_con_articulos_publicados(self):
+        datos = self.client.get('/api/articulos-filtros/').data
+        self.assertEqual([c['slug'] for c in datos['categorias']], ['noticias', 'tactica-y-tecnica'])
+        self.assertEqual([e['slug'] for e in datos['etiquetas']], ['futbol', 'salud'])
+
+    def test_la_fuente_escrita_manda_y_un_propio_no_tiene(self):
+        self.externo.fuente = 'Diario de ejemplo'
+        self.externo.save()
+        self.propio.fuente = 'Algo'
+        self.propio.save()
+        self.assertEqual((self.externo.fuente, self.propio.fuente), ('Diario de ejemplo', ''))
+
+    def test_no_hay_dos_etiquetas_casi_iguales_y_el_slug_no_cambia(self):
+        for nombre in ('futbol', ' FÚTBOL ', '¡!'):
+            with self.subTest(nombre=nombre), self.assertRaises(ValidationError):
+                EtiquetaArticulo.objects.create(nombre=nombre)
+        self.futbol.nombre = 'Balompié'
+        self.futbol.save()
+        self.assertEqual(self.futbol.slug, 'futbol')
+
+    def test_no_se_borra_una_categoria_con_articulos(self):
+        with self.assertRaises(ProtectedError):
+            self.noticias.delete()
 
 
 class FiltrosPorPerfilTests(APITestCase):

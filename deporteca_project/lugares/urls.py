@@ -9,7 +9,7 @@ from lugares.views import (
     ServicioViewSet, ContactoViewSet, SugerenciaViewSet,
     TipoCompeticionViewSet, TipoServicioOfertaViewSet, SaludView,
     MiLugarViewSet, MiOfertaViewSet, AltaLugarView,
-    ArticuloViewSet, RankingView,
+    ArticuloViewSet, FiltrosArticulosView, RankingView,
 )
 
 router = DefaultRouter()
@@ -39,6 +39,8 @@ router.register(r'articulos', ArticuloViewSet)
 urlpatterns = [
     path('salud/', SaludView.as_view(), name='salud'),
     path('altas/', AltaLugarView.as_view(), name='altas'),
+    # Fuera de articulos/: ahí chocaría con un artículo que se llamara «filtros».
+    path('articulos-filtros/', FiltrosArticulosView.as_view(), name='articulos-filtros'),
     path('ranking/', RankingView.as_view(), name='ranking'),
     path('mi-lugar/<int:lugar_pk>/ofertas/',
          MiOfertaViewSet.as_view({'get': 'list', 'post': 'create'}), name='mi-lugar-ofertas'),

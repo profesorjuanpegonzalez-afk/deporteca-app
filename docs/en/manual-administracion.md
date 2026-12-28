@@ -212,15 +212,17 @@ There are two kinds: those read on Deporteca and those that link to another webs
 
 1. On the start page, under **Contenido de la web**, press **Añadir** next to **Artículos**.
 2. Write the title and a short summary. The summary is what shows in the list of articles.
-3. Fill in **only one** of these two:
+3. Choose a **Categoría** (category) and, if you like, several **Etiquetas** (tags). The **+** next to them creates a new one. Check first whether a similar one exists.
+4. Fill in **only one** of these two:
     - **Contenido** (content), if the article is read on Deporteca. It's plain text: leave an empty line between paragraphs.
-    - **Enlace externo** (external link), if the article is on another website.
-4. Add an image if you like. Only use images you have permission to publish.
+    - **Enlace externo** (external link), if the article is on another website. Also fill in **Nombre de la fuente** (source name), for example «Marca». Write the summary in your own words: don't copy the original text.
+5. Add an image if you like. Only use images you have permission to publish.
 
     ![Page of a draft article, with the title, summary, date, status and content](images/manual/articulo.png)
 
-5. In **Estado** (status), leave **Borrador** (draft) if it isn't finished: nobody will see it. Choose **Publicado** (published) to put it on the site.
-6. Press **Guardar**.
+6. **Autor** (author) shows your name, if your account has it. Change it or clear it if needed: it shows on the site.
+7. In **Estado** (status), leave **Borrador** (draft) if it isn't finished: nobody will see it. Choose **Publicado** (published) to put it on the site.
+8. Press **Guardar**.
 
 To see how a published article looks, open it and press **Ver en el sitio** (view on site). To withdraw it, change the status back to **Borrador** and save.
 

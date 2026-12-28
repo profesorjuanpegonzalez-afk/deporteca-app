@@ -57,7 +57,7 @@ Each venue has its own page, which can be shared with a link. It shows:
 | Page | What it has |
 |---|---|
 | **Ranking** (`/ranking`) | The most viewed venues, and the most searched sports and types of venue. It can be filtered by province, sport, type of venue, type of service, audience and period |
-| **Artículos** (`/articulos`) | Deporteca's own articles and links to other sites |
+| **Artículos** (`/articulos`) | Deporteca's own articles and links to other sites, with the name of the source. They can be searched and filtered by category, tag and origin |
 | **Contacto** (`/contacto`) | A form for writing to the Deporteca team |
 | **Cómo funciona** (`/como-funciona`) | How to search, what «Verificado» means and how to contact a venue |
 | **Textos legales** (`/aviso-legal`, `/privacidad`, `/cookies`, `/terminos`) | Legal notice, privacy, cookies and terms of use. Linked from the footer of every page |
@@ -107,7 +107,7 @@ The [staff manual](manual-administracion.md) explains each task step by step, wi
 - [Load many venues at once](manual-administracion.md#loading-many-venues-at-once) from a spreadsheet, seeing first what will happen to each row.
 - Create venues by hand, change any detail and choose who manages them.
 - Add **events** to a venue, with their dates and price. Once they are over, they disappear from the site.
-- Write articles, publish them or leave them as drafts.
+- Write articles or link to ones on other sites, sort them with a category and tags, and publish them or leave them as drafts.
 - Read contact messages. They are answered by email, not from here.
 - Change the lists of sports, ages, provinces, services and so on.
 - Look up searches, visits and clicks, and who saved each change in the admin.
@@ -155,6 +155,7 @@ The full list of stored data is in [Handover](traspaso.md#information-for-the-le
 - **Events created by managers.** Only staff add them.
 - **A separate field for opening hours.** They go in the description.
 - **Emailing managers when the fee is ending**, or when a venue is rejected.
+- **Formatted articles** (bold, images inside the text), scheduled publishing or a preview.
 - **Being in the app stores.** It is installed from the browser.
 
 What is left before the pilot opens is in [Handover](traspaso.md). Known faults are in [Known issues](problemas-conocidos.md).

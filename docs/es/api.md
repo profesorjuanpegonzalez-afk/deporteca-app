@@ -112,10 +112,13 @@ No devuelve nada de quién busca o visita. Los lugares no publicables no salen, 
 
 | Método | Ruta | Permiso | Qué hace |
 |---|---|---|---|
-| GET | `/api/articulos/` | Público | Artículos publicados, del más reciente al más antiguo. Sin `contenido` |
+| GET | `/api/articulos/` | Público | Artículos publicados, en páginas de 12 (`count`, `next`, `previous`, `results`). Sin `contenido` |
 | GET | `/api/articulos/{slug}/` | Público | Un artículo publicado, con `contenido` |
+| GET | `/api/articulos-filtros/` | Público | `categorias` y `etiquetas` (`slug` y `nombre`) con algún artículo publicado |
 
-Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), `fecha`, `tipo` (`propio` o `externo`) y `url_externa` (vacía en los propios). Los borradores no salen nunca por la API, tampoco para el personal (responden 404); se revisan en el admin. Ver el modelo [`Articulo`](modelo-de-datos.md#articulo).
+Filtros del listado, que se pueden combinar: `categoria` y `etiqueta` (su `slug`), `tipo` (`propio` o `externo`), `q` (texto en el título, el resumen, el contenido, la fuente o las etiquetas, sin distinguir tildes), `orden` (`recientes`, por defecto, o `antiguos`) y `pagina`. Una página que no existe responde 404; un `tipo` u `orden` desconocido, 400.
+
+Cada artículo trae `id`, `slug`, `titulo`, `resumen`, `imagen` (URL o `null`), `fecha`, `tipo` (`propio` o `externo`) `url_externa` y `fuente` (vacías en los propios), `autor`, `categoria` (`slug` y `nombre`, o `null`) y `etiquetas`. Los borradores no salen nunca por la API, tampoco para el personal (responden 404); se revisan en el admin. Ver el modelo [`Articulo`](modelo-de-datos.md#articulo).
 
 ## Formularios públicos (solo `POST`)
 

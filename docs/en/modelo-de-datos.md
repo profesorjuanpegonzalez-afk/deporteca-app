@@ -101,20 +101,24 @@ Sport, health and training news (#26). One model for both kinds:
 | `titulo`, `resumen`, `imagen`, `fecha` | What the list shows. `resumen`: max. 300 characters; `imagen` optional; `fecha` defaults to today |
 | `slug` | Last part of the address (`/api/articulos/{slug}/`). Left empty, it's built from the title and kept unique (`-2`, `-3`…) |
 | `contenido` / `url_externa` | Own article or external link (one of the two) |
+| `fuente` | Outlet of an external article. Empty = the link's domain |
+| `autor` | Free text, optional. The admin fills in the first and last name of whoever creates it |
+| `categoria` | One (`CategoriaArticulo`). Required in the admin; empty only in older articles. A category with articles can't be deleted |
+| `etiquetas` | Several or none (`EtiquetaArticulo`). Own and external articles share categories and tags |
 | `estado` | `borrador` (draft, default) or `publicado` (published). The public only sees published ones (`Articulo.objects.publicados()`) |
 | `creado`, `actualizado` | Automatic timestamps |
 
 The list goes from newest to oldest (`fecha`, then `creado`).
 
-**In the admin** (*Contenido de la web → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status and date and searched by title, summary or content.
+**In the admin** (*Contenido de la web → Artículos*, #28) articles are created, edited and deleted. The form separates «Artículo propio» (own article) and «Enlace externo» (external link) and warns when both or neither are filled in. A new article starts as a draft: to show it on the site, set the status to «Publicado» or use the «Publicar los artículos seleccionados» action in the list («Pasar a borrador» takes it down again). The list can be filtered by status, type, category and date, and searched by title, summary, content or source. Categories and tags have their own section; their `slug` comes from the name when they are created and doesn't change.
 
-**On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, date, title and summary. An own article is read on its own page, `/articulos/{slug}` (#30): image, date, title, summary and content, with a «Compartir» (share) button. The content is plain text: a blank line starts a new paragraph. The admin's «Ver en el sitio» (view on site) button opens that page (or the other website, for an external article); a draft shows «Artículo no encontrado» there until it's published.
+**On the website** (#29), published articles appear under «Artículos» in the menu (`/articulos`), each on a card with image, category, date, author, title, summary, tags and, if external, the source. They can be filtered and searched, in pages of 12, and the filters are in the address (`/articulos?categoria=noticias`). An own article is read on its own page, `/articulos/{slug}` (#30): image, date, title, summary and content, with a «Compartir» (share) button. The content is plain text: a blank line starts a new paragraph. The admin's «Ver en el sitio» (view on site) button opens that page (or the other website, for an external article); a draft shows «Artículo no encontrado» there until it's published.
 
 ## Catalogues
 
 Small tables holding the filter values. Managed in the Django admin and loaded with `python manage.py seed_catalogos`:
 
-`Deporte` (with icon: `icon_image` or `icon_url`) · `Sexo` · `CategoriaEdad` · `TipoCompeticion` · `TipoServicioOferta` · `TipoEvento` · `Servicio` · `ComunidadAutonoma` · `Provincia`
+`CategoriaArticulo` · `Deporte` (with icon: `icon_image` or `icon_url`) · `Sexo` · `CategoriaEdad` · `TipoCompeticion` · `TipoServicioOferta` · `TipoEvento` · `Servicio` · `ComunidadAutonoma` · `Provincia`
 
 ## Analytics: `SearchLog`
 

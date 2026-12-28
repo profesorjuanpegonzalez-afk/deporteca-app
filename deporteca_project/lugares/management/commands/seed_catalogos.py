@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from lugares.models import (
+    CategoriaArticulo,
     CategoriaEdad,
     Deporte,
     Sexo,
@@ -65,12 +66,20 @@ class Command(BaseCommand):
             "Profesional",
         ]
 
+        categorias_articulos = [
+            "Táctica y técnica",
+            "Industria del deporte",
+            "Entrevistas",
+            "Noticias",
+        ]
+
         sexos = ["Masculino", "Femenino", "Mixto"]
 
         self._seed(Deporte, "nombre", deportes, "deportes")
         self._seed(TipoServicioOferta, "nombre", tipos_servicio, "tipos de servicio de oferta")
         self._seed(TipoCompeticion, "nombre", tipos_competicion, "tipos de competicion")
         self._seed(CategoriaEdad, "nombre", categorias_edad, "categorias de edad")
+        self._seed(CategoriaArticulo, "nombre", categorias_articulos, "categorias de articulos")
         self._seed(Sexo, "opcion", sexos, "sexos")
 
         self.stdout.write(self.style.SUCCESS("Catalogos iniciales cargados correctamente."))
