@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../cuenta/api';
-import { Campo, Mensaje, NotaObligatorios, claseCampo, claseEnlace } from '../cuenta/ui';
+import { Campo, Mensaje, NotaObligatorios, NotaPrivacidad, claseCampo, claseEnlace } from '../cuenta/ui';
 
 const VACIO = { name: '', email: '', subject: '', message: '' };
 
@@ -79,6 +79,7 @@ function Contacto() {
                         <textarea name="message" value={datos.message} onChange={cambiar} required rows={6} className={claseCampo} />
                     </Campo>
 
+                    <NotaPrivacidad />
                     <Mensaje mensaje={estado} />
 
                     <button

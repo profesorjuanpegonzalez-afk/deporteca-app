@@ -61,7 +61,7 @@ Only the repository administrator can change these, in *Settings*:
 
 ### 4. Content
 
-1. **Legal texts** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): legal notice, privacy and cookies. With the texts, the maintainer creates the pages and the links. [Information for the legal texts](#information-for-the-legal-texts) lists what the app stores.
+1. **Legal texts** ([#63](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/63)): legal notice, privacy and cookies. The pages exist, linked from the footer. What is left is to set the [owner's details](produccion.md#with-real-venues-without-the-demo) on the server and the owner's approval of the texts. [Information for the legal texts](#information-for-the-legal-texts) lists what the app stores.
 2. **Real venues** ([#64](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/64)): 20–30, preferably in one or two provinces. They are added with «Registrar entidad», in the admin one by one, or [all at once from a spreadsheet](manual-administracion.md#loading-many-venues-at-once). With the current settings, each one needs approval, a CIF and the fee ticked to appear on the map; each venue's page in the admin says what is missing and has the button to approve it.
 3. **Articles** ([#65](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/65)): 3 to 5, own or links. They are written in the admin, under *Contenido de la web → Artículos*; they start as drafts and show once [published](modelo-de-datos.md#articulo-article).
 4. **A larger logo, if there is one** ([#54](https://github.com/profesorjuanpegonzalez-afk/deporteca-app/issues/54)): the installed app's icon comes from a 344×285 pixel logo, enlarged. The original at 1024×1024 or more (or as SVG) would look sharper.
@@ -73,7 +73,7 @@ Only the repository administrator can change these, in *Settings*:
 
 ## Information for the legal texts
 
-This describes what the app does, for whoever writes the texts. It is not legal advice.
+This describes what the app does, for whoever writes the texts. If anything here changes, change `deporteca_frontend/src/pages/Legal.jsx` too. It is not legal advice.
 
 **What is stored:**
 
@@ -83,7 +83,7 @@ This describes what the app does, for whoever writes the texts. It is not legal 
 | Email and password (hashed, can't be read) | When creating an account | Managers and staff |
 | Contact person, email, phone, CIF, address and social media | Venue sign-up | Manager and organisation. A verified venue's phone, email and website are published |
 | Filters and text of each search, number of results and date | Every search | Nobody's: no user, IP or browser is stored. The text is free, so it could contain whatever someone types |
-| **Count of visits and clicks** per venue and day | When a venue page is opened or a contact clicked | Nobody's: only venue, type, day and total. The privacy text must mention it |
+| **Count of visits and clicks** per venue and day | When a venue page is opened or a contact clicked | Nobody's: only venue, type, day and total. The privacy text mentions it |
 
 The email address of a manager's account is used to send them access codes, to tell them if their password changes, and to tell them, once, that their venue is now on the site.
 

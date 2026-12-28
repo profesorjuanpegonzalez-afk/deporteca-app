@@ -60,6 +60,7 @@ Each venue has its own page, which can be shared with a link. It shows:
 | **Artículos** (`/articulos`) | Deporteca's own articles and links to other sites |
 | **Contacto** (`/contacto`) | A form for writing to the Deporteca team |
 | **Cómo funciona** (`/como-funciona`) | How to search, what «Verificado» means and how to contact a venue |
+| **Textos legales** (`/aviso-legal`, `/privacidad`, `/cookies`, `/terminos`) | Legal notice, privacy, cookies and terms of use. Linked from the footer of every page |
 
 ### On a phone
 
@@ -154,7 +155,6 @@ The full list of stored data is in [Handover](traspaso.md#information-for-the-le
 - **Events created by managers.** Only staff add them.
 - **A separate field for opening hours.** They go in the description.
 - **Emailing managers when the fee is ending**, or when a venue is rejected.
-- **Legal texts:** the legal notice, privacy and cookies pages are missing.
 - **Being in the app stores.** It is installed from the browser.
 
 What is left before the pilot opens is in [Handover](traspaso.md). Known faults are in [Known issues](problemas-conocidos.md).

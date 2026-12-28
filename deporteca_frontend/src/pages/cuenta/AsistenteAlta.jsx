@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, auth, erroresPorCampo, pasoPendiente, textoError } from '../../cuenta/api';
 import { useSesion } from '../../cuenta/sesion';
-import { Asterisco, Campo, Mensaje, NotaObligatorios, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
+import { Asterisco, Campo, Mensaje, NotaObligatorios, NotaPrivacidad, claseBoton, claseBotonSecundario, claseCampo, claseEnlace, claseEnlaceSuelto, useTitulo } from '../../cuenta/ui';
 
 /**
  * Alta guiada de un lugar en 3 pasos (#32): cuenta del gestor → información deportiva → ubicación.
@@ -209,6 +209,7 @@ function PasoCuenta({ onSiguiente }) {
             <Campo etiqueta="Repite la contraseña" requerido>
                 <input type="password" value={repetida} onChange={(e) => setRepetida(e.target.value)} required minLength={8} autoComplete="new-password" className={claseCampo} />
             </Campo>
+            <NotaPrivacidad cuenta />
             <Mensaje mensaje={mensaje} />
             <div className="flex justify-end">
                 <button type="submit" disabled={enviando} className={claseBoton}>{enviando ? 'Creando…' : 'Crear cuenta y seguir'}</button>
